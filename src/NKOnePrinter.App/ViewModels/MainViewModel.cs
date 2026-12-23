@@ -35,6 +35,9 @@ namespace NKOnePrinter.App.ViewModels
         private readonly LanDiscoveryService _lanService;
         private readonly PrinterProfileService _profileService;
         private readonly HostSetupService _hostSetupService;
+        private readonly UpdateService _updateService;
+
+        public event Action RequestShutdownForUpdate;
 
         private CancellationTokenSource _lanScanCts;
 
@@ -57,6 +60,7 @@ namespace NKOnePrinter.App.ViewModels
             _lanService = new LanDiscoveryService();
             _profileService = new PrinterProfileService(_driverService, _printerProvision);
             _hostSetupService = new HostSetupService(_registryAudit, _spoolerService);
+            _updateService = new UpdateService();
 
             TraceSteps = new ObservableCollection<TraceStepResult>();
             RegistryChecks = new ObservableCollection<RegistryCheckItem>();
@@ -314,6 +318,7 @@ namespace NKOnePrinter.App.ViewModels
         public ICommand ClearLogsCommand { get; private set; }
         public ICommand CopyLogsCommand { get; private set; }
         public ICommand ToggleLogPanelCommand { get; private set; }
+        public ICommand CheckForUpdatesCommand { get; private set; }
         #endregion
 
         private void InitCommands()
@@ -449,6 +454,7 @@ namespace NKOnePrinter.App.ViewModels
             {
                 IsLogPanelExpanded = !IsLogPanelExpanded;
             });
+            CheckForUpdatesCommand = new RelayCommand(async () => await CheckForUpdatesAsync(isManual: true));
         }
 
         private void RefreshInitialData()
@@ -855,6 +861,73 @@ namespace NKOnePrinter.App.ViewModels
                 StatusBanner = string.Format("Hoàn tất cài hàng loạt: {0}/{1} máy in thành công.", ok, selected.Count);
             }
             finally { IsBusy = false; }
+        }
+
+        public async Task CheckForUpdatesAsync(bool isManual)
+        {
+            if (isManual)
+            {
+                StatusBanner = "Đang kiểm tra bản cập nhật mới từ GitHub...";
+            }
+
+            var check = await _updateService.CheckForUpdatesAsync();
+            if (!check.Success)
+            {
+                if (isManual)
+                {
+                    StatusBanner = check.ErrorMessage;
+                    MessageBox.Show(check.ErrorMessage, "Kiểm tra cập nhật", MessageBoxButton.OK, MessageBoxImage.Warning);
+                }
+                return;
+            }
+
+            if (!check.UpdateAvailable)
+            {
+                if (isManual)
+                {
+                    StatusBanner = string.Format("Bạn đang dùng phiên bản mới nhất (v{0}).", check.CurrentVersion);
+                    MessageBox.Show(StatusBanner, "Kiểm tra cập nhật", MessageBoxButton.OK, MessageBoxImage.Information);
+                }
+                return;
+            }
+
+            string prompt = string.Format(
+                "Đã có phiên bản mới NKOne Printer Doctor v{0} (hiện tại: v{1}).\n\n" +
+                "Bạn có muốn tự động tải về, ghi đè file .exe hiện tại và mở lại ứng dụng ngay không?",
+                check.LatestVersion, check.CurrentVersion);
+
+            var ans = MessageBox.Show(prompt, "Cập nhật phần mềm", MessageBoxButton.YesNo, MessageBoxImage.Question);
+            if (ans != MessageBoxResult.Yes) return;
+
+            IsBusy = true;
+            try
+            {
+                var dl = await _updateService.DownloadAndStageUpdateAsync(
+                    check.DownloadUrl,
+                    pct => Dispatch(() => StatusBanner = string.Format("Đang tải bản cập nhật v{0}... {1}%", check.LatestVersion, pct)));
+
+                if (!dl.Success)
+                {
+                    NotifyResult(dl);
+                    MessageBox.Show(dl.Message, "Lỗi cập nhật", MessageBoxButton.OK, MessageBoxImage.Error);
+                    return;
+                }
+
+                var launch = _updateService.LaunchOverwriteAndRestartHelper(dl.Details);
+                if (launch.Success)
+                {
+                    var handler = RequestShutdownForUpdate;
+                    if (handler != null) handler();
+                }
+                else
+                {
+                    NotifyResult(launch);
+                }
+            }
+            finally
+            {
+                IsBusy = false;
+            }
         }
 
         private void ExportReport()

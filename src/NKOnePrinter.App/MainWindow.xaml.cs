@@ -18,8 +18,11 @@ namespace NKOnePrinter.App
         {
             InitializeComponent();
             _viewModel = new MainViewModel();
+            _viewModel.RequestShutdownForUpdate += ForceExitApplication;
             DataContext = _viewModel;
             InitializeSystemTray();
+
+            Loaded += async (s, e) => await _viewModel.CheckForUpdatesAsync(isManual: false);
 
             if (Application.Current != null)
             {
