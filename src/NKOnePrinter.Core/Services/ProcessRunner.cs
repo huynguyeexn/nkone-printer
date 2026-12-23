@@ -32,6 +32,11 @@ namespace NKOnePrinter.Core.Services
         {
             var stdout = new StringBuilder();
             var stderr = new StringBuilder();
+            string fullCmd = string.IsNullOrWhiteSpace(arguments) ? fileName : (fileName + " " + arguments);
+            var sw = Stopwatch.StartNew();
+
+            AppLogBus.SetActiveCommand(fullCmd);
+            AppLogBus.Emit("RUNNING", fullCmd);
 
             var psi = new ProcessStartInfo
             {
@@ -43,52 +48,77 @@ namespace NKOnePrinter.Core.Services
                 CreateNoWindow = true
             };
 
-            using (var proc = new Process { StartInfo = psi })
+            try
             {
-                proc.OutputDataReceived += (s, e) =>
+                using (var proc = new Process { StartInfo = psi })
                 {
-                    if (e.Data != null)
+                    proc.OutputDataReceived += (s, e) =>
                     {
-                        stdout.AppendLine(e.Data);
-                        if (onOutputLine != null) onOutputLine(e.Data);
-                    }
-                };
-                proc.ErrorDataReceived += (s, e) =>
-                {
-                    if (e.Data != null)
+                        if (e.Data != null)
+                        {
+                            stdout.AppendLine(e.Data);
+                            if (onOutputLine != null) onOutputLine(e.Data);
+                        }
+                    };
+                    proc.ErrorDataReceived += (s, e) =>
                     {
-                        stderr.AppendLine(e.Data);
-                        if (onOutputLine != null) onOutputLine("[ERR] " + e.Data);
+                        if (e.Data != null)
+                        {
+                            stderr.AppendLine(e.Data);
+                            if (onOutputLine != null) onOutputLine("[ERR] " + e.Data);
+                        }
+                    };
+
+                    proc.Start();
+                    proc.BeginOutputReadLine();
+                    proc.BeginErrorReadLine();
+
+                    bool exited = proc.WaitForExit(timeoutMs);
+                    sw.Stop();
+
+                    if (!exited)
+                    {
+                        try { proc.Kill(); } catch { }
+                        AppLogBus.Emit("TIMEOUT", string.Format("{0} (>{1} ms)", fullCmd, timeoutMs));
+                        return new ProcessOutput
+                        {
+                            ExitCode = -1,
+                            StdOut = stdout.ToString(),
+                            StdErr = stderr.ToString(),
+                            TimedOut = true
+                        };
                     }
-                };
 
-                proc.Start();
-                proc.BeginOutputReadLine();
-                proc.BeginErrorReadLine();
+                    proc.WaitForExit();
 
-                bool exited = proc.WaitForExit(timeoutMs);
-                if (!exited)
-                {
-                    try { proc.Kill(); } catch { }
+                    AppLogBus.Emit(
+                        proc.ExitCode == 0 ? "DONE" : "EXIT=" + proc.ExitCode,
+                        string.Format("{0} ({1} ms)", fullCmd, sw.ElapsedMilliseconds));
+
                     return new ProcessOutput
                     {
-                        ExitCode = -1,
-                        StdOut = stdout.ToString(),
-                        StdErr = stderr.ToString(),
-                        TimedOut = true
+                        ExitCode = proc.ExitCode,
+                        StdOut = stdout.ToString().Trim(),
+                        StdErr = stderr.ToString().Trim(),
+                        TimedOut = false
                     };
                 }
-
-                // Flush async output streams
-                proc.WaitForExit();
-
+            }
+            catch (Exception ex)
+            {
+                sw.Stop();
+                AppLogBus.Emit("CMD-ERR", fullCmd + " -> " + ex.Message);
                 return new ProcessOutput
                 {
-                    ExitCode = proc.ExitCode,
-                    StdOut = stdout.ToString().Trim(),
-                    StdErr = stderr.ToString().Trim(),
+                    ExitCode = -1,
+                    StdOut = stdout.ToString(),
+                    StdErr = ex.Message,
                     TimedOut = false
                 };
+            }
+            finally
+            {
+                AppLogBus.SetActiveCommand(string.Empty);
             }
         }
     }

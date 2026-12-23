@@ -80,7 +80,11 @@ namespace NKOnePrinter.App.ViewModels
             P2PPort = 19100;
             LanSubnetPrefix = LanDiscoveryService.DetectLocalSubnetPrefix();
             ProfileFilePath = PrinterProfileService.DefaultProfilePath;
+            ActiveCommandText = "Nhàn rỗi (Idle)";
             StatusBanner = "Sẵn sàng — NKOne Printer Doctor v1.1 (True Single-File • Admin)";
+
+            AppLogBus.LogEmitted += OnBusLogEmitted;
+            AppLogBus.ActiveCommandChanged += OnActiveCommandChanged;
 
             InitCommands();
             RefreshInitialData();
@@ -111,6 +115,12 @@ namespace NKOnePrinter.App.ViewModels
 
         private string _statusBanner;
         public string StatusBanner { get { return _statusBanner; } set { _statusBanner = value; OnPropertyChanged(); } }
+
+        private string _activeCommandText;
+        public string ActiveCommandText { get { return _activeCommandText; } set { _activeCommandText = value; OnPropertyChanged(); } }
+
+        private bool _isCommandRunning;
+        public bool IsCommandRunning { get { return _isCommandRunning; } set { _isCommandRunning = value; OnPropertyChanged(); } }
 
         // Error Code Quick Search
         private string _errorSearchQuery;
@@ -272,6 +282,8 @@ namespace NKOnePrinter.App.ViewModels
         public ICommand LoadProfilesCommand { get; private set; }
         public ICommand CreateSampleProfilesCommand { get; private set; }
         public ICommand InstallSelectedProfilesCommand { get; private set; }
+        public ICommand ClearLogsCommand { get; private set; }
+        public ICommand CopyLogsCommand { get; private set; }
         #endregion
 
         private void InitCommands()
@@ -391,6 +403,17 @@ namespace NKOnePrinter.App.ViewModels
                 Log(StatusBanner);
             });
             InstallSelectedProfilesCommand = new RelayCommand(async () => await InstallSelectedProfilesAsync());
+            ClearLogsCommand = new RelayCommand(() =>
+            {
+                ActionLogs.Clear();
+                StatusBanner = "Đã xóa nhật ký lệnh.";
+            });
+            CopyLogsCommand = new RelayCommand(() =>
+            {
+                if (ActionLogs.Count == 0) return;
+                Clipboard.SetText(string.Join(Environment.NewLine, ActionLogs));
+                StatusBanner = string.Format("Đã copy {0} dòng log vào Clipboard.", ActionLogs.Count);
+            });
         }
 
         private void RefreshInitialData()
@@ -823,10 +846,36 @@ namespace NKOnePrinter.App.ViewModels
             Log((res.Success ? "[OK] " : "[LỖI] ") + res.Message + (string.IsNullOrWhiteSpace(res.Details) ? "" : " — " + res.Details));
         }
 
+        private void OnBusLogEmitted(string formattedLine)
+        {
+            Dispatch(() =>
+            {
+                ActionLogs.Insert(0, formattedLine);
+                if (ActionLogs.Count > 500) ActionLogs.RemoveAt(ActionLogs.Count - 1);
+            });
+        }
+
+        private void OnActiveCommandChanged(string cmd)
+        {
+            Dispatch(() =>
+            {
+                if (string.IsNullOrWhiteSpace(cmd))
+                {
+                    IsCommandRunning = false;
+                    ActiveCommandText = "Nhàn rỗi (Idle)";
+                }
+                else
+                {
+                    IsCommandRunning = true;
+                    ActiveCommandText = "Đang chạy: " + cmd;
+                }
+            });
+        }
+
         private void Log(string message)
         {
             ActionLogs.Insert(0, string.Format("[{0:HH:mm:ss}] {1}", DateTime.Now, message));
-            if (ActionLogs.Count > 300) ActionLogs.RemoveAt(ActionLogs.Count - 1);
+            if (ActionLogs.Count > 500) ActionLogs.RemoveAt(ActionLogs.Count - 1);
         }
 
         private static void Dispatch(Action action)
@@ -839,6 +888,8 @@ namespace NKOnePrinter.App.ViewModels
 
         public void Dispose()
         {
+            AppLogBus.LogEmitted -= OnBusLogEmitted;
+            AppLogBus.ActiveCommandChanged -= OnActiveCommandChanged;
             if (_lanScanCts != null) _lanScanCts.Cancel();
             _p2pHost.Dispose();
         }
