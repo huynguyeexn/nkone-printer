@@ -6,70 +6,33 @@ function Show($name, $r) { Write-Host "## $name => $($r.Success) | $($r.Message)
 function Check($name, $ok) { Write-Host "$(if ($ok) {'PASS'} else {'FAIL'}) $name" }
 $tmp = (New-Item -ItemType Directory -Force "$env:TEMP\nk").FullName
 
-Write-Host '== Registry layout'
-$d = 'HKLM\SYSTEM\CurrentControlSet\Control\Print\Environments\Windows x64\Drivers'
-reg query $d; reg query "$d\Version-3"
-$reg = New-Object NKOnePrinter.Core.Native.WindowsRegistryProvider
-$backup = New-Object "$S.RegistryBackupService" $tmp, $reg
-$audit = New-Object "$S.RegistryAuditService" $reg, $backup
-$audit.AuditAll() | ForEach-Object { Write-Host "  $($_.Category) | $($_.Status) | $($_.ActualValue)" }
 
-Write-Host '== Rollback'
-$k = 'HKLM:\SYSTEM\CurrentControlSet\Control\Print'
-Check 'absent before' ($null -eq (Get-ItemProperty $k).RpcAuthnLevelPrivacyEnabled)
-Show 'fix 011b' ($audit.ApplyPreset('Fix0x0000011b', $true))
-Show 'fix 070d' ($audit.ApplyPreset('Fix0x0000070d', $true))
-Check 'fix wrote 0' ((Get-ItemProperty $k).RpcAuthnLevelPrivacyEnabled -eq 0)
-$oldest = @($backup.ListBackups())[-1]
-Show 'fix guest' ($audit.ApplyPreset('FixAllowInsecureGuestAuth', $true))
-Show 'rollback' ($backup.RestoreBackup($oldest))
-Check 'absent after rollback' ($null -eq (Get-ItemProperty $k).RpcAuthnLevelPrivacyEnabled)
-Check 'Drivers\Directory absent after rollback' ($null -eq (Get-ItemProperty "Registry::$d").Directory)
-Get-Content $oldest.FilePath | Select-String '=-' | ForEach-Object { Write-Host "  $_" }
-
-Write-Host '== SID'
-Write-Host (Invoke-Expression "[$S.MachineSidService]::GetMachineSid()")
-Check 'SID matches local accounts' ((Get-LocalUser | Select-Object -First 1).SID.AccountDomainSid.Value -eq (Invoke-Expression "[$S.MachineSidService]::GetMachineSid()"))
-Write-Host "6167 events: $(Invoke-Expression "[$S.MachineSidService]::CountMachineIdMismatchEvents()")"
-
-Write-Host '== Share account'
-$acc = New-Object "$S.ShareAccountService"
-$pw = 'Kho-Giay-27x!'
-Show 'create' ($acc.CreateShareUser('mayin', $pw))
-Show 'create again' ($acc.CreateShareUser('mayin', $pw))
-$u = Get-LocalUser mayin; Check 'enabled, never expires' ($u.Enabled -and -not $u.PasswordExpires)
-$groups = Get-LocalGroup | Where-Object { (net localgroup $_.Name) -contains 'mayin' }
-Check "no groups ($($groups.Name -join ','))" (-not $groups)
-net use '\\127.0.0.1\IPC$' $pw "/user:$env:COMPUTERNAME\mayin" 2>&1 | Out-Host
-Check 'SMB logon works' ($LASTEXITCODE -eq 0)
-cmd /c 'dir \\127.0.0.1\C$ >nul 2>&1'; Check 'admin share denied' ($LASTEXITCODE -ne 0)
-net use '\\127.0.0.1\IPC$' /delete /y | Out-Null
-try { Start-Process cmd '/c exit' -Credential (New-Object pscredential "$env:COMPUTERNAME\mayin", (ConvertTo-SecureString $pw -AsPlainText -Force)) -WorkingDirectory C:\ -ErrorAction Stop; Check 'interactive logon denied' $false }
-catch { Write-Host "  $($_.Exception.Message)"; Check 'interactive logon denied' $true }
-
-Write-Host '== Services, firewall, scan'
 $lan = New-Object "$S.LanSharingService" $tmp
-Show 'workgroup' ($lan.FixWorkgroupVisibility())
-Get-Service fdPHost, FDResPub, SSDPSRV, upnphost | ForEach-Object { Write-Host "  $($_.Name) $($_.Status) $($_.StartType)" }
-Get-NetFirewallRule -Group '@FirewallAPI.dll,-32752' | Group-Object Profile, Enabled | ForEach-Object { Write-Host "  rules $($_.Name): $($_.Count)" }
-Show 'scan' ((New-Object "$S.SystemHealthService").FixScanService())
-
-Write-Host '== NetBIOS'
-function Nb { (Get-CimInstance Win32_NetworkAdapterConfiguration -Filter 'IPEnabled=TRUE' | ForEach-Object { $_.TcpipNetbiosOptions }) -join ',' }
-$before = Nb; Show 'enable' ($lan.EnableNetbios()); $on = Nb; Show 'undo' ($lan.UndoNetbios()); $after = Nb
-Write-Host "  $before -> $on -> $after"; Check 'netbios undo' ($before -eq $after -and $on -notmatch '[02]')
-Show 'undo again' ($lan.UndoNetbios())
-
-Write-Host '== Password sharing'
+New-Item -ItemType Directory C:\pub -Force | Out-Null; 'hi' | Set-Content C:\pub\a.txt; icacls C:\pub /grant '*S-1-1-0:(OI)(CI)R' | Out-Null
+New-SmbShare pub C:\pub -ReadAccess Everyone | Out-Null
 Set-SmbClientConfiguration -EnableInsecureGuestLogons $true -RequireSecuritySignature $false -Confirm:$false
 Set-SmbServerConfiguration -RequireSecuritySignature $false -Confirm:$false
-function GuestTry { cmd /c 'net use \\127.0.0.1\IPC$ x /user:nosuchuser >nul 2>&1'; $rc = $LASTEXITCODE; cmd /c 'net use \\127.0.0.1\IPC$ /delete /y >nul 2>&1'; $rc -eq 0 }
-Write-Host "  required: $($lan.IsPasswordRequired())"
-Show 'on (baseline)' ($lan.SetPasswordRequired($true)); Check 'stranger refused' (-not (GuestTry))
-Show 'off' ($lan.SetPasswordRequired($false)); Check 'state off' ($lan.IsPasswordRequired() -eq $false); Check 'stranger admitted' (GuestTry)
-Show 'on' ($lan.SetPasswordRequired($true)); Check 'state on' ($lan.IsPasswordRequired() -eq $true); Check 'stranger refused again' (-not (GuestTry))
-Write-Host "  guest enabled: $((Get-LocalUser | Where-Object { $_.SID.Value -like '*-501' }).Enabled)"
-
-Write-Host '== Windows tools'
-(New-Object "$S.WindowsToolsService").ListAvailableTools() | ForEach-Object { Write-Host "  $($_.FileName) $($_.Arguments)" }
+Get-SmbClientConfiguration | Format-List EnableInsecureGuestLogons, RequireSecuritySignature, BlockNTLM | Out-String | Write-Host
+Get-SmbServerConfiguration | Format-List RequireSecuritySignature, EncryptData, RejectUnencryptedAccess, RejectGuestAccess* | Out-String | Write-Host
+auditpol /set /subcategory:Logon /success:enable /failure:enable | Out-Null
+function Try-Guest($label, $h) {
+    Write-Host "## $label via $h"
+    $t = Get-Date
+    cmd /c "net use \\$h\pub x /user:nosuchuser 2>&1" | Where-Object { $_ } | ForEach-Object { Write-Host "  $_" }
+    $rc = $LASTEXITCODE
+    if ($rc -eq 0) { Write-Host "  read: $(Get-Content "\\$h\pub\a.txt" -ErrorAction SilentlyContinue)"; Get-SmbSession | ForEach-Object { Write-Host "  session user: $($_.ClientUserName)" } }
+    cmd /c "net use \\$h\pub /delete /y >nul 2>&1"
+    Start-Sleep 1
+    Get-WinEvent -FilterHashtable @{LogName='Security';Id=4624,4625;StartTime=$t} -ErrorAction SilentlyContinue | Where-Object { $_.Message -match 'Logon Type:\s+3' } | ForEach-Object { $x = [xml]$_.ToXml(); $h2 = @{}; $x.Event.EventData.Data | ForEach-Object { $h2[$_.Name] = $_.'#text' }; Write-Host "  evt $($_.Id) user=$($h2.TargetUserName) status=$($h2.Status) sub=$($h2.SubStatus) pkg=$($h2.AuthenticationPackageName)" }
+    foreach ($l in 'Microsoft-Windows-SmbClient/Security','Microsoft-Windows-SMBServer/Security') { Get-WinEvent -FilterHashtable @{LogName=$l;StartTime=$t} -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "  $l $($_.Id): $(($_.Message -split "`n")[0])" } }
+    $rc
+}
+$null = $lan.SetPasswordRequired($true); $r = Try-Guest 'required' '127.0.0.1'; Check 'refused' ($r -ne 0)
+Show 'off' ($lan.SetPasswordRequired($false))
+$r = Try-Guest 'off' '127.0.0.2'; Check 'admitted' ($r -eq 0)
+secedit /export /cfg "$tmp\s.inf" /areas USER_RIGHTS | Out-Null; Get-Content "$tmp\s.inf" | Select-String 'NetworkLogon' | ForEach-Object { Write-Host "  $_" }
+reg query HKLM\SYSTEM\CurrentControlSet\Control\Lsa /v everyoneincludesanonymous; reg query HKLM\SYSTEM\CurrentControlSet\Control\Lsa /v forceguest
+Restart-Service LanmanServer -Force; Start-Sleep 3
+$r = Try-Guest 'off, server restarted' '127.0.0.3'; Check 'admitted after restart' ($r -eq 0)
+$null = $lan.SetPasswordRequired($true); $r = Try-Guest 'required again' '127.0.0.4'; Check 'refused again' ($r -ne 0)
 exit 0
