@@ -1,0 +1,24 @@
+name: Smoke run (Windows UI)
+
+on:
+  push:
+    branches: [ claude/project-thread-ii1p7r ]
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: dotnet build src/NKOnePrinter.App/NKOnePrinter.App.csproj -c Release
+      - name: Launch app and drive the UI
+        shell: pwsh
+        run: .github/scripts/smoke-run.ps1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: smoke
+          path: smoke/
