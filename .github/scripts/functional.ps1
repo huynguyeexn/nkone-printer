@@ -52,16 +52,25 @@ $shared = $cf.ListSharedPrinters(); $shared | ForEach-Object { Write-Host "  sha
 Show 'export folder' ($cf.ExportFolder($tmp, $shared, 'mayin', "$bin\NKOnePrinterDoctor.exe", $true))
 $file = Get-ChildItem "$tmp\KetNoiMayIn_*\*.nkprinter"; Get-ChildItem $file.DirectoryName -Recurse -File | ForEach-Object { Write-Host "  $($_.FullName) $($_.Length)" }
 Get-Content $file.FullName -Encoding UTF8 | Write-Host
-$problem = ''; $data = $cf::Read($file.FullName, [ref]$problem); Check "read ($problem)" ($null -ne $data)
+$problem = ''; # Windows refuses \\self\printer, so this PC gets a second name that looks like another host.
+Add-Content C:\Windows\System32\drivers\etc\hosts "`n$((Get-NetIPConfiguration | Where-Object IPv4DefaultGateway | Select-Object -First 1).IPv4Address.IPAddress) nkhost"
+Set-ItemProperty HKLM:\SYSTEM\CurrentControlSet\Services\LanmanServer\Parameters DisableStrictNameChecking 1 -Type DWord
+New-ItemProperty HKLM:\SYSTEM\CurrentControlSet\Services\LanmanServer\Parameters OptionalNames -Value nkhost -PropertyType MultiString -Force | Out-Null
+New-ItemProperty HKLM:\SYSTEM\CurrentControlSet\Control\Lsa DisableLoopbackCheck -Value 1 -PropertyType DWord -Force | Out-Null
+New-ItemProperty HKLM:\SYSTEM\CurrentControlSet\Control\Print DnsOnWire -Value 1 -PropertyType DWord -Force | Out-Null
+Restart-Service LanmanServer, Spooler -Force; Start-Sleep 3
+$realName = $env:COMPUTERNAME; $t = [IO.File]::ReadAllText($file.FullName) -replace """HostName"": ""$realName""", '"HostName": "nkhost"'; [IO.File]::WriteAllText($file.FullName, $t)
+$data = $cf::Read($file.FullName, [ref]$problem); Check "read ($problem)" ($null -ne $data)
 $data.Printers | ForEach-Object { $_.IsSelected = $true }
 Show 'wrong password' ($cf.ConnectAsync($data, $file.FullName, 'mayin', 'sai', $log).Result)
 $r = $cf.ConnectAsync($data, $file.FullName, 'mayin', $pw, $log).Result; Show 'connect' $r
 Get-Printer | ForEach-Object { Write-Host "  $($_.Name) | $($_.PortName) | $($_.Type)" }
 [NKOnePrinter.Core.Native.NetUseNative]::ListConnections() | ForEach-Object { Write-Host "  session $_" }
 
+Show 'connect again' ($cf.ConnectAsync($data, $file.FullName, 'mayin', $pw, $log).Result)
 Write-Host '== Symptoms'
 $sym = New-Object "$S.SymptomWizardService" (New-Object "$S.SystemSymptomProbe" $probe, $cred, $spooler, $drv)
-$h = $env:COMPUTERNAME
+$h = "nkhost"
 foreach ($case in @(@('PrinterNotFound', "\\$h\NKSMOKE"), @('PrinterNotFound', "\\$h\KHONGCO"), @('PrinterNotFound', '\\KHONGCOMAY\X'), @('PasswordLoop', "\\$h\NKSMOKE"), @('NotPrinting', 'NK Smoke'))) {
     Write-Host "  -- $($case[0]) $($case[1])"
     $sym.Run($case[0], $case[1], $null) | ForEach-Object { Write-Host "    $($_.StepNumber) $($_.Status) | $($_.Title) | $($_.Finding) | $($_.Advice) | $($_.Fix) $($_.FixLocation)" }
@@ -98,17 +107,12 @@ if ($smb) { Show 'repoint smb' ($rel.Repoint($smb, $(if ($smb.Address -eq $ip) {
 Write-Host '== Another user at the desktop'
 $std = 'nhanvien'; $spw = 'Ban-Phim-31y!'
 net user $std $spw /add | Out-Null
-$sc = New-Object pscredential "$h\$std", (ConvertTo-SecureString $spw -AsPlainText -Force)
+$sc = New-Object pscredential "$realName\$std", (ConvertTo-SecureString $spw -AsPlainText -Force)
 $proc = Start-Process cmd '/c ping -n 200 127.0.0.1' -Credential $sc -WorkingDirectory C:\ -PassThru -LoadUserProfile
 Start-Sleep 3
-$other = New-Object "$S.DesktopUserService" $proc.Id, "$h\$std"
+$other = New-Object "$S.DesktopUserService" $proc.Id, "$realName\$std"
 Write-Host "  other: $($other.OtherUserName)"
-Show 'cred' ($other.SaveCredential($cred, $h, "$h\mayin", $pw))
-net localgroup Users | Out-Host
-$probeOut = "$tmp\probe.txt"; icacls $tmp /grant "${std}:(OI)(CI)F" | Out-Null
-$code = [NKOnePrinter.Core.Native.DesktopUserNative]::RunAs($proc.Id, 'C:\Windows\System32\cmd.exe', "/c whoami > $probeOut & net use \\$h\IPC$ >> $probeOut 2>&1 & cmdkey /list >> $probeOut", 30000); Write-Host "  cmd exit $code"; Get-Content $probeOut | Write-Host
-$code = [NKOnePrinter.Core.Native.DesktopUserNative]::RunAs($proc.Id, 'C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe', "-NoProfile -Command `"Add-Printer -ConnectionName '\\$h\NKSMOKE' *> $tmp\probe2.txt; Get-Printer | Out-File -Append $tmp\probe2.txt`"", 60000); Write-Host "  ps exit $code"; Get-Content "$tmp\probe2.txt" | Write-Host
-$other.ListOtherUserConnections() | ForEach-Object { Write-Host "  after powershell: $_" }; Show 'remove first' ($other.RemoveConnection("\\$h\NKSMOKE"))
+Show 'cred' ($other.SaveCredential($cred, $h, "$realName\mayin", $pw))
 Show 'hand over' ($other.HandOverConnection("\\$h\NKSMOKE"))
 $list = $other.ListOtherUserConnections(); Write-Host "  connections: $($list -join ', ')"; Check 'handed over' ($list -contains "\\$h\NKSMOKE")
 Show 'remove' ($other.RemoveConnection("\\$h\NKSMOKE"))

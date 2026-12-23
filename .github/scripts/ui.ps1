@@ -35,6 +35,8 @@ Write-Host "second start: exited=$($q.HasExited) first window=$($p.MainWindowHan
 $q = Start-Process $exe '"C:\test file.nkprinter"' -PassThru; Start-Sleep 4; Write-Host "file start: exited=$($q.HasExited)"
 Shot 'startup'
 Get-Process NKOnePrinterDoctor, WerFault -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "  $($_.Id) $($_.ProcessName) '$($_.MainWindowTitle)' threads=$($_.Threads.Count) cpu=$($_.CPU)" }
+$cdb = Get-ChildItem 'C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\cdb.exe' -ErrorAction SilentlyContinue; Write-Host "cdb: $cdb"
+if ($cdb -and $p.MainWindowHandle -eq 0) { & $cdb.FullName -pv -p $p.Id -c '.loadby sos clr; ~*e !clrstack; ~0 kb 30; q' 2>&1 | Select-Object -Last 200 | Write-Host }
 [IO.Directory]::GetFiles('\\.\pipe\') | Where-Object { $_ -match 'NKOne' } | Write-Host
 Get-WinEvent -FilterHashtable @{LogName = 'Application'; Level = 2 } -MaxEvents 3 -ErrorAction SilentlyContinue | Format-List | Out-String | Write-Host
 Wait-Window $p

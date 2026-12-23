@@ -332,8 +332,16 @@ namespace NKOnePrinter.Core.Services
                 return OperationResult.Fail(smb.Success ? "Không thêm được cho người dùng đang đăng nhập." : smb.Message + " Máy này cũng chưa có driver để thử cách Local Port.", smb.Win32ErrorCode);
 
             log("Chuyển sang cách Local Port.");
-            var local = await Task.Run(() => _provision.AddLocalPortSharePrinter(printer.DisplayName, unc, printer.DriverName));
-            return local.Success ? CanOpen(printer.DisplayName) : local;
+            int listError;
+            var existing = WinSpoolNative.EnumeratePrinters(WinSpoolNative.PRINTER_ENUM_LOCAL, null, out listError);
+            var sameShare = existing.FirstOrDefault(p => unc.Equals(p.PortName, StringComparison.OrdinalIgnoreCase));
+            if (sameShare != null) return CanOpen(sameShare.Name); // The file was used on this PC before.
+
+            // This PC may have a printer of its own with that name, often the same model on USB.
+            string name = printer.DisplayName;
+            if (existing.Any(p => name.Equals(p.Name, StringComparison.OrdinalIgnoreCase))) name += " (" + address + ")";
+            var local = await Task.Run(() => _provision.AddLocalPortSharePrinter(name, unc, printer.DriverName));
+            return local.Success ? CanOpen(name) : local;
         }
 
         private bool HasDriver(string driverName)
