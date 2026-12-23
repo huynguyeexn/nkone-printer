@@ -105,19 +105,19 @@
                 </Setter>
             </Style>
 
-            <!-- Sidebar Navigation RadioButton -->
+            <!-- Light Material 3 Navigation Drawer Item -->
             <Style x:Key="SidebarNavItem" TargetType="RadioButton">
                 <Setter Property="Foreground" Value="{StaticResource SidebarTextBrush}" />
                 <Setter Property="Background" Value="Transparent" />
-                <Setter Property="Padding" Value="12,9" />
-                <Setter Property="Margin" Value="8,2" />
+                <Setter Property="Padding" Value="14,9" />
+                <Setter Property="Margin" Value="10,2" />
                 <Setter Property="FontSize" Value="13" />
                 <Setter Property="FontWeight" Value="Medium" />
                 <Setter Property="Cursor" Value="Hand" />
                 <Setter Property="Template">
                     <Setter.Value>
                         <ControlTemplate TargetType="RadioButton">
-                            <Border x:Name="NavBorder" Background="{TemplateBinding Background}" CornerRadius="6" Padding="{TemplateBinding Padding}">
+                            <Border x:Name="NavBorder" Background="{TemplateBinding Background}" CornerRadius="18" Padding="{TemplateBinding Padding}">
                                 <ContentPresenter VerticalAlignment="Center" />
                             </Border>
                             <ControlTemplate.Triggers>
@@ -126,7 +126,7 @@
                                 </Trigger>
                                 <Trigger Property="IsChecked" Value="True">
                                     <Setter TargetName="NavBorder" Property="Background" Value="{StaticResource SidebarActiveBrush}" />
-                                    <Setter Property="Foreground" Value="{StaticResource TextOnDarkBrush}" />
+                                    <Setter Property="Foreground" Value="{StaticResource SidebarActiveTextBrush}" />
                                     <Setter Property="FontWeight" Value="SemiBold" />
                                 </Trigger>
                             </ControlTemplate.Triggers>

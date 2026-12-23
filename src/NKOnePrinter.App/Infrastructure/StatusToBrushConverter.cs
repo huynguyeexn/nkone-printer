@@ -9,11 +9,11 @@ namespace NKOnePrinter.App.Infrastructure
 {
     public class StatusToBrushConverter : IValueConverter
     {
-        private static readonly Brush OkBrush = new SolidColorBrush(Color.FromRgb(22, 163, 74));
-        private static readonly Brush WarnBrush = new SolidColorBrush(Color.FromRgb(217, 119, 6));
-        private static readonly Brush ErrBrush = new SolidColorBrush(Color.FromRgb(220, 38, 38));
-        private static readonly Brush RunBrush = new SolidColorBrush(Color.FromRgb(29, 78, 216));
-        private static readonly Brush NeutralBrush = new SolidColorBrush(Color.FromRgb(100, 116, 139));
+        private static readonly Brush OkBrush = new SolidColorBrush(Color.FromRgb(45, 106, 79));      // Deep Forest Success #2D6A4F
+        private static readonly Brush WarnBrush = new SolidColorBrush(Color.FromRgb(180, 83, 9));     // Material Amber #B45309
+        private static readonly Brush ErrBrush = new SolidColorBrush(Color.FromRgb(185, 28, 28));     // Material Red #B91C1C
+        private static readonly Brush RunBrush = new SolidColorBrush(Color.FromRgb(27, 67, 50));      // Deep Forest #1B4332
+        private static readonly Brush NeutralBrush = new SolidColorBrush(Color.FromRgb(95, 115, 104));
 
         public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
         {
@@ -111,11 +111,12 @@ namespace NKOnePrinter.App.Infrastructure
 
     public class LogLineToBrushConverter : IValueConverter
     {
-        private static readonly Brush RunningBrush = new SolidColorBrush(Color.FromRgb(253, 224, 71)); // Yellow
-        private static readonly Brush DoneBrush = new SolidColorBrush(Color.FromRgb(74, 222, 128));    // Green
-        private static readonly Brush ErrorBrush = new SolidColorBrush(Color.FromRgb(248, 113, 113));  // Red
-        private static readonly Brush RegBrush = new SolidColorBrush(Color.FromRgb(56, 189, 248));     // Cyan
-        private static readonly Brush DefaultBrush = new SolidColorBrush(Color.FromRgb(226, 232, 240));
+        // High-contrast Light Mode log colors on #FAFDFB surface
+        private static readonly Brush RunningBrush = new SolidColorBrush(Color.FromRgb(180, 83, 9));   // Amber #B45309
+        private static readonly Brush DoneBrush = new SolidColorBrush(Color.FromRgb(27, 107, 69));     // Forest Green #1B6B45
+        private static readonly Brush ErrorBrush = new SolidColorBrush(Color.FromRgb(185, 28, 28));    // Material Red #B91C1C
+        private static readonly Brush RegBrush = new SolidColorBrush(Color.FromRgb(15, 118, 110));     // Deep Teal #0F766E
+        private static readonly Brush DefaultBrush = new SolidColorBrush(Color.FromRgb(30, 46, 38));   // Deep Ink #1E2E26
 
         public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
         {

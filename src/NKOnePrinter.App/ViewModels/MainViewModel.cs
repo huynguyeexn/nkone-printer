@@ -83,7 +83,7 @@ namespace NKOnePrinter.App.ViewModels
             ActiveCommandText = "Nhàn rỗi (Idle)";
             IsLogPanelExpanded = true;
             MinimizeToTrayOnClose = true;
-            StatusBanner = "Sẵn sàng — NKOne Printer Doctor v1.2.1 (True Single-File • Admin)";
+            StatusBanner = "Sẵn sàng — NKOne Printer Doctor v1.3 (Deep Forest Light • Admin)";
 
             AppLogBus.LogEmitted += OnBusLogEmitted;
             AppLogBus.ActiveCommandChanged += OnActiveCommandChanged;

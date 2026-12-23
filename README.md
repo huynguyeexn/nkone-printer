@@ -1,8 +1,4 @@
-<p align="center">
-  <img src="assets/logo.png" alt="NKOne Printer Doctor Logo" width="110" />
-</p>
-
-# NKOne Printer Doctor v1.2
+# NKOne Printer Doctor v1.1
 
 Công cụ **True Single-File (1 file `.exe` duy nhất, ~250 KB, không cần DLL đi kèm)** giúp chẩn đoán, trace luồng giao tiếp Client ↔ Host và tự động sửa lỗi máy in share trong mạng LAN Windows (**Windows 7 SP1 / 8.1 / 10 / 11**), xây dựng bằng **C# / WPF (.NET Framework 4.8)**.
 
