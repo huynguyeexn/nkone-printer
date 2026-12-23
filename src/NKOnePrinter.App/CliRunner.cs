@@ -161,7 +161,7 @@ namespace NKOnePrinter.App
 
         private static void PrintHelp()
         {
-            Console.WriteLine("NKOne Printer Doctor v1.1 — CLI / Silent Mode");
+            Console.WriteLine("NKOne Printer Doctor " + UpdateService.DisplayVersion + " — CLI / Silent Mode");
             Console.WriteLine("Cách dùng: NKOnePrinterDoctor.exe [options]");
             Console.WriteLine("  --fix-070d                 Khôi phục Local Port & Environments\\Windows x64");
             Console.WriteLine("  --fix-011b                 Đặt RpcAuthnLevelPrivacyEnabled = 0");

@@ -105,6 +105,8 @@ namespace NKOnePrinter.Core.Services
             {
                 MachineName = Environment.MachineName,
                 OsVersion = Environment.OSVersion.VersionString,
+                OsBuild = Environment.OSVersion.Version.Build,
+                MachineSid = MachineSidService.GetMachineSid(),
                 Is64BitOs = Environment.Is64BitOperatingSystem,
                 CapturedAt = DateTime.Now,
                 SpoolerStatus = spooler.Status,
@@ -296,6 +298,14 @@ namespace NKOnePrinter.Core.Services
                 Status = fwOk ? CheckStatus.Ok : CheckStatus.Warning,
                 Analysis = fwOk ? "Firewall trên Host đã mở rule cho SMB/RPC." : "Kiểm tra lại File and Printer Sharing trên Firewall của Host."
             });
+
+            // 6. Duplicate machine SID (cloned Windows)
+            list.Add(MachineSidService.Compare(
+                Environment.MachineName,
+                MachineSidService.GetMachineSid(),
+                Environment.OSVersion.Version.Build,
+                host,
+                MachineSidService.CountMachineIdMismatchEvents()));
 
             return list;
         }

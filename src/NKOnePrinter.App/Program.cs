@@ -2,6 +2,8 @@ using System;
 using System.IO;
 using System.Reflection;
 using System.Runtime.InteropServices;
+using System.Windows;
+using System.Windows.Controls;
 
 namespace NKOnePrinter.App
 {
@@ -32,6 +34,9 @@ namespace NKOnePrinter.App
 
         private static int RunWpfEntryPoint()
         {
+            // The 5-second default is too short to read a description.
+            ToolTipService.ShowDurationProperty.OverrideMetadata(typeof(DependencyObject), new FrameworkPropertyMetadata(30000));
+
             var app = new App();
             app.InitializeComponent();
             return app.Run();

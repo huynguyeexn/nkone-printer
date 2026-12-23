@@ -45,6 +45,12 @@ namespace NKOnePrinter.Core.Services
             return entry.GetName().Version ?? new Version(1, 0, 0, 0);
         }
 
+        /// <summary>The version shown in the UI, taken from the assembly so that it cannot drift from the release.</summary>
+        public static string DisplayVersion
+        {
+            get { return "v" + Normalize3Part(GetCurrentAppVersion()); }
+        }
+
         public static bool IsNewerVersion(string latestTag, Version currentVersion)
         {
             if (string.IsNullOrWhiteSpace(latestTag) || currentVersion == null)
@@ -262,6 +268,29 @@ namespace NKOnePrinter.Core.Services
         }
 
         /// <summary>
+        /// The script holds no paths: they arrive as environment variables, which are Unicode, so folders with
+        /// Vietnamese names survive. Writing them into a .cmd file would depend on the console code page.
+        /// </summary>
+        public const string UpdaterScript =
+            "@echo off\r\n" +
+            ":waitloop\r\n" +
+            "tasklist /FI \"PID eq %NKONE_UPD_PID%\" 2>NUL | find /I \"%NKONE_UPD_PID%\" >NUL\r\n" +
+            "if not errorlevel 1 (\r\n" +
+            "    timeout /t 1 /nobreak >NUL\r\n" +
+            "    goto waitloop\r\n" +
+            ")\r\n" +
+            "move /Y \"%NKONE_UPD_SRC%\" \"%NKONE_UPD_DST%\" >NUL\r\n" +
+            "start \"\" \"%NKONE_UPD_DST%\"\r\n" +
+            "del \"%~f0\"\r\n";
+
+        public static void SetUpdaterVariables(ProcessStartInfo psi, int pid, string stagedExe, string targetExe)
+        {
+            psi.EnvironmentVariables["NKONE_UPD_PID"] = pid.ToString();
+            psi.EnvironmentVariables["NKONE_UPD_SRC"] = stagedExe;
+            psi.EnvironmentVariables["NKONE_UPD_DST"] = targetExe;
+        }
+
+        /// <summary>
         /// Spawns a self-deleting helper batch script that waits for the current PID to exit,
         /// atomically overwrites the running .exe with the staged .exe.new, and relaunches the app.
         /// </summary>
@@ -274,23 +303,7 @@ namespace NKOnePrinter.Core.Services
             int currentPid = Process.GetCurrentProcess().Id;
             string scriptPath = Path.Combine(Path.GetTempPath(), "nkone_updater_" + currentPid + ".cmd");
 
-            var sb = new StringBuilder();
-            sb.AppendLine("@echo off");
-            sb.AppendLine("setlocal");
-            sb.AppendLine("set \"PID=" + currentPid + "\"");
-            sb.AppendLine("set \"SRC=" + stagedNewExePath + "\"");
-            sb.AppendLine("set \"DST=" + currentExe + "\"");
-            sb.AppendLine(":waitloop");
-            sb.AppendLine("tasklist /FI \"PID eq %PID%\" 2>NUL | find /I \"%PID%\" >NUL");
-            sb.AppendLine("if not errorlevel 1 (");
-            sb.AppendLine("    timeout /t 1 /nobreak >NUL");
-            sb.AppendLine("    goto waitloop");
-            sb.AppendLine(")");
-            sb.AppendLine("move /Y \"%SRC%\" \"%DST%\" >NUL");
-            sb.AppendLine("start \"\" \"%DST%\"");
-            sb.AppendLine("del \"%~f0\"");
-
-            File.WriteAllText(scriptPath, sb.ToString(), Encoding.ASCII);
+            File.WriteAllText(scriptPath, UpdaterScript, Encoding.ASCII);
 
             var psi = new ProcessStartInfo
             {
@@ -300,6 +313,7 @@ namespace NKOnePrinter.Core.Services
                 CreateNoWindow = true,
                 WindowStyle = ProcessWindowStyle.Hidden
             };
+            SetUpdaterVariables(psi, currentPid, stagedNewExePath, currentExe);
             Process.Start(psi);
 
             return OperationResult.Ok("Đang đóng ứng dụng để ghi đè và khởi động lại phiên bản mới...");

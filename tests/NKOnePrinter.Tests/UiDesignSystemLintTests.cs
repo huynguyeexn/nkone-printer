@@ -135,6 +135,32 @@ namespace NKOnePrinter.Tests
         }
 
         [Fact]
+        public void MainWindow_EveryControl_MustDescribeItselfOnHover()
+        {
+            var kinds = new HashSet<string> { "Button", "RadioButton", "CheckBox", "TextBox", "ComboBox", "PasswordBox" };
+            var doc = XDocument.Load(Path.Combine(FindRepoRoot(), "src", "NKOnePrinter.App", "MainWindow.xaml"), LoadOptions.SetLineInfo);
+
+            var missing = doc.Descendants()
+                .Where(e => kinds.Contains(e.Name.LocalName) && string.IsNullOrWhiteSpace((string)e.Attribute("ToolTip")))
+                .Select(e => e.Name.LocalName + " at line " + ((System.Xml.IXmlLineInfo)e).LineNumber)
+                .ToList();
+
+            Assert.True(missing.Count == 0, "Controls without a ToolTip description: " + string.Join(", ", missing));
+        }
+
+        [Fact]
+        public void App_MustNotHardcodeItsVersion()
+        {
+            string appDir = Path.Combine(FindRepoRoot(), "src", "NKOnePrinter.App");
+            var version = new Regex(@"Printer Doctor v\d");
+            foreach (string file in Directory.GetFiles(appDir, "*.*", SearchOption.AllDirectories)
+                .Where(f => f.EndsWith(".xaml") || f.EndsWith(".cs")))
+            {
+                Assert.False(version.IsMatch(File.ReadAllText(file)), Path.GetFileName(file) + " hardcodes a version. Use UpdateService.DisplayVersion.");
+            }
+        }
+
+        [Fact]
         public void AppManifest_MustRequireAdministrator()
         {
             string root = FindRepoRoot();

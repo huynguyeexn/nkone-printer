@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using NKOnePrinter.Core.Models;
+using NKOnePrinter.Core.Native;
 
 namespace NKOnePrinter.Core.Services
 {
@@ -11,9 +12,11 @@ namespace NKOnePrinter.Core.Services
     {
         private readonly string _backupDir;
         private readonly string _indexFile;
+        private readonly IRegistryProvider _registry;
 
-        public RegistryBackupService(string baseDir = null)
+        public RegistryBackupService(string baseDir = null, IRegistryProvider registry = null)
         {
+            _registry = registry ?? new WindowsRegistryProvider();
             string root = string.IsNullOrWhiteSpace(baseDir)
                 ? AppDomain.CurrentDomain.BaseDirectory
                 : baseDir;
@@ -65,6 +68,7 @@ namespace NKOnePrinter.Core.Services
                 }
             }
 
+            combined.Append(BuildAbsentValueSection(_registry, RegistryAuditService.ManagedValues));
             File.WriteAllText(filePath, combined.ToString(), Encoding.Unicode);
 
             foreach (string tmp in tempParts)
@@ -84,6 +88,22 @@ namespace NKOnePrinter.Core.Services
             records.Insert(0, record);
             SaveIndex(records);
             return record;
+        }
+
+        /// <summary>
+        /// Importing a .reg file only adds or overwrites values, so a value that a fix creates later would survive a rollback.
+        /// Values missing at backup time are therefore written as "name"=-, which makes the import delete them.
+        /// </summary>
+        public static string BuildAbsentValueSection(IRegistryProvider registry, IEnumerable<KeyValuePair<string, string>> values)
+        {
+            var sb = new StringBuilder();
+            foreach (var group in values.Where(v => registry.GetValue(v.Key, v.Value) == null).GroupBy(v => v.Key))
+            {
+                sb.AppendLine(@"[HKEY_LOCAL_MACHINE\" + group.Key + "]");
+                foreach (var v in group) sb.AppendLine("\"" + v.Value + "\"=-");
+                sb.AppendLine();
+            }
+            return sb.ToString();
         }
 
         public OperationResult RestoreBackup(BackupRecord record)

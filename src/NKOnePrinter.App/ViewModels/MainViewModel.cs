@@ -37,6 +37,9 @@ namespace NKOnePrinter.App.ViewModels
         private readonly PrinterProfileService _profileService;
         private readonly HostSetupService _hostSetupService;
         private readonly UpdateService _updateService;
+        private readonly ShareAccountService _shareAccountService;
+        private readonly LanSharingService _lanSharingService;
+        private readonly WindowsToolsService _windowsToolsService;
 
         public event Action RequestShutdownForUpdate;
 
@@ -63,6 +66,9 @@ namespace NKOnePrinter.App.ViewModels
             _profileService = new PrinterProfileService(_driverService, _printerProvision);
             _hostSetupService = new HostSetupService(_registryAudit, _spoolerService);
             _updateService = new UpdateService();
+            _shareAccountService = new ShareAccountService();
+            _lanSharingService = new LanSharingService();
+            _windowsToolsService = new WindowsToolsService();
 
             TraceSteps = new ObservableCollection<TraceStepResult>();
             RegistryChecks = new ObservableCollection<RegistryCheckItem>();
@@ -81,6 +87,8 @@ namespace NKOnePrinter.App.ViewModels
             OfficeProfiles = new ObservableCollection<PrinterProfileEntry>();
             AvailablePrinterPaths = new ObservableCollection<string>();
             ActionLogs = new ObservableCollection<string>();
+            WindowsTools = new ObservableCollection<WindowsToolItem>(_windowsToolsService.ListAvailableTools());
+            MachineIdentityText = Environment.MachineName + " — SID: " + (MachineSidService.GetMachineSid() ?? "(không đọc được)");
 
             TargetUncPath = @"\\YN-SHICB-RUANSX\Canon LBP2900";
             TcpPortNumber = 9100;
@@ -90,7 +98,7 @@ namespace NKOnePrinter.App.ViewModels
             ActiveCommandText = "Nhàn rỗi (Idle)";
             IsLogPanelExpanded = true;
             MinimizeToTrayOnClose = true;
-            StatusBanner = "Sẵn sàng — NKOne Printer Doctor v1.3 (Deep Forest Light • Admin)";
+            StatusBanner = "Sẵn sàng — NKOne Printer Doctor " + UpdateService.DisplayVersion;
 
             AppLogBus.LogEmitted += OnBusLogEmitted;
             AppLogBus.ActiveCommandChanged += OnActiveCommandChanged;
@@ -118,6 +126,12 @@ namespace NKOnePrinter.App.ViewModels
         public ObservableCollection<PrinterProfileEntry> OfficeProfiles { get; private set; }
         public ObservableCollection<string> AvailablePrinterPaths { get; private set; }
         public ObservableCollection<string> ActionLogs { get; private set; }
+        public ObservableCollection<WindowsToolItem> WindowsTools { get; private set; }
+        public string MachineIdentityText { get; private set; }
+        public string WindowTitle
+        {
+            get { return "NKOne Printer Doctor " + UpdateService.DisplayVersion + " — Chẩn Đoán & Sửa Lỗi Máy In Share LAN"; }
+        }
         #endregion
 
         #region Bound Properties
@@ -269,6 +283,14 @@ namespace NKOnePrinter.App.ViewModels
         private string _p2pTargetPin;
         public string P2PTargetPin { get { return _p2pTargetPin; } set { _p2pTargetPin = value; OnPropertyChanged(); } }
 
+        // Share account & workgroup sharing
+        public event Action ShareUserCreated;
+        private string _newShareUser;
+        public string NewShareUser { get { return _newShareUser; } set { _newShareUser = value; OnPropertyChanged(); } }
+        public string NewSharePassword { get; set; }
+        private string _passwordSharingText;
+        public string PasswordSharingText { get { return _passwordSharingText; } set { _passwordSharingText = value; OnPropertyChanged(); } }
+
         // LAN Discovery & Office Profiles
         private string _lanSubnetPrefix;
         public string LanSubnetPrefix { get { return _lanSubnetPrefix; } set { _lanSubnetPrefix = value; OnPropertyChanged(); } }
@@ -330,6 +352,15 @@ namespace NKOnePrinter.App.ViewModels
         public ICommand CopyLogsCommand { get; private set; }
         public ICommand ToggleLogPanelCommand { get; private set; }
         public ICommand CheckForUpdatesCommand { get; private set; }
+        public ICommand OpenWindowsToolCommand { get; private set; }
+        public ICommand FixScanServiceCommand { get; private set; }
+        public ICommand CopyMachineIdentityCommand { get; private set; }
+        public ICommand CreateShareUserCommand { get; private set; }
+        public ICommand FixWorkgroupCommand { get; private set; }
+        public ICommand EnableNetbiosCommand { get; private set; }
+        public ICommand UndoNetbiosCommand { get; private set; }
+        public ICommand DisablePasswordSharingCommand { get; private set; }
+        public ICommand EnablePasswordSharingCommand { get; private set; }
         #endregion
 
         private void InitCommands()
@@ -466,6 +497,30 @@ namespace NKOnePrinter.App.ViewModels
                 IsLogPanelExpanded = !IsLogPanelExpanded;
             });
             CheckForUpdatesCommand = new RelayCommand(async () => await CheckForUpdatesAsync(isManual: true));
+
+            OpenWindowsToolCommand = new RelayCommand(tool => NotifyResult(_windowsToolsService.Open(tool as WindowsToolItem)));
+            FixScanServiceCommand = new RelayCommand(async () =>
+            {
+                await RunExclusiveAsync("Đang bật dịch vụ Scan (WIA)...", _healthService.FixScanService);
+                RefreshSpoolerAndHealth();
+            });
+            CopyMachineIdentityCommand = new RelayCommand(() =>
+            {
+                Clipboard.SetText(MachineIdentityText);
+                StatusBanner = "Đã copy tên máy và SID vào Clipboard.";
+            });
+            CreateShareUserCommand = new RelayCommand(async () => await CreateShareUserAsync());
+            FixWorkgroupCommand = new RelayCommand(async () =>
+                await RunExclusiveAsync("Đang bật các dịch vụ tìm máy trong WORKGROUP...", _lanSharingService.FixWorkgroupVisibility));
+            EnableNetbiosCommand = new RelayCommand(async () => await EnableNetbiosAsync());
+            UndoNetbiosCommand = new RelayCommand(async () =>
+                await RunExclusiveAsync("Đang hoàn tác NetBIOS...", _lanSharingService.UndoNetbios));
+            DisablePasswordSharingCommand = new RelayCommand(async () => await DisablePasswordSharingAsync());
+            EnablePasswordSharingCommand = new RelayCommand(async () =>
+            {
+                await RunExclusiveAsync("Đang bật lại yêu cầu mật khẩu...", () => _lanSharingService.SetPasswordRequired(true));
+                RefreshPasswordSharingState();
+            });
         }
 
         private void RefreshInitialData()
@@ -477,6 +532,7 @@ namespace NKOnePrinter.App.ViewModels
             RefreshDriverCatalog();
             RefreshSpoolerAndHealth();
             RefreshWsdPrinters();
+            RefreshPasswordSharingState();
             LoadOfficeProfiles();
             RefreshAvailablePrinterPaths();
 
@@ -852,7 +908,8 @@ namespace NKOnePrinter.App.ViewModels
                 NotifyResult(tuple.Item1);
                 if (tuple.Item1.Success && tuple.Item2 != null)
                 {
-                    foreach (var cmp in _p2pClient.CompareClientAndHost(tuple.Item2)) P2PComparisons.Add(cmp);
+                    var comparisons = await Task.Run(() => _p2pClient.CompareClientAndHost(tuple.Item2));
+                    foreach (var cmp in comparisons) P2PComparisons.Add(cmp);
                     HostSharedPrinters.Clear();
                     foreach (var p in tuple.Item2.SharedPrinters) HostSharedPrinters.Add(p);
                 }
@@ -885,6 +942,59 @@ namespace NKOnePrinter.App.ViewModels
                 RefreshBackups();
             }
             finally { IsBusy = false; }
+        }
+
+        private async Task<OperationResult> RunExclusiveAsync(string busyText, Func<OperationResult> action)
+        {
+            if (IsBusy) return null;
+            IsBusy = true;
+            StatusBanner = busyText;
+            try
+            {
+                var res = await Task.Run(action);
+                NotifyResult(res);
+                return res;
+            }
+            finally { IsBusy = false; }
+        }
+
+        private async Task CreateShareUserAsync()
+        {
+            string user = NewShareUser;
+            string password = NewSharePassword;
+            var res = await RunExclusiveAsync("Đang tạo tài khoản share...", () => _shareAccountService.CreateShareUser(user, password));
+            if (res == null || !res.Success) return;
+
+            NewShareUser = string.Empty;
+            var handler = ShareUserCreated;
+            if (handler != null) handler();
+        }
+
+        private async Task EnableNetbiosAsync()
+        {
+            var confirm = MessageBox.Show(
+                "Chỉ nên bật NetBIOS khi máy trạm không tìm thấy máy chủ theo tên, hoặc mạng còn máy Windows đời cũ.\n\n" +
+                "App sẽ lưu cấu hình hiện tại của từng card mạng để bạn hoàn tác được. Bật NetBIOS trên mọi card mạng đang dùng?",
+                "Bật NetBIOS over TCP/IP", MessageBoxButton.YesNo, MessageBoxImage.Question);
+            if (confirm != MessageBoxResult.Yes) return;
+            await RunExclusiveAsync("Đang bật NetBIOS over TCP/IP...", _lanSharingService.EnableNetbios);
+        }
+
+        private async Task DisablePasswordSharingAsync()
+        {
+            var confirm = MessageBox.Show(
+                "CẢNH BÁO: sau khi tắt, bất kỳ ai cùng mạng đều vào được các thư mục và máy in share cho Everyone trên máy này mà không cần mật khẩu.\n\n" +
+                "Cách an toàn hơn là tạo tài khoản share riêng ở khung bên cạnh.\n\nBạn vẫn muốn tắt yêu cầu mật khẩu?",
+                "Tắt Password Protected Sharing", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
+            if (confirm != MessageBoxResult.Yes) return;
+            await RunExclusiveAsync("Đang tắt yêu cầu mật khẩu...", () => _lanSharingService.SetPasswordRequired(false));
+            RefreshPasswordSharingState();
+        }
+
+        private void RefreshPasswordSharingState()
+        {
+            bool? required = _lanSharingService.IsPasswordRequired();
+            PasswordSharingText = required == null ? "Không đọc được" : required.Value ? "Đang bật" : "ĐANG TẮT";
         }
 
         private async Task ScanLanAsync()

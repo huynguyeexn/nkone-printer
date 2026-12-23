@@ -1,7 +1,7 @@
 <Window x:Class="NKOnePrinter.App.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="NKOne Printer Doctor v1.3 — Chẩn Đoán &amp; Sửa Lỗi Máy In Share LAN"
+        Title="{Binding WindowTitle}"
         Icon="Assets/app.ico"
         Height="700" Width="1160" MinHeight="580" MinWidth="920"
         WindowStartupLocation="CenterScreen"
@@ -47,8 +47,10 @@
                             <KeyBinding Key="Return" Command="{Binding SearchErrorCodeCommand}" />
                         </TextBox.InputBindings>
                     </TextBox>
-                    <Button Content="Tra cứu" Style="{StaticResource SecondaryButton}" Command="{Binding SearchErrorCodeCommand}" Margin="0,0,8,0" />
-                    <Button Content="Cập nhật" Style="{StaticResource SecondaryButton}" Command="{Binding CheckForUpdatesCommand}" />
+                    <Button Content="Tra cứu" Style="{StaticResource SecondaryButton}" Command="{Binding SearchErrorCodeCommand}" Margin="0,0,8,0"
+                            ToolTip="Tra mã lỗi vừa nhập: xem nguyên nhân và cách sửa. Nếu có bản sửa phù hợp, app sẽ hỏi trước khi áp dụng." />
+                    <Button Content="Cập nhật" Style="{StaticResource SecondaryButton}" Command="{Binding CheckForUpdatesCommand}"
+                            ToolTip="Kiểm tra bản mới trên GitHub. App hỏi trước khi tải và khởi động lại." />
                 </StackPanel>
             </DockPanel>
         </Border>
@@ -73,24 +75,32 @@
                         <TextBlock Text="CHẨN ĐOÁN &amp; MẠNG" Foreground="{StaticResource SidebarGroupTextBrush}"
                                    FontSize="11" FontWeight="Bold" Margin="16,4,12,6" />
                         <RadioButton GroupName="MainNav" Style="{StaticResource SidebarNavItem}" Content="1. Trace &amp; Chẩn đoán"
-                                     IsChecked="{Binding SelectedTabIndex, Converter={StaticResource IntEqualsConverter}, ConverterParameter=0}" />
+                                     IsChecked="{Binding SelectedTabIndex, Converter={StaticResource IntEqualsConverter}, ConverterParameter=0}"
+                                     ToolTip="Kiểm tra vì sao không in được tới một máy in share, theo từng tầng." />
                         <RadioButton GroupName="MainNav" Style="{StaticResource SidebarNavItem}" Content="2. Quét LAN &amp; Hồ sơ"
-                                     IsChecked="{Binding SelectedTabIndex, Converter={StaticResource IntEqualsConverter}, ConverterParameter=7}" />
+                                     IsChecked="{Binding SelectedTabIndex, Converter={StaticResource IntEqualsConverter}, ConverterParameter=7}"
+                                     ToolTip="Tìm máy chủ share và máy in IP trong mạng, cài hàng loạt máy in theo hồ sơ công ty." />
                         <RadioButton GroupName="MainNav" Style="{StaticResource SidebarNavItem}" Content="3. Host Mode / P2P"
-                                     IsChecked="{Binding SelectedTabIndex, Converter={StaticResource IntEqualsConverter}, ConverterParameter=6}" />
+                                     IsChecked="{Binding SelectedTabIndex, Converter={StaticResource IntEqualsConverter}, ConverterParameter=6}"
+                                     ToolTip="Chuẩn bị máy chủ share, tạo tài khoản share, sửa lỗi không thấy máy trong mạng và đối chiếu cấu hình hai máy." />
 
                         <TextBlock Text="SỬA LỖI &amp; CẤU HÌNH" Foreground="{StaticResource SidebarGroupTextBrush}"
                                    FontSize="11" FontWeight="Bold" Margin="16,14,12,6" />
                         <RadioButton GroupName="MainNav" Style="{StaticResource SidebarNavItem}" Content="4. Registry &amp; Fix Nhanh"
-                                     IsChecked="{Binding SelectedTabIndex, Converter={StaticResource IntEqualsConverter}, ConverterParameter=1}" />
+                                     IsChecked="{Binding SelectedTabIndex, Converter={StaticResource IntEqualsConverter}, ConverterParameter=1}"
+                                     ToolTip="Sửa nhanh các mã lỗi máy in thường gặp, có backup và hoàn tác." />
                         <RadioButton GroupName="MainNav" Style="{StaticResource SidebarNavItem}" Content="5. Credential &amp; SMB"
-                                     IsChecked="{Binding SelectedTabIndex, Converter={StaticResource IntEqualsConverter}, ConverterParameter=2}" />
+                                     IsChecked="{Binding SelectedTabIndex, Converter={StaticResource IntEqualsConverter}, ConverterParameter=2}"
+                                     ToolTip="Quản lý tài khoản đã lưu để vào máy chủ share." />
                         <RadioButton GroupName="MainNav" Style="{StaticResource SidebarNavItem}" Content="6. Driver &amp; Cài .INF"
-                                     IsChecked="{Binding SelectedTabIndex, Converter={StaticResource IntEqualsConverter}, ConverterParameter=3}" />
+                                     IsChecked="{Binding SelectedTabIndex, Converter={StaticResource IntEqualsConverter}, ConverterParameter=3}"
+                                     ToolTip="Xem, cài và gỡ driver máy in." />
                         <RadioButton GroupName="MainNav" Style="{StaticResource SidebarNavItem}" Content="7. Thêm Máy In &amp; WSD"
-                                     IsChecked="{Binding SelectedTabIndex, Converter={StaticResource IntEqualsConverter}, ConverterParameter=4}" />
+                                     IsChecked="{Binding SelectedTabIndex, Converter={StaticResource IntEqualsConverter}, ConverterParameter=4}"
+                                     ToolTip="Thêm máy in theo 3 cách, hoặc chuyển máy in từ cổng WSD sang TCP/IP." />
                         <RadioButton GroupName="MainNav" Style="{StaticResource SidebarNavItem}" Content="8. Spooler &amp; Hệ thống"
-                                     IsChecked="{Binding SelectedTabIndex, Converter={StaticResource IntEqualsConverter}, ConverterParameter=5}" />
+                                     IsChecked="{Binding SelectedTabIndex, Converter={StaticResource IntEqualsConverter}, ConverterParameter=5}"
+                                     ToolTip="Quản lý hàng đợi in, dịch vụ in và scan, mở nhanh công cụ Windows." />
                     </StackPanel>
                 </ScrollViewer>
             </Border>
@@ -124,9 +134,11 @@
                                 <DockPanel>
                                     <TextBlock Text="Đường dẫn máy in Share:" VerticalAlignment="Center" Margin="0,0,10,0" FontWeight="SemiBold" />
                                     <Button Content="In Thử &amp; Trace Job" DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}"
-                                            Command="{Binding SendTestPrintTraceCommand}" Margin="8,0,0,0" />
+                                            Command="{Binding SendTestPrintTraceCommand}" Margin="8,0,0,0"
+                                            ToolTip="In một trang thử tới máy in ở ô bên trái, rồi theo dõi lệnh in vài giây để phát hiện lệnh bị kẹt (Size = 0)." />
                                     <Button Content="Chạy Trace 7 Tầng" DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}"
-                                            Command="{Binding RunFullTraceCommand}" Margin="10,0,0,0" />
+                                            Command="{Binding RunFullTraceCommand}" Margin="10,0,0,0"
+                                            ToolTip="Kiểm tra lần lượt 7 tầng: Registry, Spooler, tên máy, cổng mạng, đăng nhập SMB, kết nối máy in và driver. Chỉ đọc, không thay đổi gì." />
                                     <ComboBox IsEditable="True" IsTextSearchEnabled="True"
                                               ItemsSource="{Binding AvailablePrinterPaths}"
                                               Text="{Binding TargetUncPath, UpdateSourceTrigger=PropertyChanged}"
@@ -162,7 +174,8 @@
                             <Border Grid.Row="2" Style="{StaticResource CardBorder}" Margin="0,8,0,0">
                                 <DockPanel>
                                     <Button Content="Áp dụng Fix Đề Xuất" DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}"
-                                            Command="{Binding ApplyRecommendedTraceFixCommand}" Margin="12,0,0,0" VerticalAlignment="Center" />
+                                            Command="{Binding ApplyRecommendedTraceFixCommand}" Margin="12,0,0,0" VerticalAlignment="Center"
+                                            ToolTip="Áp dụng bản sửa được đề xuất cho dòng đang chọn trong bảng. Tự backup Registry trước khi sửa và khởi động lại Print Spooler. Hoàn tác bằng Rollback." />
                                     <StackPanel>
                                         <TextBlock Text="Chi tiết &amp; Đề xuất xử lý:" FontWeight="Bold" Margin="0,0,0,3" />
                                         <TextBlock Text="{Binding SelectedTraceStep.Details}" TextWrapping="Wrap" Foreground="{StaticResource TextSecondaryBrush}" />
@@ -187,21 +200,29 @@
                                     <TextBlock Text="One-Click Fix Presets (tự động Backup .reg trước khi sửa &amp; Restart Spooler):" FontWeight="Bold" Margin="0,0,0,8" />
                                     <WrapPanel>
                                         <Button Content="Fix 0x0000070d (Env x64 &amp; Local Port)" Style="{StaticResource PrimaryButton}" Margin="0,0,8,6"
-                                                Command="{Binding ApplyPresetCommand}" CommandParameter="Fix0x0000070d" />
+                                                Command="{Binding ApplyPresetCommand}" CommandParameter="Fix0x0000070d"
+                                                ToolTip="Sửa lỗi 0x0000070d: khôi phục các khóa Local Port và môi trường in Windows x64 bị thiếu. Tự backup Registry trước khi sửa và khởi động lại Print Spooler. Hoàn tác bằng Rollback." />
                                         <Button Content="Fix 0x0000011b (RPC Privacy=0)" Style="{StaticResource PrimaryButton}" Margin="0,0,8,6"
-                                                Command="{Binding ApplyPresetCommand}" CommandParameter="Fix0x0000011b" />
+                                                Command="{Binding ApplyPresetCommand}" CommandParameter="Fix0x0000011b"
+                                                ToolTip="Sửa lỗi 0x0000011b khi kết nối máy in share. Chạy trên máy chủ share. Bản sửa này giảm mức bảo vệ RPC của dịch vụ in, chỉ dùng trong mạng nội bộ. Tự backup Registry trước khi sửa và khởi động lại Print Spooler. Hoàn tác bằng Rollback." />
                                         <Button Content="Fix SMB Signing (Win11 24H2)" Style="{StaticResource PrimaryButton}" Margin="0,0,8,6"
-                                                Command="{Binding ApplyPresetCommand}" CommandParameter="FixSmbSigningWin11" />
+                                                Command="{Binding ApplyPresetCommand}" CommandParameter="FixSmbSigningWin11"
+                                                ToolTip="Dùng khi máy Windows 11 24H2 không vào được máy chủ đời cũ: bỏ bắt buộc ký SMB trên máy này. Kết nối share sẽ kém an toàn hơn. Tự backup Registry trước khi sửa và khởi động lại Print Spooler. Hoàn tác bằng Rollback." />
                                         <Button Content="Fix 0x00000709 (Bật NamedPipe)" Style="{StaticResource SecondaryButton}" Margin="0,0,8,6"
-                                                Command="{Binding ApplyPresetCommand}" CommandParameter="Fix0x00000709EnableNamedPipe" />
+                                                Command="{Binding ApplyPresetCommand}" CommandParameter="Fix0x00000709EnableNamedPipe"
+                                                ToolTip="Sửa lỗi 0x00000709 trên Windows 11 22H2 trở lên: cho máy in share kết nối qua Named Pipes như Windows cũ. Tự backup Registry trước khi sửa và khởi động lại Print Spooler. Hoàn tác bằng Rollback." />
                                         <Button Content="Hoàn tác 0x00000709" Style="{StaticResource SecondaryButton}" Margin="0,0,8,6"
-                                                Command="{Binding ApplyPresetCommand}" CommandParameter="Fix0x00000709RestoreDefault" />
+                                                Command="{Binding ApplyPresetCommand}" CommandParameter="Fix0x00000709RestoreDefault"
+                                                ToolTip="Xóa cấu hình Named Pipes đã đặt, đưa kết nối máy in về mặc định của Windows. Tự backup Registry trước khi sửa và khởi động lại Print Spooler. Hoàn tác bằng Rollback." />
                                         <Button Content="Fix 0x00000bcb (Point &amp; Print)" Style="{StaticResource SecondaryButton}" Margin="0,0,8,6"
-                                                Command="{Binding ApplyPresetCommand}" CommandParameter="Fix0x00000bcb" />
+                                                Command="{Binding ApplyPresetCommand}" CommandParameter="Fix0x00000bcb"
+                                                ToolTip="Sửa lỗi 0x00000bcb: cho phép người dùng thường cài driver từ máy chủ share. Chỉ dùng khi tin cậy máy chủ đó. Tự backup Registry trước khi sửa và khởi động lại Print Spooler. Hoàn tác bằng Rollback." />
                                         <Button Content="Bật SMB Guest Auth" Style="{StaticResource SecondaryButton}" Margin="0,0,8,6"
-                                                Command="{Binding ApplyPresetCommand}" CommandParameter="FixAllowInsecureGuestAuth" />
+                                                Command="{Binding ApplyPresetCommand}" CommandParameter="FixAllowInsecureGuestAuth"
+                                                ToolTip="Cho máy này vào được máy chủ share không đặt mật khẩu (Guest). Kém an toàn, nên ưu tiên dùng tài khoản share. Tự backup Registry trước khi sửa và khởi động lại Print Spooler. Hoàn tác bằng Rollback." />
                                         <Button Content="Quét lại Registry" Style="{StaticResource SecondaryButton}" Margin="0,0,8,6"
-                                                Command="{Binding RefreshRegistryCommand}" />
+                                                Command="{Binding RefreshRegistryCommand}"
+                                                ToolTip="Đọc lại các khóa Registry liên quan đến máy in và cập nhật bảng bên dưới. Không thay đổi gì." />
                                     </WrapPanel>
                                 </StackPanel>
                             </Border>
@@ -235,8 +256,10 @@
                                     <DockPanel Grid.Row="0" Margin="0,0,0,6">
                                         <TextBlock Text="Lịch sử Backup Registry (.reg) &amp; Rollback 1 chạm:" FontWeight="Bold" VerticalAlignment="Center" />
                                         <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
-                                            <Button Content="Backup Ngay" Style="{StaticResource SecondaryButton}" Command="{Binding CreateManualBackupCommand}" Margin="0,0,8,0" />
-                                            <Button Content="Rollback Bản Đã Chọn" Style="{StaticResource DangerButton}" Command="{Binding RestoreBackupCommand}" />
+                                            <Button Content="Backup Ngay" Style="{StaticResource SecondaryButton}" Command="{Binding CreateManualBackupCommand}" Margin="0,0,8,0"
+                                                    ToolTip="Lưu các khóa Registry liên quan đến máy in ra file .reg trong thư mục backups cạnh app." />
+                                            <Button Content="Rollback Bản Đã Chọn" Style="{StaticResource DangerButton}" Command="{Binding RestoreBackupCommand}"
+                                                    ToolTip="Đưa Registry máy in về lúc tạo bản backup đang chọn, kể cả xóa giá trị mà nút Fix đã thêm sau đó. Bản backup tạo bằng app cũ không xóa được các giá trị này." />
                                         </StackPanel>
                                     </DockPanel>
                                     <DataGrid Grid.Row="1" ItemsSource="{Binding Backups}" SelectedItem="{Binding SelectedBackup}">
@@ -269,20 +292,26 @@
                                     </Grid.ColumnDefinitions>
                                     <StackPanel Grid.Column="0" Margin="0,0,8,0">
                                         <TextBlock Text="Máy chủ Share (Host / IP):" FontWeight="SemiBold" Margin="0,0,0,4" />
-                                        <TextBox Text="{Binding CredHost, UpdateSourceTrigger=PropertyChanged}" />
+                                        <TextBox Text="{Binding CredHost, UpdateSourceTrigger=PropertyChanged}"
+                                                 ToolTip="Tên máy chủ hoặc địa chỉ IP của máy đang share máy in." />
                                     </StackPanel>
                                     <StackPanel Grid.Column="1" Margin="0,0,8,0">
                                         <TextBlock Text="Tài khoản (Username / Guest):" FontWeight="SemiBold" Margin="0,0,0,4" />
-                                        <TextBox Text="{Binding CredUser, UpdateSourceTrigger=PropertyChanged}" />
+                                        <TextBox Text="{Binding CredUser, UpdateSourceTrigger=PropertyChanged}"
+                                                 ToolTip="Tài khoản trên máy chủ share, ví dụ TENMAYCHU\mayin." />
                                     </StackPanel>
                                     <StackPanel Grid.Column="2" Margin="0,0,8,0">
                                         <TextBlock Text="Mật khẩu (Password):" FontWeight="SemiBold" Margin="0,0,0,4" />
-                                        <PasswordBox x:Name="CredPasswordBox" PasswordChanged="CredPasswordBox_PasswordChanged" />
+                                        <PasswordBox x:Name="CredPasswordBox" PasswordChanged="CredPasswordBox_PasswordChanged"
+                                                     ToolTip="Mật khẩu của tài khoản trên máy chủ share." />
                                     </StackPanel>
                                     <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Bottom">
-                                        <Button Content="Lưu Credential" Style="{StaticResource PrimaryButton}" Command="{Binding SaveCredentialCommand}" Margin="0,0,6,0" />
-                                        <Button Content="Test SMB IPC$" Style="{StaticResource SecondaryButton}" Command="{Binding TestSmbLoginCommand}" Margin="0,0,6,0" />
-                                        <Button Content="Xóa Đã Chọn" Style="{StaticResource DangerButton}" Command="{Binding DeleteCredentialCommand}" />
+                                        <Button Content="Lưu Credential" Style="{StaticResource PrimaryButton}" Command="{Binding SaveCredentialCommand}" Margin="0,0,6,0"
+                                                ToolTip="Lưu tài khoản và mật khẩu của máy chủ share vào Windows, để lần sau không bị hỏi lại." />
+                                        <Button Content="Test SMB IPC$" Style="{StaticResource SecondaryButton}" Command="{Binding TestSmbLoginCommand}" Margin="0,0,6,0"
+                                                ToolTip="Thử đăng nhập vào máy chủ share bằng tài khoản vừa nhập và báo mã lỗi nếu thất bại." />
+                                        <Button Content="Xóa Đã Chọn" Style="{StaticResource DangerButton}" Command="{Binding DeleteCredentialCommand}"
+                                                ToolTip="Xóa tài khoản đang chọn trong bảng khỏi Windows Credential Manager." />
                                     </StackPanel>
                                 </Grid>
                             </Border>
@@ -316,18 +345,24 @@
                                     </Grid.RowDefinitions>
                                     <DockPanel Grid.Row="0" Margin="0,0,0,8">
                                         <TextBlock Text="Kho Driver nội bộ (.\drivers\ hoặc UNC):" VerticalAlignment="Center" Margin="0,0,8,0" FontWeight="SemiBold" />
-                                        <Button Content="Quét kho .INF" DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" Command="{Binding ScanCatalogCommand}" Margin="8,0,0,0" />
-                                        <TextBox Text="{Binding CustomDriverCatalogPath, UpdateSourceTrigger=PropertyChanged}" />
+                                        <Button Content="Quét kho .INF" DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" Command="{Binding ScanCatalogCommand}" Margin="8,0,0,0"
+                                                ToolTip="Tìm các file driver .inf trong thư mục drivers cạnh app và trong đường dẫn đã nhập." />
+                                        <TextBox Text="{Binding CustomDriverCatalogPath, UpdateSourceTrigger=PropertyChanged}"
+                                                 ToolTip="Thư mục chứa driver, có thể là thư mục share như \\server\drivers. Để trống thì app dùng thư mục drivers cạnh app." />
                                     </DockPanel>
                                     <DockPanel Grid.Row="1" Margin="0,0,0,8">
                                         <TextBlock Text="File .INF đã chọn:" VerticalAlignment="Center" Margin="0,0,8,0" FontWeight="SemiBold" />
-                                        <Button Content="Chọn file .INF..." DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" Command="{Binding BrowseInfCommand}" Margin="8,0,0,0" />
-                                        <TextBox Text="{Binding SelectedInfPath, UpdateSourceTrigger=PropertyChanged}" />
+                                        <Button Content="Chọn file .INF..." DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" Command="{Binding BrowseInfCommand}" Margin="8,0,0,0"
+                                                ToolTip="Chọn một file driver .inf trên máy này để cài." />
+                                        <TextBox Text="{Binding SelectedInfPath, UpdateSourceTrigger=PropertyChanged}"
+                                                 ToolTip="File .inf sẽ được cài." />
                                     </DockPanel>
                                     <DockPanel Grid.Row="2">
                                         <TextBlock Text="Model phát hiện trong .INF:" VerticalAlignment="Center" Margin="0,0,8,0" FontWeight="SemiBold" />
-                                        <Button Content="Cài Driver (pnputil + printui)" DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Command="{Binding InstallDriverCommand}" Margin="8,0,0,0" />
-                                        <ComboBox ItemsSource="{Binding InfModels}" SelectedItem="{Binding SelectedInfModel}" DisplayMemberPath="ModelName" />
+                                        <Button Content="Cài Driver (pnputil + printui)" DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Command="{Binding InstallDriverCommand}" Margin="8,0,0,0"
+                                                ToolTip="Cài driver cho model đang chọn vào Windows. Chưa tạo máy in, bước đó làm ở mục 7." />
+                                        <ComboBox ItemsSource="{Binding InfModels}" SelectedItem="{Binding SelectedInfModel}" DisplayMemberPath="ModelName"
+                                                  ToolTip="Chọn đúng model máy in có trong file .inf." />
                                     </DockPanel>
                                 </Grid>
                             </Border>
@@ -348,8 +383,10 @@
                                         <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
                                             <TextBlock Text="Driver máy in đã cài trên Windows:" FontWeight="Bold" VerticalAlignment="Center" />
                                             <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
-                                                <Button Content="Gỡ Driver Cứng Đầu (Force)" Style="{StaticResource DangerButton}" Command="{Binding ForceRemoveDriverCommand}" Margin="0,0,8,0" />
-                                                <Button Content="Làm mới" Style="{StaticResource SecondaryButton}" Command="{Binding RefreshDriversCommand}" />
+                                                <Button Content="Gỡ Driver Cứng Đầu (Force)" Style="{StaticResource DangerButton}" Command="{Binding ForceRemoveDriverCommand}" Margin="0,0,8,0"
+                                                        ToolTip="Gỡ driver đang chọn khi Windows báo &quot;Driver is in use&quot;. App xóa luôn các máy in đang dùng driver đó và khởi động lại Spooler. App hỏi trước khi làm." />
+                                                <Button Content="Làm mới" Style="{StaticResource SecondaryButton}" Command="{Binding RefreshDriversCommand}"
+                                                        ToolTip="Đọc lại danh sách driver máy in đã cài trên máy này." />
                                             </StackPanel>
                                         </DockPanel>
                                         <DataGrid ItemsSource="{Binding InstalledDrivers}" SelectedItem="{Binding SelectedInstalledDriver}">
@@ -374,8 +411,10 @@
                                     <StackPanel>
                                         <TextBlock Text="Chọn Driver đã cài sẵn (dùng cho Cách 2 và Cách 3):" FontWeight="Bold" Margin="0,0,0,6" />
                                         <DockPanel>
-                                            <Button Content="Tải lại Driver" DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" Command="{Binding RefreshDriversCommand}" Margin="8,0,0,0" />
-                                            <ComboBox ItemsSource="{Binding InstalledDrivers}" SelectedItem="{Binding SelectedDriverForAdd}" DisplayMemberPath="Name" />
+                                            <Button Content="Tải lại Driver" DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" Command="{Binding RefreshDriversCommand}" Margin="8,0,0,0"
+                                                    ToolTip="Đọc lại danh sách driver máy in đã cài trên máy này." />
+                                            <ComboBox ItemsSource="{Binding InstalledDrivers}" SelectedItem="{Binding SelectedDriverForAdd}" DisplayMemberPath="Name"
+                                                      ToolTip="Driver sẽ dùng khi thêm máy in theo Cách 2 và Cách 3." />
                                         </DockPanel>
                                     </StackPanel>
                                 </Border>
@@ -384,8 +423,10 @@
                                     <StackPanel>
                                         <TextBlock Text="Cách 1: Kết nối trực tiếp SMB Share (Point &amp; Print)" FontWeight="Bold" FontSize="14" Margin="0,0,0,6" />
                                         <DockPanel>
-                                            <Button Content="Kết nối SMB Share" DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Command="{Binding AddSmbPrinterCommand}" Margin="10,0,0,0" />
-                                            <TextBox Text="{Binding AddSmbPath, UpdateSourceTrigger=PropertyChanged}" />
+                                            <Button Content="Kết nối SMB Share" DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Command="{Binding AddSmbPrinterCommand}" Margin="10,0,0,0"
+                                                    ToolTip="Thêm máy in share theo cách thông thường của Windows. Driver được lấy từ máy chủ." />
+                                            <TextBox Text="{Binding AddSmbPath, UpdateSourceTrigger=PropertyChanged}"
+                                                     ToolTip="Đường dẫn máy in share, dạng \\TenMayChu\TenMayIn." />
                                         </DockPanel>
                                     </StackPanel>
                                 </Border>
@@ -402,14 +443,17 @@
                                             </Grid.ColumnDefinitions>
                                             <StackPanel Grid.Column="0" Margin="0,0,8,0">
                                                 <TextBlock Text="Tên hiển thị máy in:" Margin="0,0,0,4" />
-                                                <TextBox Text="{Binding LocalPortPrinterName, UpdateSourceTrigger=PropertyChanged}" />
+                                                <TextBox Text="{Binding LocalPortPrinterName, UpdateSourceTrigger=PropertyChanged}"
+                                                         ToolTip="Tên máy in sẽ hiện trên máy này." />
                                             </StackPanel>
                                             <StackPanel Grid.Column="1" Margin="0,0,8,0">
                                                 <TextBlock Text="Tên Local Port (\\Host\ShareName):" Margin="0,0,0,4" />
-                                                <TextBox Text="{Binding LocalPortUncName, UpdateSourceTrigger=PropertyChanged}" />
+                                                <TextBox Text="{Binding LocalPortUncName, UpdateSourceTrigger=PropertyChanged}"
+                                                         ToolTip="Đường dẫn máy in share dùng làm tên cổng, dạng \\TenMayChu\TenMayIn." />
                                             </StackPanel>
                                             <Button Grid.Column="2" Content="Tạo Local Port &amp; Add Printer" VerticalAlignment="Bottom"
-                                                    Style="{StaticResource PrimaryButton}" Command="{Binding AddLocalPortPrinterCommand}" />
+                                                    Style="{StaticResource PrimaryButton}" Command="{Binding AddLocalPortPrinterCommand}"
+                                                    ToolTip="Tạo cổng Local Port trỏ tới máy in share, rồi thêm máy in bằng driver đã chọn ở trên. Dùng khi Cách 1 báo lỗi, nhất là với Canon LBP2900." />
                                         </Grid>
                                     </StackPanel>
                                 </Border>
@@ -426,18 +470,22 @@
                                             </Grid.ColumnDefinitions>
                                             <StackPanel Grid.Column="0" Margin="0,0,8,0">
                                                 <TextBlock Text="Tên máy in:" Margin="0,0,0,4" />
-                                                <TextBox Text="{Binding TcpPrinterName, UpdateSourceTrigger=PropertyChanged}" />
+                                                <TextBox Text="{Binding TcpPrinterName, UpdateSourceTrigger=PropertyChanged}"
+                                                         ToolTip="Tên máy in sẽ hiện trên máy này." />
                                             </StackPanel>
                                             <StackPanel Grid.Column="1" Margin="0,0,8,0">
                                                 <TextBlock Text="Địa chỉ IP máy in:" Margin="0,0,0,4" />
-                                                <TextBox Text="{Binding TcpIpAddress, UpdateSourceTrigger=PropertyChanged}" />
+                                                <TextBox Text="{Binding TcpIpAddress, UpdateSourceTrigger=PropertyChanged}"
+                                                         ToolTip="Địa chỉ IP của máy in, ví dụ 192.168.1.200." />
                                             </StackPanel>
                                             <StackPanel Grid.Column="2" Margin="0,0,8,0">
                                                 <TextBlock Text="Cổng:" Margin="0,0,0,4" />
-                                                <TextBox Text="{Binding TcpPortNumber, UpdateSourceTrigger=PropertyChanged}" />
+                                                <TextBox Text="{Binding TcpPortNumber, UpdateSourceTrigger=PropertyChanged}"
+                                                         ToolTip="Cổng in của máy in. Hầu hết máy in dùng 9100." />
                                             </StackPanel>
                                             <Button Grid.Column="3" Content="Thêm TCP/IP Printer" VerticalAlignment="Bottom"
-                                                    Style="{StaticResource PrimaryButton}" Command="{Binding AddTcpIpPrinterCommand}" />
+                                                    Style="{StaticResource PrimaryButton}" Command="{Binding AddTcpIpPrinterCommand}"
+                                                    ToolTip="Thêm máy in có địa chỉ IP riêng trong mạng, dùng driver đã chọn ở trên." />
                                         </Grid>
                                     </StackPanel>
                                 </Border>
@@ -447,7 +495,8 @@
                                         <DockPanel Margin="0,0,0,8">
                                             <TextBlock Text="Chuyển đổi WSD Port → Standard TCP/IP (Khắc phục lỗi Printer Offline bất chợt):"
                                                        FontWeight="Bold" FontSize="14" Foreground="{StaticResource WarningTextBrush}" VerticalAlignment="Center" />
-                                            <Button Content="Quét máy in WSD" DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" Command="{Binding RefreshWsdPrintersCommand}" />
+                                            <Button Content="Quét máy in WSD" DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" Command="{Binding RefreshWsdPrintersCommand}"
+                                                    ToolTip="Tìm các máy in đang dùng cổng WSD, loại cổng hay làm máy in tự báo Offline." />
                                         </DockPanel>
                                         <DataGrid ItemsSource="{Binding WsdPrinters}" SelectedItem="{Binding SelectedWsdPrinter}" Height="105" Margin="0,0,0,8">
                                             <DataGrid.Columns>
@@ -459,8 +508,10 @@
                                         </DataGrid>
                                         <DockPanel>
                                             <TextBlock Text="IP cố định mới:" VerticalAlignment="Center" Margin="0,0,8,0" />
-                                            <Button Content="Chuyển sang TCP/IP 9100" DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Command="{Binding MigrateWsdToTcpIpCommand}" Margin="8,0,0,0" />
-                                            <TextBox Text="{Binding WsdTargetIp, UpdateSourceTrigger=PropertyChanged}" />
+                                            <Button Content="Chuyển sang TCP/IP 9100" DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Command="{Binding MigrateWsdToTcpIpCommand}" Margin="8,0,0,0"
+                                                    ToolTip="Chuyển máy in đang chọn từ cổng WSD sang cổng TCP/IP 9100 với địa chỉ IP bên trái." />
+                                            <TextBox Text="{Binding WsdTargetIp, UpdateSourceTrigger=PropertyChanged}"
+                                                     ToolTip="Địa chỉ IP của máy in. App tự điền nếu tìm được. Nên đặt IP cố định cho máy in." />
                                         </DockPanel>
                                     </StackPanel>
                                 </Border>
@@ -482,14 +533,41 @@
                                     <TextBlock Text="{Binding SystemHealthSummary}" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,4,0,4" />
                                     <TextBlock Text="{Binding CaptAdviceText}" Foreground="{StaticResource WarningTextBrush}" TextWrapping="Wrap" Margin="0,0,0,8" />
                                     <WrapPanel>
-                                        <Button Content="Làm mới" Style="{StaticResource SecondaryButton}" Command="{Binding RefreshSpoolerAndHealthCommand}" Margin="0,0,8,4" />
-                                        <Button Content="Restart Spooler" Style="{StaticResource PrimaryButton}" Command="{Binding RestartSpoolerCommand}" Margin="0,0,8,4" />
-                                        <Button Content="Xóa Job Đã Chọn" Style="{StaticResource SecondaryButton}" Command="{Binding CancelSelectedJobCommand}" Margin="0,0,8,4" />
-                                        <Button Content="Reset Spooler &amp; Dọn Hàng Đợi" Style="{StaticResource DangerButton}" Command="{Binding ResetSpoolerCommand}" Margin="0,0,8,4" />
-                                        <CheckBox Content="Xóa kèm cache drivers\x64\3" IsChecked="{Binding ClearDriverCacheOnReset}" VerticalAlignment="Center" Margin="0,0,12,4" />
-                                        <Button Content="Reset Canon CAPT" Style="{StaticResource SecondaryButton}" Command="{Binding RestartCaptCommand}" Margin="0,0,8,4" />
-                                        <Button Content="Chạy sfc /scannow" Style="{StaticResource SecondaryButton}" Command="{Binding RunSfcCommand}" Margin="0,0,0,4" />
+                                        <Button Content="Làm mới" Style="{StaticResource SecondaryButton}" Command="{Binding RefreshSpoolerAndHealthCommand}" Margin="0,0,8,4"
+                                                ToolTip="Đọc lại trạng thái Spooler, hàng đợi in, dịch vụ, firewall và nhật ký in." />
+                                        <Button Content="Restart Spooler" Style="{StaticResource PrimaryButton}" Command="{Binding RestartSpoolerCommand}" Margin="0,0,8,4"
+                                                ToolTip="Khởi động lại dịch vụ in của Windows. Lệnh in trong hàng đợi vẫn được giữ." />
+                                        <Button Content="Xóa Job Đã Chọn" Style="{StaticResource SecondaryButton}" Command="{Binding CancelSelectedJobCommand}" Margin="0,0,8,4"
+                                                ToolTip="Hủy lệnh in đang chọn trong bảng hàng đợi." />
+                                        <Button Content="Reset Spooler &amp; Dọn Hàng Đợi" Style="{StaticResource DangerButton}" Command="{Binding ResetSpoolerCommand}" Margin="0,0,8,4"
+                                                ToolTip="Dừng Spooler, xóa TẤT CẢ lệnh in đang chờ của mọi máy in rồi bật lại. Dùng khi có lệnh in kẹt không hủy được." />
+                                        <CheckBox Content="Xóa kèm cache drivers\x64\3" IsChecked="{Binding ClearDriverCacheOnReset}" VerticalAlignment="Center" Margin="0,0,12,4"
+                                                  ToolTip="Khi bấm Reset Spooler, xóa cả file driver đã lưu của máy in x64. Có thể phải cài lại driver sau đó." />
+                                        <Button Content="Reset Canon CAPT" Style="{StaticResource SecondaryButton}" Command="{Binding RestartCaptCommand}" Margin="0,0,8,4"
+                                                ToolTip="Khởi động lại phần mềm theo dõi Canon CAPT (LBP2900, LBP3000...) khi máy in Canon không nhận lệnh." />
+                                        <Button Content="Chạy sfc /scannow" Style="{StaticResource SecondaryButton}" Command="{Binding RunSfcCommand}" Margin="0,0,8,4"
+                                                ToolTip="Kiểm tra và sửa file hệ thống Windows bị hỏng. Có thể mất nhiều phút, không nên tắt máy khi đang chạy." />
+                                        <Button Content="Fix Dịch Vụ Scan" Style="{StaticResource SecondaryButton}" Command="{Binding FixScanServiceCommand}" Margin="0,0,0,4"
+                                                ToolTip="Bật dịch vụ Windows Image Acquisition (WIA) và cho tự khởi động, để máy đa chức năng scan được. Chỉ giúp máy scan cắm trực tiếp hoặc có driver scan riêng: share máy in không share phần scan." />
                                     </WrapPanel>
+                                    <DockPanel Margin="0,4,0,0">
+                                        <TextBlock Text="Lối tắt Windows:" FontWeight="SemiBold" Margin="0,4,8,0" />
+                                        <ItemsControl ItemsSource="{Binding WindowsTools}">
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate>
+                                                    <WrapPanel />
+                                                </ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Button Content="{Binding Name}" ToolTip="{Binding Description}" Style="{StaticResource SecondaryButton}"
+                                                            Padding="9,3" FontSize="11.5" Margin="0,0,6,4"
+                                                            Command="{Binding DataContext.OpenWindowsToolCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                            CommandParameter="{Binding}" />
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </DockPanel>
                                 </StackPanel>
                             </Border>
 
@@ -556,20 +634,75 @@
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+
+                                <Border Grid.Row="1" Grid.Column="0" Style="{StaticResource CardBorder}" Margin="0,0,8,10">
+                                    <StackPanel>
+                                        <TextBlock Text="TÀI KHOẢN SHARE (Tạo trên Máy Chủ)" FontWeight="Bold" Foreground="{StaticResource PrimaryBrush}" Margin="0,0,0,8" />
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel Grid.Column="0" Margin="0,0,8,0">
+                                                <TextBlock Text="Tên tài khoản:" Margin="0,0,0,4" />
+                                                <TextBox Text="{Binding NewShareUser, UpdateSourceTrigger=PropertyChanged}"
+                                                         ToolTip="Tên tài khoản mới, ví dụ mayin. Tối đa 20 ký tự." />
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="1" Margin="0,0,8,0">
+                                                <TextBlock Text="Mật khẩu (từ 8 ký tự):" Margin="0,0,0,4" />
+                                                <PasswordBox x:Name="NewSharePasswordBox" PasswordChanged="NewSharePasswordBox_PasswordChanged"
+                                                             ToolTip="Mật khẩu cho tài khoản mới: ít nhất 8 ký tự, không chứa tên tài khoản. Hãy ghi lại để nhập trên máy trạm." />
+                                            </StackPanel>
+                                            <Button Grid.Column="2" Content="Tạo" VerticalAlignment="Bottom" Style="{StaticResource PrimaryButton}" Command="{Binding CreateShareUserCommand}"
+                                                    ToolTip="Chạy trên máy chủ: tạo tài khoản Windows chỉ dùng để vào share qua mạng. Tài khoản không có quyền quản trị, không đăng nhập được tại máy, mật khẩu không hết hạn." />
+                                        </Grid>
+                                    </StackPanel>
+                                </Border>
+
+                                <Border Grid.Row="1" Grid.Column="1" Style="{StaticResource CardBorder}" Margin="8,0,0,10">
+                                    <StackPanel>
+                                        <TextBlock Text="MẠNG WORKGROUP" FontWeight="Bold" Foreground="{StaticResource PrimaryBrush}" Margin="0,0,0,8" />
+                                        <WrapPanel>
+                                            <Button Content="Fix Không Thấy Máy" Style="{StaticResource PrimaryButton}" Command="{Binding FixWorkgroupCommand}" Margin="0,0,8,6"
+                                                    ToolTip="Sửa lỗi không thấy máy khác trong Network: bật 4 dịch vụ tìm máy và rule firewall Network Discovery cho mạng Private. Nên chạy trên cả hai máy." />
+                                            <Button Content="Bật NetBIOS" Style="{StaticResource SecondaryButton}" Command="{Binding EnableNetbiosCommand}" Margin="0,0,8,6"
+                                                    ToolTip="Bật NetBIOS over TCP/IP trên các card mạng đang dùng để tìm máy theo tên khi mạng không có DNS. App lưu cấu hình cũ và hỏi trước khi làm." />
+                                            <Button Content="Hoàn tác NetBIOS" Style="{StaticResource SecondaryButton}" Command="{Binding UndoNetbiosCommand}" Margin="0,0,0,6"
+                                                    ToolTip="Trả NetBIOS của từng card mạng về cấu hình trước khi app thay đổi." />
+                                        </WrapPanel>
+                                        <WrapPanel>
+                                            <TextBlock Text="Yêu cầu mật khẩu khi vào share: " VerticalAlignment="Center" />
+                                            <TextBlock Text="{Binding PasswordSharingText}" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                            <Button Content="Bật lại" Style="{StaticResource SecondaryButton}" Padding="9,3" Command="{Binding EnablePasswordSharingCommand}" Margin="0,0,6,0"
+                                                    ToolTip="Bắt buộc có tài khoản và mật khẩu mới vào được share trên máy này: khóa tài khoản Guest và chặn Guest qua mạng. Đây là cấu hình an toàn." />
+                                            <Button Content="Tắt" Style="{StaticResource DangerButton}" Padding="9,3" Command="{Binding DisablePasswordSharingCommand}"
+                                                    ToolTip="Cho mọi người cùng mạng vào share trên máy này mà không cần mật khẩu. Không an toàn, nên dùng tài khoản share ở khung bên trái. App hỏi trước khi làm, bấm &quot;Bật lại&quot; để hoàn tác." />
+                                        </WrapPanel>
+                                    </StackPanel>
+                                </Border>
 
                                 <Border Grid.Column="0" Style="{StaticResource CardBorder}" Margin="0,0,8,10">
                                     <StackPanel>
                                         <TextBlock Text="CHẾ ĐỘ HOST (Chạy trên Máy Chủ Share máy in)" FontWeight="Bold" Foreground="{StaticResource PrimaryBrush}" Margin="0,0,0,8" />
                                         <DockPanel Margin="0,0,0,8">
                                             <TextBlock Text="TCP:" VerticalAlignment="Center" Margin="0,0,6,0" />
-                                            <TextBox Text="{Binding P2PPort}" Width="60" Margin="0,0,8,0" />
-                                            <Button Content="Bật / Tắt Host" Style="{StaticResource PrimaryButton}" Command="{Binding ToggleHostListenerCommand}" />
+                                            <TextBox Text="{Binding P2PPort}" Width="60" Margin="0,0,8,0"
+                                                     ToolTip="Cổng TCP để hai máy đối chiếu với nhau. Hai máy phải dùng cùng một cổng, mặc định 19100." />
+                                            <Button Content="Bật / Tắt Host" Style="{StaticResource PrimaryButton}" Command="{Binding ToggleHostListenerCommand}"
+                                                    ToolTip="Chạy trên máy chủ share: mở cổng TCP để máy trạm đối chiếu cấu hình, bảo vệ bằng mã PIN bên cạnh. Bấm lần nữa để tắt." />
                                             <TextBlock Text="  PIN: " VerticalAlignment="Center" FontWeight="SemiBold" />
                                             <TextBlock Text="{Binding HostPinDisplay}" VerticalAlignment="Center" FontSize="15" FontWeight="Bold" Foreground="{StaticResource DangerBrush}" />
                                         </DockPanel>
                                         <WrapPanel>
-                                            <Button Content="Host Auto-Setup Wizard (1 Chạm)" Style="{StaticResource PrimaryButton}" Command="{Binding RunHostAutoSetupCommand}" Margin="0,0,8,0" />
-                                            <Button Content="Tắt USB Suspend" Style="{StaticResource SecondaryButton}" Command="{Binding DisableUsbSuspendCommand}" />
+                                            <Button Content="Host Auto-Setup Wizard (1 Chạm)" Style="{StaticResource PrimaryButton}" Command="{Binding RunHostAutoSetupCommand}" Margin="0,0,8,0"
+                                                    ToolTip="Chuẩn bị máy này làm máy chủ share: sửa 0x0000011b, mở firewall 445 và 135, sửa quyền thư mục in, tắt USB Suspend và khởi động lại Spooler. App hỏi trước khi làm." />
+                                            <Button Content="Tắt USB Suspend" Style="{StaticResource SecondaryButton}" Command="{Binding DisableUsbSuspendCommand}"
+                                                    ToolTip="Không cho Windows tắt nguồn cổng USB, tránh máy in USB bị mất kết nối khi máy để lâu." />
                                         </WrapPanel>
                                     </StackPanel>
                                 </Border>
@@ -579,10 +712,13 @@
                                         <TextBlock Text="ĐỐI CHIẾU P2P (Chạy trên Máy Trạm Client)" FontWeight="Bold" Foreground="{StaticResource SuccessBrush}" Margin="0,0,0,8" />
                                         <DockPanel>
                                             <TextBlock Text="Host:" VerticalAlignment="Center" Margin="0,0,6,0" />
-                                            <TextBox Text="{Binding P2PTargetHost, UpdateSourceTrigger=PropertyChanged}" Width="125" Margin="0,0,8,0" />
+                                            <TextBox Text="{Binding P2PTargetHost, UpdateSourceTrigger=PropertyChanged}" Width="125" Margin="0,0,8,0"
+                                                     ToolTip="Tên hoặc địa chỉ IP của máy chủ đang bật Host." />
                                             <TextBlock Text="PIN:" VerticalAlignment="Center" Margin="0,0,6,0" />
-                                            <TextBox Text="{Binding P2PTargetPin, UpdateSourceTrigger=PropertyChanged}" Width="75" Margin="0,0,8,0" />
-                                            <Button Content="Đối chiếu P2P" Style="{StaticResource PrimaryButton}" Command="{Binding ConnectP2PClientCommand}" />
+                                            <TextBox Text="{Binding P2PTargetPin, UpdateSourceTrigger=PropertyChanged}" Width="75" Margin="0,0,8,0"
+                                                     ToolTip="Mã PIN 6 số đang hiện trên máy chủ." />
+                                            <Button Content="Đối chiếu P2P" Style="{StaticResource PrimaryButton}" Command="{Binding ConnectP2PClientCommand}"
+                                                    ToolTip="Chạy trên máy trạm: lấy cấu hình của máy chủ rồi so với máy này, gồm kiến trúc Windows, firewall, máy in share và SID trùng. Cần bật Host trên máy chủ trước." />
                                         </DockPanel>
                                     </StackPanel>
                                 </Border>
@@ -626,9 +762,12 @@
                                     </Grid.RowDefinitions>
                                     <DockPanel Grid.Row="0" Margin="0,0,0,8">
                                         <TextBlock Text="Quét LAN (/24):" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,8,0" />
-                                        <TextBox Text="{Binding LanSubnetPrefix, UpdateSourceTrigger=PropertyChanged}" Width="105" Margin="0,0,8,0" />
-                                        <Button Content="Quét Host 445 &amp; Máy In 9100" Style="{StaticResource PrimaryButton}" Command="{Binding ScanLanCommand}" Margin="0,0,8,0" />
-                                        <Button Content="Chọn Để Trace" Style="{StaticResource SecondaryButton}" Command="{Binding UseDiscoveredDeviceCommand}" Margin="0,0,10,0" />
+                                        <TextBox Text="{Binding LanSubnetPrefix, UpdateSourceTrigger=PropertyChanged}" Width="105" Margin="0,0,8,0"
+                                                 ToolTip="Ba số đầu của dải mạng cần quét, ví dụ 192.168.1." />
+                                        <Button Content="Quét Host 445 &amp; Máy In 9100" Style="{StaticResource PrimaryButton}" Command="{Binding ScanLanCommand}" Margin="0,0,8,0"
+                                                ToolTip="Quét 254 địa chỉ trong dải mạng để tìm máy chủ share (cổng 445) và máy in IP (cổng 9100)." />
+                                        <Button Content="Chọn Để Trace" Style="{StaticResource SecondaryButton}" Command="{Binding UseDiscoveredDeviceCommand}" Margin="0,0,10,0"
+                                                ToolTip="Dùng thiết bị đang chọn làm mục tiêu cho trang Trace, Credential và Thêm máy in." />
                                         <TextBlock Text="{Binding LanScanProgressText}" VerticalAlignment="Center" Foreground="{StaticResource TextMutedBrush}" />
                                     </DockPanel>
                                     <DataGrid Grid.Row="1" ItemsSource="{Binding DiscoveredDevices}" SelectedItem="{Binding SelectedLanDevice}">
@@ -652,11 +791,15 @@
                                     <DockPanel Grid.Row="0" Margin="0,0,0,8">
                                         <TextBlock Text="Hồ sơ (printers.json):" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,8,0" />
                                         <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
-                                            <Button Content="Tải Hồ Sơ" Style="{StaticResource SecondaryButton}" Command="{Binding LoadProfilesCommand}" Margin="8,0,6,0" />
-                                            <Button Content="Tạo Mẫu" Style="{StaticResource SecondaryButton}" Command="{Binding CreateSampleProfilesCommand}" Margin="0,0,6,0" />
-                                            <Button Content="Cài Hàng Loạt" Style="{StaticResource PrimaryButton}" Command="{Binding InstallSelectedProfilesCommand}" />
+                                            <Button Content="Tải Hồ Sơ" Style="{StaticResource SecondaryButton}" Command="{Binding LoadProfilesCommand}" Margin="8,0,6,0"
+                                                    ToolTip="Đọc danh sách máy in của công ty từ file printers.json ở đường dẫn bên trái." />
+                                            <Button Content="Tạo Mẫu" Style="{StaticResource SecondaryButton}" Command="{Binding CreateSampleProfilesCommand}" Margin="0,0,6,0"
+                                                    ToolTip="Tạo file printers.json mẫu để bạn sửa lại. File đang có ở đường dẫn này sẽ bị ghi đè." />
+                                            <Button Content="Cài Hàng Loạt" Style="{StaticResource PrimaryButton}" Command="{Binding InstallSelectedProfilesCommand}"
+                                                    ToolTip="Cài lần lượt các máy in đã tick trong bảng, gồm cả driver nếu hồ sơ có file .inf." />
                                         </StackPanel>
-                                        <TextBox Text="{Binding ProfileFilePath, UpdateSourceTrigger=PropertyChanged}" />
+                                        <TextBox Text="{Binding ProfileFilePath, UpdateSourceTrigger=PropertyChanged}"
+                                                 ToolTip="Đường dẫn file printers.json, có thể nằm trên thư mục share chung." />
                                     </DockPanel>
                                     <DataGrid Grid.Row="1" ItemsSource="{Binding OfficeProfiles}" IsReadOnly="False">
                                         <DataGrid.Columns>
@@ -693,11 +836,14 @@
                             </StackPanel>
                             <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
                                 <Button Content="Copy Log" Style="{StaticResource SecondaryButton}" Padding="9,3" FontSize="11.5"
-                                        Command="{Binding CopyLogsCommand}" Margin="0,0,6,0" />
+                                        Command="{Binding CopyLogsCommand}" Margin="0,0,6,0"
+                                        ToolTip="Copy toàn bộ nhật ký lệnh vào Clipboard để gửi cho người hỗ trợ." />
                                 <Button Content="Xóa Log" Style="{StaticResource SecondaryButton}" Padding="9,3" FontSize="11.5"
-                                        Command="{Binding ClearLogsCommand}" Margin="0,0,6,0" />
+                                        Command="{Binding ClearLogsCommand}" Margin="0,0,6,0"
+                                        ToolTip="Xóa nhật ký đang hiển thị. Không ảnh hưởng đến máy in." />
                                 <Button Content="{Binding LogToggleButtonText}" Style="{StaticResource SecondaryButton}" Padding="9,3" FontSize="11.5"
-                                        Command="{Binding ToggleLogPanelCommand}" />
+                                        Command="{Binding ToggleLogPanelCommand}"
+                                        ToolTip="Ẩn hoặc hiện khung nhật ký lệnh." />
                             </StackPanel>
                         </DockPanel>
                         <ListBox Grid.Row="1" Height="125" Margin="0,6,0,0"
@@ -722,7 +868,11 @@
                 <TextBlock Text="{Binding StatusBanner}" FontWeight="SemiBold" VerticalAlignment="Center" />
                 <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center">
                     <CheckBox Content="Chạy nền (System Tray) khi bấm X" IsChecked="{Binding MinimizeToTrayOnClose}"
-                              VerticalAlignment="Center" Margin="0,0,14,0" FontSize="12" />
+                              VerticalAlignment="Center" Margin="0,0,14,0" FontSize="12"
+                              ToolTip="Khi bật, bấm X chỉ thu app xuống khay hệ thống. Bấm chuột phải vào biểu tượng ở khay để thoát hẳn." />
+                    <Button Content="{Binding MachineIdentityText}" Command="{Binding CopyMachineIdentityCommand}" Style="{StaticResource SecondaryButton}"
+                            Padding="8,2" FontSize="11.5" Margin="0,0,14,0"
+                            ToolTip="Tên máy và SID của máy này. Hai máy trùng SID (do ghost Windows không Sysprep) sẽ không đăng nhập được vào nhau trên Windows 11 24H2 trở lên. Bấm để copy." />
                     <TextBlock Text="CLI Silent Mode (--help)" Foreground="{StaticResource TextMutedBrush}" FontSize="12" VerticalAlignment="Center" />
                 </StackPanel>
             </DockPanel>
