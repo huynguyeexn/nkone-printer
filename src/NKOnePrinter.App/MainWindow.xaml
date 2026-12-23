@@ -433,6 +433,29 @@
                                                                 <TextBlock Text="{Binding Status, Converter={StaticResource StatusToLabelConverter}}"
                                                                            Foreground="{StaticResource TextOnDarkBrush}" FontWeight="Bold" FontSize="11" />
                                                             </Border>
+                                                        </DataTemplate>
+                                                    </DataGridTemplateColumn.CellTemplate>
+                                                </DataGridTemplateColumn>
+                                                <DataGridTextColumn Header="Đang trỏ tới" Binding="{Binding OldAddress}" Width="120" />
+                                                <DataGridTextColumn Header="Địa chỉ mới" Binding="{Binding NewAddress}" Width="120" />
+                                                <DataGridTemplateColumn Header="Chi tiết" Width="*">
+                                                    <DataGridTemplateColumn.CellTemplate>
+                                                        <DataTemplate>
+                                                            <TextBlock Text="{Binding Message}" ToolTip="{Binding Message}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                                        </DataTemplate>
+                                                    </DataGridTemplateColumn.CellTemplate>
+                                                </DataGridTemplateColumn>
+                                            </DataGrid.Columns>
+                                        </DataGrid>
+                                        <DockPanel>
+                                            <TextBlock Text="Địa chỉ mới:" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                            <Button Content="Trỏ lại máy in" DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Command="{Binding RepointPrinterCommand}" Margin="8,0,0,0"
+                                                    ToolTip="Trỏ máy in đang chọn sang địa chỉ bên trái. App thử địa chỉ mới trước, chỉ bỏ kết nối cũ khi kết nối mới chạy được." />
+                                            <TextBox Text="{Binding RelocationTarget, UpdateSourceTrigger=PropertyChanged}"
+                                                     ToolTip="Tên máy hoặc IP mới của Host. App tự điền nếu tìm được, bạn có thể sửa lại." />
+                                        </DockPanel>
+                                    </StackPanel>
+                                </Border>
 
                                 <Border Style="{StaticResource CardBorder}">
                                     <StackPanel>
@@ -539,29 +562,6 @@
                                                     ToolTip="Chuyển máy in đang chọn từ cổng WSD sang cổng TCP/IP 9100 với địa chỉ IP bên trái." />
                                             <TextBox Text="{Binding WsdTargetIp, UpdateSourceTrigger=PropertyChanged}"
                                                      ToolTip="Địa chỉ IP của máy in. App tự điền nếu tìm được. Nên đặt IP cố định cho máy in." />
-                                        </DockPanel>
-                                    </StackPanel>
-                                </Border>
-                                                        </DataTemplate>
-                                                    </DataGridTemplateColumn.CellTemplate>
-                                                </DataGridTemplateColumn>
-                                                <DataGridTextColumn Header="Đang trỏ tới" Binding="{Binding OldAddress}" Width="120" />
-                                                <DataGridTextColumn Header="Địa chỉ mới" Binding="{Binding NewAddress}" Width="120" />
-                                                <DataGridTemplateColumn Header="Chi tiết" Width="*">
-                                                    <DataGridTemplateColumn.CellTemplate>
-                                                        <DataTemplate>
-                                                            <TextBlock Text="{Binding Message}" ToolTip="{Binding Message}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                                                        </DataTemplate>
-                                                    </DataGridTemplateColumn.CellTemplate>
-                                                </DataGridTemplateColumn>
-                                            </DataGrid.Columns>
-                                        </DataGrid>
-                                        <DockPanel>
-                                            <TextBlock Text="Địa chỉ mới:" VerticalAlignment="Center" Margin="0,0,8,0" />
-                                            <Button Content="Trỏ lại máy in" DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Command="{Binding RepointPrinterCommand}" Margin="8,0,0,0"
-                                                    ToolTip="Trỏ máy in đang chọn sang địa chỉ bên trái. App thử địa chỉ mới trước, chỉ bỏ kết nối cũ khi kết nối mới chạy được." />
-                                            <TextBox Text="{Binding RelocationTarget, UpdateSourceTrigger=PropertyChanged}"
-                                                     ToolTip="Tên máy hoặc IP mới của Host. App tự điền nếu tìm được, bạn có thể sửa lại." />
                                         </DockPanel>
                                     </StackPanel>
                                 </Border>
