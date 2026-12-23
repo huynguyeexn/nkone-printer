@@ -1,3 +1,4 @@
+$ErrorActionPreference = 'Continue'
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
 Add-Type -Path (Resolve-Path src/NKOnePrinter.App/bin/Release/net48/NKOnePrinter.Core.dll)
 $S = 'NKOnePrinter.Core.Services'
@@ -20,6 +21,7 @@ Show 'fix 011b' ($audit.ApplyPreset('Fix0x0000011b', $true))
 Show 'fix 070d' ($audit.ApplyPreset('Fix0x0000070d', $true))
 Check 'fix wrote 0' ((Get-ItemProperty $k).RpcAuthnLevelPrivacyEnabled -eq 0)
 $oldest = @($backup.ListBackups())[-1]
+Show 'fix guest' ($audit.ApplyPreset('FixAllowInsecureGuestAuth', $true))
 Show 'rollback' ($backup.RestoreBackup($oldest))
 Check 'absent after rollback' ($null -eq (Get-ItemProperty $k).RpcAuthnLevelPrivacyEnabled)
 Check 'Drivers\Directory absent after rollback' ($null -eq (Get-ItemProperty "Registry::$d").Directory)
@@ -61,7 +63,7 @@ Show 'undo again' ($lan.UndoNetbios())
 Write-Host '== Password sharing'
 Set-SmbClientConfiguration -EnableInsecureGuestLogons $true -RequireSecuritySignature $false -Confirm:$false
 Set-SmbServerConfiguration -RequireSecuritySignature $false -Confirm:$false
-function GuestTry { net use '\\127.0.0.1\IPC$' 'x' '/user:nosuchuser' 2>&1 | Out-Null; $rc = $LASTEXITCODE; net use '\\127.0.0.1\IPC$' /delete /y 2>&1 | Out-Null; $rc -eq 0 }
+function GuestTry { cmd /c 'net use \\127.0.0.1\IPC$ x /user:nosuchuser >nul 2>&1'; $rc = $LASTEXITCODE; cmd /c 'net use \\127.0.0.1\IPC$ /delete /y >nul 2>&1'; $rc -eq 0 }
 Write-Host "  required: $($lan.IsPasswordRequired())"
 Show 'on (baseline)' ($lan.SetPasswordRequired($true)); Check 'stranger refused' (-not (GuestTry))
 Show 'off' ($lan.SetPasswordRequired($false)); Check 'state off' ($lan.IsPasswordRequired() -eq $false); Check 'stranger admitted' (GuestTry)

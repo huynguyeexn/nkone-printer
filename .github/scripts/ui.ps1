@@ -38,8 +38,8 @@ for ($i = 0; $i -lt $nav.Count; $i++) { $nav[$i].GetCurrentPattern($sel).Select(
 
 Hover $nav[2] 'hover_nav'
 $nav[3].GetCurrentPattern($sel).Select(); Start-Sleep 1; Hover (Btn '0000011b') 'hover_fix'
-$nav[7].GetCurrentPattern($sel).Select(); Start-Sleep 1; Hover (Btn 'Print Management') 'hover_tool'
-Click 'winver|Windows$'; Start-Sleep 3; Write-Host "winver running: $([bool](Get-Process winver -ErrorAction SilentlyContinue))"; Get-Process winver -ErrorAction SilentlyContinue | Stop-Process
+$nav[7].GetCurrentPattern($sel).Select(); Start-Sleep 1; Hover (Btn 'Credential Manager') 'hover_tool'
+Click '^Phi.n b.n Windows$'; Start-Sleep 3; Write-Host "winver running: $([bool](Get-Process winver -ErrorAction SilentlyContinue))"; Get-Process winver -ErrorAction SilentlyContinue | Stop-Process
 
 $nav[2].GetCurrentPattern($sel).Select(); Start-Sleep 1
 $vp = [System.Windows.Automation.ValuePattern]::Pattern
