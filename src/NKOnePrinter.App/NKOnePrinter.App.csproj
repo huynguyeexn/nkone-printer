@@ -12,8 +12,13 @@
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <AssemblyTitle>NKOne Printer Doctor</AssemblyTitle>
     <Product>NKOne Printer Doctor</Product>
-    <Version>1.2.0</Version>
+    <Version>1.2.1</Version>
   </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="System.Drawing" />
+    <Reference Include="System.Windows.Forms" />
+  </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies.net48" Version="1.0.3" PrivateAssets="all" />

@@ -702,7 +702,11 @@
         <Border Grid.Row="3" Background="{StaticResource FooterBgBrush}" Padding="14,6">
             <DockPanel>
                 <TextBlock Text="{Binding StatusBanner}" FontWeight="SemiBold" VerticalAlignment="Center" />
-                <TextBlock DockPanel.Dock="Right" Text="CLI Silent Mode (--help) • Tự động backup .reg trước khi sửa" Foreground="{StaticResource TextMutedBrush}" FontSize="12" />
+                <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center">
+                    <CheckBox Content="Chạy nền (System Tray) khi bấm X" IsChecked="{Binding MinimizeToTrayOnClose}"
+                              VerticalAlignment="Center" Margin="0,0,14,0" FontSize="12" />
+                    <TextBlock Text="CLI Silent Mode (--help)" Foreground="{StaticResource TextMutedBrush}" FontSize="12" VerticalAlignment="Center" />
+                </StackPanel>
             </DockPanel>
         </Border>
     </Grid>

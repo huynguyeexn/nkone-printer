@@ -82,7 +82,8 @@ namespace NKOnePrinter.App.ViewModels
             ProfileFilePath = PrinterProfileService.DefaultProfilePath;
             ActiveCommandText = "Nhàn rỗi (Idle)";
             IsLogPanelExpanded = true;
-            StatusBanner = "Sẵn sàng — NKOne Printer Doctor v1.2 (True Single-File • Admin)";
+            MinimizeToTrayOnClose = true;
+            StatusBanner = "Sẵn sàng — NKOne Printer Doctor v1.2.1 (True Single-File • Admin)";
 
             AppLogBus.LogEmitted += OnBusLogEmitted;
             AppLogBus.ActiveCommandChanged += OnActiveCommandChanged;
@@ -141,6 +142,13 @@ namespace NKOnePrinter.App.ViewModels
         public string LogToggleButtonText
         {
             get { return IsLogPanelExpanded ? "Thu gọn" : "Mở rộng"; }
+        }
+
+        private bool _minimizeToTrayOnClose;
+        public bool MinimizeToTrayOnClose
+        {
+            get { return _minimizeToTrayOnClose; }
+            set { _minimizeToTrayOnClose = value; OnPropertyChanged(); }
         }
 
         // Error Code Quick Search
