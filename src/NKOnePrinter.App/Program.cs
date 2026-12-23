@@ -2,6 +2,9 @@ using System;
 using System.IO;
 using System.Reflection;
 using System.Runtime.InteropServices;
+using System.Windows;
+using System.Windows.Controls;
+using NKOnePrinter.App.Infrastructure;
 
 namespace NKOnePrinter.App
 {
@@ -16,13 +19,16 @@ namespace NKOnePrinter.App
             // Register embedded assembly resolver BEFORE touching any NKOnePrinter.Core type
             AppDomain.CurrentDomain.AssemblyResolve += ResolveEmbeddedAssembly;
 
-            if (args != null && args.Length > 0)
-            {
-                AttachConsole(-1); // Attach to parent cmd/powershell console if invoked from CLI
-                return RunCliEntryPoint(args);
-            }
+            return Start(args);
+        }
 
-            return RunWpfEntryPoint();
+        // Separate from Main, because it uses types from the embedded NKOnePrinter.Core.
+        private static int Start(string[] args)
+        {
+            var options = StartupOptions.Parse(args);
+            if (options != null) return RunWpfEntryPoint(options);
+            AttachConsole(-1); // Attach to parent cmd/powershell console if invoked from CLI
+            return RunCliEntryPoint(args);
         }
 
         private static int RunCliEntryPoint(string[] args)
@@ -30,11 +36,21 @@ namespace NKOnePrinter.App
             return CliRunner.Run(args);
         }
 
-        private static int RunWpfEntryPoint()
+        private static int RunWpfEntryPoint(StartupOptions options)
         {
-            var app = new App();
-            app.InitializeComponent();
-            return app.Run();
+            // The 5-second default is too short to read a description.
+            ToolTipService.ShowDurationProperty.OverrideMetadata(typeof(DependencyObject), new FrameworkPropertyMetadata(30000));
+
+            using (var instance = new SingleInstance())
+            {
+                if (!instance.TryStart(options.ConnectionFile, options.StartInTray)) return 0;
+                var app = new App { Options = options };
+                app.InitializeComponent();
+                // Listen before the window loads, which can take seconds, so that a second start finds this one.
+                // The dispatcher keeps requests until OnStartup has created the window.
+                instance.Listen(path => app.Dispatcher.BeginInvoke(new Action(() => app.Open(path))));
+                return app.Run();
+            }
         }
 
         private static Assembly ResolveEmbeddedAssembly(object sender, ResolveEventArgs e)

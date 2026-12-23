@@ -1,5 +1,4 @@
 using System;
-using System.Management;
 using System.Runtime.InteropServices;
 using NKOnePrinter.Core.Models;
 using NKOnePrinter.Core.Native;
@@ -76,22 +75,11 @@ namespace NKOnePrinter.Core.Services
                 return OperationResult.Fail("Vui lòng chọn Driver đã cài trên máy.");
 
             if (portNumber <= 0) portNumber = 9100;
-            string portName = "IP_" + ipAddress.Trim() + "_" + portNumber;
+            string portName = PrinterPortService.TcpPortName(ipAddress.Trim(), portNumber);
 
             try
             {
-                var scope = new ManagementScope(@"\\.\root\cimv2");
-                scope.Connect();
-                using (var portClass = new ManagementClass(scope, new ManagementPath("Win32_TCPIPPrinterPort"), null))
-                using (var newPort = portClass.CreateInstance())
-                {
-                    newPort["Name"] = portName;
-                    newPort["HostAddress"] = ipAddress.Trim();
-                    newPort["PortNumber"] = (uint)portNumber;
-                    newPort["Protocol"] = 1u; // RAW
-                    newPort["SNMPEnabled"] = false;
-                    newPort.Put();
-                }
+                PrinterPortService.CreateTcpPort(ipAddress.Trim(), portNumber);
             }
             catch (Exception ex)
             {

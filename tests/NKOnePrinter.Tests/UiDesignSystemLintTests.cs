@@ -73,13 +73,13 @@ namespace NKOnePrinter.Tests
         {
             string root = FindRepoRoot();
             string xaml = File.ReadAllText(Path.Combine(root, "src", "NKOnePrinter.App", "MainWindow.xaml"));
-            string vm = File.ReadAllText(Path.Combine(root, "src", "NKOnePrinter.App", "ViewModels", "MainViewModel.cs"));
+            string vm = string.Concat(Directory.GetFiles(Path.Combine(root, "src", "NKOnePrinter.App", "ViewModels"), "MainViewModel*.cs").Select(File.ReadAllText));
 
             var vmProps = new HashSet<string>(
                 Regex.Matches(vm, @"public\s+[\w<>\.\?]+\s+(\w+)\s*\{")
                     .Cast<Match>().Select(m => m.Groups[1].Value));
 
-            var boundCommands = Regex.Matches(xaml, @"Command=""\{Binding\s+(\w+)")
+            var boundCommands = Regex.Matches(xaml, @"Command=""\{Binding\s+(?:DataContext\.)?(\w+)")
                 .Cast<Match>().Select(m => m.Groups[1].Value).Distinct().ToList();
 
             Assert.NotEmpty(boundCommands);
@@ -132,6 +132,32 @@ namespace NKOnePrinter.Tests
             Assert.True(runtimePackages.Count == 0,
                 "NKOnePrinter.Core.csproj introduced runtime NuGet package(s): " + string.Join(", ", runtimePackages) +
                 ". Keep zero runtime NuGet dependencies to preserve True Single-File .exe.");
+        }
+
+        [Fact]
+        public void MainWindow_EveryControl_MustDescribeItselfOnHover()
+        {
+            var kinds = new HashSet<string> { "Button", "RadioButton", "CheckBox", "TextBox", "ComboBox", "PasswordBox", "DatePicker" };
+            var doc = XDocument.Load(Path.Combine(FindRepoRoot(), "src", "NKOnePrinter.App", "MainWindow.xaml"), LoadOptions.SetLineInfo);
+
+            var missing = doc.Descendants()
+                .Where(e => kinds.Contains(e.Name.LocalName) && string.IsNullOrWhiteSpace((string)e.Attribute("ToolTip")))
+                .Select(e => e.Name.LocalName + " at line " + ((System.Xml.IXmlLineInfo)e).LineNumber)
+                .ToList();
+
+            Assert.True(missing.Count == 0, "Controls without a ToolTip description: " + string.Join(", ", missing));
+        }
+
+        [Fact]
+        public void App_MustNotHardcodeItsVersion()
+        {
+            string appDir = Path.Combine(FindRepoRoot(), "src", "NKOnePrinter.App");
+            var version = new Regex(@"Printer Doctor v\d");
+            foreach (string file in Directory.GetFiles(appDir, "*.*", SearchOption.AllDirectories)
+                .Where(f => f.EndsWith(".xaml") || f.EndsWith(".cs")))
+            {
+                Assert.False(version.IsMatch(File.ReadAllText(file)), Path.GetFileName(file) + " hardcodes a version. Use UpdateService.DisplayVersion.");
+            }
         }
 
         [Fact]

@@ -16,7 +16,8 @@ namespace NKOnePrinter.Core.Services
             "RpcSs",
             "LanmanWorkstation",
             "LanmanServer",
-            "FDResPub"
+            "FDResPub",
+            "stisvc"
         };
 
         public SystemHealthReport InspectSystemHealth()
@@ -40,7 +41,7 @@ namespace NKOnePrinter.Core.Services
                         item.StartType = sc.StartType.ToString();
                         item.Health = sc.Status == ServiceControllerStatus.Running
                             ? CheckStatus.Ok
-                            : (svcName == "FDResPub" ? CheckStatus.Warning : CheckStatus.Error);
+                            : (svcName == "FDResPub" || svcName == "stisvc" ? CheckStatus.Warning : CheckStatus.Error);
                     }
                 }
                 catch (Exception ex)
@@ -97,6 +98,15 @@ namespace NKOnePrinter.Core.Services
                 // Operational log may be disabled by default on some Windows machines
             }
             return list;
+        }
+
+        /// <summary>Re-enables Windows Image Acquisition, which scanners and multifunction printers need for scanning.</summary>
+        public OperationResult FixScanService()
+        {
+            var res = ServiceControlHelper.EnableAndStart("stisvc");
+            return res.Success
+                ? OperationResult.Ok("Đã bật dịch vụ Scan (WIA). Lưu ý: share máy in qua Windows chỉ share phần in, máy trạm muốn scan cần driver scan của hãng.", res.Message)
+                : OperationResult.Fail("Không bật được dịch vụ Scan (WIA).", res.Win32ErrorCode, res.Message);
         }
 
         public Task<ProcessOutput> RunSfcScanNowAsync(Action<string> onOutputLine)

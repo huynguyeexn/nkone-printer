@@ -1,0 +1,153 @@
+using System.Collections.Generic;
+
+namespace NKOnePrinter.Core.Models
+{
+    /// <summary>What a host exports so that a client can connect to its shared printers. Never holds a password.</summary>
+    public class HostConnectionFile
+    {
+        public const string FormatName = "nkprinter";
+        public const int CurrentVersion = 1;
+
+        public string Format { get; set; }
+        public int Version { get; set; }
+        public string HostName { get; set; }
+        public List<string> IpAddresses { get; set; } = new List<string>();
+        public List<string> MacAddresses { get; set; } = new List<string>();
+        public bool Is64BitOs { get; set; }
+        public string ShareUser { get; set; }
+        public string CreatedAt { get; set; }
+        public List<HostConnectionPrinter> Printers { get; set; } = new List<HostConnectionPrinter>();
+    }
+
+    public class HostConnectionPrinter
+    {
+        public bool IsSelected { get; set; }
+        public string DisplayName { get; set; }
+        public string ShareName { get; set; }
+        public string DriverName { get; set; }
+        public string InfRelativePath { get; set; }
+    }
+
+    /// <summary>A host this PC has printed to, kept so that it can be found again after its IP changes.</summary>
+    public class KnownHost
+    {
+        public string HostName { get; set; }
+        public string LastIp { get; set; }
+        public string MacAddress { get; set; }
+    }
+
+    public enum PrinterAddressKind
+    {
+        Smb,
+        LocalPort,
+        TcpIp
+    }
+
+    /// <summary>Where a printer on this PC points to.</summary>
+    public class PrinterAddress
+    {
+        public string PrinterName { get; set; }
+        public PrinterAddressKind Kind { get; set; }
+        public string Address { get; set; }
+        public string ShareName { get; set; }
+        public int TcpPort { get; set; }
+    }
+
+    public class RelocationItem
+    {
+        public PrinterAddress Printer { get; set; }
+        public CheckStatus Status { get; set; }
+        public string NewAddress { get; set; }
+        public string Message { get; set; }
+        public string PrinterName { get { return Printer.PrinterName; } }
+        public string OldAddress { get { return Printer.Address; } }
+    }
+
+    public enum SymptomId
+    {
+        PrinterNotFound,
+        PasswordLoop,
+        NotPrinting
+    }
+
+    public enum SymptomFix
+    {
+        None,
+        StartSpooler,
+        FixWorkgroup,
+        EnterCredential,
+        DisconnectSession,
+        ApplyPreset,
+        ConnectPrinter,
+        ResumePrinter,
+        SetPrinterOnline,
+        ClearPrinterJobs,
+        FindMovedHost,
+        PrintTestPage,
+        OpenDriverPage
+    }
+
+    public class SymptomStep
+    {
+        public int StepNumber { get; set; }
+        public string Title { get; set; }
+        public CheckStatus Status { get; set; }
+        public string Finding { get; set; }
+        public string Advice { get; set; }
+        /// <summary>True when the repair has to be done on the host, which this app cannot reach.</summary>
+        public bool FixOnHost { get; set; }
+        public SymptomFix Fix { get; set; }
+        public FixPresetId Preset { get; set; }
+        public string PrinterName { get; set; }
+
+        public string FixLocation
+        {
+            get
+            {
+                if (Status == CheckStatus.Ok && Fix == SymptomFix.None) return string.Empty;
+                return FixOnHost ? "Máy Host" : "Máy này";
+            }
+        }
+    }
+
+    public enum UpdateRelevance
+    {
+        None,
+        NearFailure,
+        KnownIssue
+    }
+
+    public class InstalledUpdateItem
+    {
+        public string Kb { get; set; }
+        public string Title { get; set; }
+        public System.DateTime InstalledOn { get; set; }
+        public UpdateRelevance Relevance { get; set; }
+        public string Note { get; set; }
+
+        public CheckStatus Status
+        {
+            get
+            {
+                return Relevance == UpdateRelevance.KnownIssue ? CheckStatus.Error
+                    : Relevance == UpdateRelevance.NearFailure ? CheckStatus.Warning
+                    : CheckStatus.Skipped;
+            }
+        }
+
+        public string RelevanceText
+        {
+            get
+            {
+                return Relevance == UpdateRelevance.KnownIssue ? "Từng gây lỗi in"
+                    : Relevance == UpdateRelevance.NearFailure ? "Có thể liên quan"
+                    : "Không rõ";
+            }
+        }
+    }
+
+    public class AppSettings
+    {
+        public bool WatchEnabled { get; set; }
+    }
+}

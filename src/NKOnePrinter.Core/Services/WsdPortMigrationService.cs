@@ -1,7 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
-using System.Management;
 using System.Text.RegularExpressions;
 using Microsoft.Win32;
 using NKOnePrinter.Core.Models;
@@ -46,39 +44,12 @@ namespace NKOnePrinter.Core.Services
 
             string cleanIp = ipAddress.Trim();
             if (portNumber <= 0) portNumber = 9100;
-            string newPortName = "IP_" + cleanIp + "_" + portNumber;
+            string newPortName = PrinterPortService.TcpPortName(cleanIp, portNumber);
 
             try
             {
-                var scope = new ManagementScope(@"\\.\root\cimv2");
-                scope.Connect();
-
-                // 1. Create Standard TCP/IP Port
-                using (var portClass = new ManagementClass(scope, new ManagementPath("Win32_TCPIPPrinterPort"), null))
-                using (var newPort = portClass.CreateInstance())
-                {
-                    newPort["Name"] = newPortName;
-                    newPort["HostAddress"] = cleanIp;
-                    newPort["PortNumber"] = (uint)portNumber;
-                    newPort["Protocol"] = 1u; // RAW
-                    newPort["SNMPEnabled"] = false;
-                    newPort.Put();
-                }
-
-                // 2. Rebind existing printer to the new TCP/IP port
-                string escapedName = printerName.Replace("\\", "\\\\").Replace("'", "\\'");
-                var query = new ObjectQuery("SELECT * FROM Win32_Printer WHERE Name = '" + escapedName + "'");
-                using (var searcher = new ManagementObjectSearcher(scope, query))
-                {
-                    var printerObj = searcher.Get().Cast<ManagementObject>().FirstOrDefault();
-                    if (printerObj == null)
-                    {
-                        return OperationResult.Fail("Không tìm thấy máy in \"" + printerName + "\" trong WMI.");
-                    }
-
-                    printerObj["PortName"] = newPortName;
-                    printerObj.Put();
-                }
+                PrinterPortService.CreateTcpPort(cleanIp, portNumber);
+                PrinterPortService.Rebind(printerName, newPortName);
 
                 return OperationResult.Ok(string.Format(
                     "Đã chuyển máy in \"{0}\" từ WSD sang Standard TCP/IP Port ({1}) thành công!",

@@ -92,6 +92,7 @@ namespace NKOnePrinter.Core.Models
         public uint JobCount { get; set; }
         public bool IsShared { get; set; }
         public bool IsNetwork { get; set; }
+        public bool IsWorkOffline { get; set; }
     }
 
     public class DriverInfoModel
@@ -206,6 +207,8 @@ namespace NKOnePrinter.Core.Models
     {
         public string MachineName { get; set; }
         public string OsVersion { get; set; }
+        public int OsBuild { get; set; }
+        public string MachineSid { get; set; }
         public bool Is64BitOs { get; set; }
         public DateTime CapturedAt { get; set; }
         public string SpoolerStatus { get; set; }
@@ -248,6 +251,41 @@ namespace NKOnePrinter.Core.Models
         public int TcpPort { get; set; }
         public string DriverName { get; set; }
         public string InfRelativePath { get; set; }
+    }
+
+    public class NetbiosAdapterState
+    {
+        public string SettingId { get; set; }
+        public string Description { get; set; }
+        public uint Option { get; set; }
+    }
+
+    /// <summary>Windows account lockout policy. A threshold of 0 means accounts are never locked.</summary>
+    public class LockoutPolicy
+    {
+        public uint Threshold { get; set; }
+        public uint DurationSeconds { get; set; }
+        public uint WindowSeconds { get; set; }
+    }
+
+    public class WindowsToolItem
+    {
+        public WindowsToolItem(string name, string fileName, string arguments, string requiredFile, string description, bool unavailableOnHome = false)
+        {
+            Name = name;
+            FileName = fileName;
+            Arguments = arguments;
+            RequiredFile = requiredFile;
+            Description = description;
+            UnavailableOnHome = unavailableOnHome;
+        }
+
+        public string Name { get; private set; }
+        public string FileName { get; private set; }
+        public string Arguments { get; private set; }
+        public string RequiredFile { get; private set; }
+        public string Description { get; private set; }
+        public bool UnavailableOnHome { get; private set; }
     }
 
     public class WsdPrinterItem

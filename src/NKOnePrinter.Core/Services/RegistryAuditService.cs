@@ -17,6 +17,22 @@ namespace NKOnePrinter.Core.Services
         public const string KeyPolicyPointAndPrint = @"SOFTWARE\Policies\Microsoft\Windows NT\Printers\PointAndPrint";
         public const string KeyLanmanParams = @"SYSTEM\CurrentControlSet\Services\LanmanWorkstation\Parameters";
 
+        /// <summary>Every value that <see cref="ApplyPreset"/> can write. Backups record which of them did not exist.</summary>
+        public static readonly IReadOnlyList<KeyValuePair<string, string>> ManagedValues = new[]
+        {
+            new KeyValuePair<string, string>(KeyLocalPort, "Driver"),
+            new KeyValuePair<string, string>(KeyEnvX64, "Directory"),
+            new KeyValuePair<string, string>(KeyEnvX64Drivers, "Directory"),
+            new KeyValuePair<string, string>(KeyEnvX64DriversV3, "Directory"),
+            new KeyValuePair<string, string>(KeyEnvX64WinPrint, "Driver"),
+            new KeyValuePair<string, string>(KeyControlPrint, "RpcAuthnLevelPrivacyEnabled"),
+            new KeyValuePair<string, string>(KeyPolicyRpc, "RpcUseNamedPipeProtocol"),
+            new KeyValuePair<string, string>(KeyPolicyRpc, "RpcAuthentication"),
+            new KeyValuePair<string, string>(KeyPolicyPointAndPrint, "RestrictDriverInstallationToAdministrators"),
+            new KeyValuePair<string, string>(KeyLanmanParams, "AllowInsecureGuestAuth"),
+            new KeyValuePair<string, string>(KeyLanmanParams, "RequireSecuritySignature")
+        };
+
         private readonly IRegistryProvider _registry;
         private readonly RegistryBackupService _backupService;
 
@@ -63,18 +79,19 @@ namespace NKOnePrinter.Core.Services
             });
 
             // 3. Environments\Windows x64\Drivers
-            string drvDir = ConvertToString(_registry.GetValue(KeyEnvX64Drivers, "Directory"));
+            // Windows stores Directory = 3 on the Version-3 subkey; the parent Drivers key has no such value.
+            string drvDir = ConvertToString(_registry.GetValue(KeyEnvX64DriversV3, "Directory"));
             bool v3Exists = _registry.KeyExists(KeyEnvX64DriversV3);
             items.Add(new RegistryCheckItem
             {
                 Id = "ENV_X64_DRIVERS",
                 Category = "0x0000070d / Drivers v3",
-                KeyPath = @"HKLM\" + KeyEnvX64Drivers,
-                ValueName = "Directory + Version-3",
-                ExpectedValue = "3 (có subkey Version-3)",
-                ActualValue = (drvDir ?? "(Thiếu)") + (v3Exists ? " | Version-3: OK" : " | Version-3: Thiếu"),
-                Status = string.Equals(drvDir, "3", StringComparison.OrdinalIgnoreCase) && v3Exists
-                    ? CheckStatus.Ok : CheckStatus.Error,
+                KeyPath = @"HKLM\" + KeyEnvX64DriversV3,
+                ValueName = "Directory",
+                ExpectedValue = "3",
+                ActualValue = !v3Exists ? "(Thiếu khóa Version-3)" : (drvDir ?? "(Có khóa, thiếu Directory)"),
+                Status = v3Exists && drvDir == "3" ? CheckStatus.Ok
+                    : (v3Exists && drvDir == null ? CheckStatus.Warning : CheckStatus.Error),
                 Description = "Thư mục lưu driver v3 (như Canon LBP2900 CAPT). Thiếu sẽ báo lỗi 0x8007070d khi chạy Get-PrinterDriver.",
                 RelatedPreset = FixPresetId.Fix0x0000070d
             });
@@ -204,6 +221,7 @@ namespace NKOnePrinter.Core.Services
                         _registry.EnsureKey(KeyEnvX64WinPrint);
                         _registry.SetStringValue(KeyEnvX64, "Directory", "x64");
                         _registry.SetStringValue(KeyEnvX64Drivers, "Directory", "3");
+                        _registry.SetStringValue(KeyEnvX64DriversV3, "Directory", "3");
                         _registry.SetStringValue(KeyEnvX64WinPrint, "Driver", "winprint.dll");
                         return OperationResult.Ok("Đã khôi phục đầy đủ Local Port & Environments\\Windows x64 (Fix 0x0000070d)." + backupNote);
 

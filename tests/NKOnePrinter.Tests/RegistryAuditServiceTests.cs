@@ -73,7 +73,7 @@ namespace NKOnePrinter.Tests
             Assert.Equal(4, after.Count(i => i.RelatedPreset == FixPresetId.Fix0x0000070d && i.Status == CheckStatus.Ok));
             Assert.Equal("localspl.dll", fakeReg.GetValue(RegistryAuditService.KeyLocalPort, "Driver"));
             Assert.Equal("x64", fakeReg.GetValue(RegistryAuditService.KeyEnvX64, "Directory"));
-            Assert.Equal("3", fakeReg.GetValue(RegistryAuditService.KeyEnvX64Drivers, "Directory"));
+            Assert.Equal("3", fakeReg.GetValue(RegistryAuditService.KeyEnvX64DriversV3, "Directory"));
             Assert.Equal("winprint.dll", fakeReg.GetValue(RegistryAuditService.KeyEnvX64WinPrint, "Driver"));
             Assert.True(fakeReg.KeyExists(RegistryAuditService.KeyEnvX64DriversV3));
         }

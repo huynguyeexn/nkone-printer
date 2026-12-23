@@ -19,6 +19,9 @@ namespace NKOnePrinter.App
             InitializeComponent();
             _viewModel = new MainViewModel();
             _viewModel.RequestShutdownForUpdate += ForceExitApplication;
+            _viewModel.TrayAlert += ShowTrayAlert;
+            _viewModel.ConnectionFinished += () => ConnectPasswordBox.Clear();
+            _viewModel.ShareUserCreated += () => NewSharePasswordBox.Clear();
             DataContext = _viewModel;
             InitializeSystemTray();
 
@@ -43,12 +46,18 @@ namespace NKOnePrinter.App
 
             var menu = new Forms.ContextMenuStrip();
 
-            var openItem = new Forms.ToolStripMenuItem("Mở NKOne Printer Doctor");
+            var openItem = new Forms.ToolStripMenuItem("Mở NKOne Printer Doctor")
+            {
+                ToolTipText = "Hiện lại cửa sổ chính của ứng dụng."
+            };
             openItem.Font = new Font(openItem.Font, System.Drawing.FontStyle.Bold);
             openItem.Click += (s, e) => RestoreFromTray();
             menu.Items.Add(openItem);
 
-            var restartSpoolerItem = new Forms.ToolStripMenuItem("Restart Print Spooler");
+            var restartSpoolerItem = new Forms.ToolStripMenuItem("Restart Print Spooler")
+            {
+                ToolTipText = "Khởi động lại dịch vụ in của Windows. Lệnh đang in có thể bị gián đoạn."
+            };
             restartSpoolerItem.Click += (s, e) =>
             {
                 Dispatcher.Invoke(() =>
@@ -61,7 +70,10 @@ namespace NKOnePrinter.App
 
             menu.Items.Add(new Forms.ToolStripSeparator());
 
-            var exitItem = new Forms.ToolStripMenuItem("Thoát hẳn (Exit)");
+            var exitItem = new Forms.ToolStripMenuItem("Thoát hẳn (Exit)")
+            {
+                ToolTipText = "Đóng hoàn toàn ứng dụng và tắt Host Listener nếu đang bật."
+            };
             exitItem.Click += (s, e) => Dispatcher.Invoke(ForceExitApplication);
             menu.Items.Add(exitItem);
 
@@ -72,7 +84,28 @@ namespace NKOnePrinter.App
                 ContextMenuStrip = menu,
                 Visible = true
             };
+            _trayIcon.BalloonTipClicked += (s, e) => Dispatcher.Invoke(RestoreFromTray);
             _trayIcon.DoubleClick += (s, e) => Dispatcher.Invoke(RestoreFromTray);
+        }
+
+        /// <summary>Runs in the background without ever showing the window.</summary>
+        public void StartInTray()
+        {
+            _hasShownTrayBalloon = true;
+        }
+
+        public void ShowAndOpen(string connectionFile)
+        {
+            RestoreFromTray();
+            if (!string.IsNullOrEmpty(connectionFile)) _viewModel.OpenConnectionFile(connectionFile);
+        }
+
+        private void ShowTrayAlert(string title, string text)
+        {
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                if (_trayIcon != null) _trayIcon.ShowBalloonTip(10000, title, text, Forms.ToolTipIcon.Warning);
+            }));
         }
 
         private void RestoreFromTray()
@@ -121,6 +154,22 @@ namespace NKOnePrinter.App
             if (_viewModel != null)
             {
                 _viewModel.CredPassword = CredPasswordBox.Password;
+            }
+        }
+
+        private void ConnectPasswordBox_PasswordChanged(object sender, RoutedEventArgs e)
+        {
+            if (_viewModel != null)
+            {
+                _viewModel.ConnectPassword = ConnectPasswordBox.Password;
+            }
+        }
+
+        private void NewSharePasswordBox_PasswordChanged(object sender, RoutedEventArgs e)
+        {
+            if (_viewModel != null)
+            {
+                _viewModel.NewSharePassword = NewSharePasswordBox.Password;
             }
         }
 

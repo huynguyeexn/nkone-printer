@@ -1,0 +1,399 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Xml.Linq;
+using NKOnePrinter.Core.Models;
+using NKOnePrinter.Core.Services;
+using Xunit;
+
+namespace NKOnePrinter.Tests
+{
+    public class HostFeaturesTests : IDisposable
+    {
+        private readonly string _folder = Path.Combine(Path.GetTempPath(), "nk_" + Guid.NewGuid().ToString("N"));
+
+        public HostFeaturesTests()
+        {
+            Directory.CreateDirectory(_folder);
+        }
+
+        public void Dispose()
+        {
+            Directory.Delete(_folder, true);
+        }
+
+        private class FakeHosts : IHostProbe
+        {
+            public readonly Dictionary<string, List<string>> Names = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+            public readonly HashSet<string> Open = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            public readonly Dictionary<string, string> Macs = new Dictionary<string, string>();
+            public readonly Dictionary<string, string> ComputerNames = new Dictionary<string, string>();
+            public readonly Dictionary<string, List<string>> Shares = new Dictionary<string, List<string>>();
+
+            public List<string> Resolve(string host)
+            {
+                if (HostRelocationService.IsIpv4(host)) return new List<string> { host };
+                return Names.ContainsKey(host) ? Names[host] : new List<string>();
+            }
+
+            public bool IsPortOpen(string address, int port) { return Open.Contains(address); }
+            public string GetMacAddress(string ip) { return Macs.ContainsKey(ip) ? Macs[ip] : null; }
+            public string GetComputerName(string address) { return ComputerNames.ContainsKey(address) ? ComputerNames[address] : null; }
+            public List<string> FindOpenPort(string nearIp, int port) { return Open.Where(HostRelocationService.IsIpv4).ToList(); }
+            public List<string> ListShareNames(string address) { return Shares.ContainsKey(address) ? Shares[address] : new List<string>(); }
+        }
+
+        private static HostConnectionFile SampleFile()
+        {
+            return new HostConnectionFile
+            {
+                Format = "nkprinter",
+                Version = 1,
+                HostName = "KETOAN-PC",
+                IpAddresses = { "192.168.1.10" },
+                MacAddresses = { "AA-BB-CC-DD-EE-FF" },
+                ShareUser = "mayin",
+                Printers = { new HostConnectionPrinter { DisplayName = "HP phòng kế toán", ShareName = "HP", DriverName = "HP LaserJet" } }
+            };
+        }
+
+        #region Connection file
+        [Fact]
+        public void ConnectionFile_RoundTrips()
+        {
+            string path = Path.Combine(_folder, "host.nkprinter");
+            File.WriteAllText(path, SimpleJson.Serialize(SampleFile(), true));
+            string problem;
+            var file = ConnectionFileService.Read(path, out problem);
+            Assert.Null(problem);
+            Assert.Equal("KETOAN-PC", file.HostName);
+            Assert.Equal("HP phòng kế toán", file.Printers.Single().DisplayName);
+        }
+
+        [Theory]
+        [InlineData("not json")]
+        [InlineData("{}")]
+        [InlineData("")]
+        public void ConnectionFile_RejectsOtherContent(string content)
+        {
+            string path = Path.Combine(_folder, "bad.nkprinter");
+            File.WriteAllText(path, content);
+            string problem;
+            Assert.Null(ConnectionFileService.Read(path, out problem));
+            Assert.False(string.IsNullOrEmpty(problem));
+        }
+
+        [Fact]
+        public void ConnectionFile_RejectsUnsafeValues()
+        {
+            Action<Action<HostConnectionFile>> rejects = change =>
+            {
+                var file = SampleFile();
+                change(file);
+                Assert.NotNull(ConnectionFileService.Validate(file, _folder));
+            };
+            Assert.Null(ConnectionFileService.Validate(SampleFile(), _folder));
+            rejects(f => f.HostName = "evil.example.com");
+            rejects(f => f.HostName = "pc\" & calc");
+            rejects(f => f.IpAddresses[0] = "8.8.8.8");
+            rejects(f => f.ShareUser = "a b\" /add");
+            rejects(f => f.Printers[0].ShareName = @"..\C$");
+            rejects(f => f.Printers[0].DisplayName = "HP\" /dl");
+            rejects(f => f.Printers[0].InfRelativePath = @"..\..\evil.inf");
+            rejects(f => f.Printers[0].InfRelativePath = @"\\8.8.8.8\x\evil.inf");
+            rejects(f => f.Printers[0].InfRelativePath = @"drivers\setup.exe");
+            rejects(f => f.Printers.Clear());
+            rejects(f => f.Version = 2);
+        }
+
+        [Fact]
+        public void ResolveInf_StaysInFolder()
+        {
+            Assert.Equal(Path.Combine(_folder, "drivers", "hp", "hp.inf"), ConnectionFileService.ResolveInf(_folder, @"drivers\hp\hp.inf"));
+            Assert.Null(ConnectionFileService.ResolveInf(_folder, @"C:\Windows\inf\x.inf"));
+        }
+
+        [Fact]
+        public void ChooseAddress_PrefersNameThenMatchingIp()
+        {
+            var probe = new FakeHosts();
+            probe.Names["KETOAN-PC"] = new List<string> { "192.168.1.20" };
+            probe.Open.Add("KETOAN-PC");
+            Assert.Equal("KETOAN-PC", ConnectionFileService.ChooseAddress(SampleFile(), probe, _ => { }));
+
+            probe.Open.Clear();
+            Assert.Null(ConnectionFileService.ChooseAddress(SampleFile(), probe, _ => { }));
+
+            probe.Open.Add("192.168.1.10");
+            probe.Macs["192.168.1.10"] = "AA-BB-CC-DD-EE-FF";
+            Assert.Equal("192.168.1.10", ConnectionFileService.ChooseAddress(SampleFile(), probe, _ => { }));
+        }
+
+        [Fact]
+        public void ChooseAddress_SkipsPublicNameAndOtherMachine()
+        {
+            var probe = new FakeHosts();
+            probe.Names["KETOAN-PC"] = new List<string> { "93.184.216.34" };
+            probe.Open.Add("KETOAN-PC");
+            probe.Open.Add("192.168.1.10");
+            probe.ComputerNames["192.168.1.10"] = "OTHER-PC";
+            Assert.Null(ConnectionFileService.ChooseAddress(SampleFile(), probe, _ => { }));
+        }
+
+        [Theory]
+        [InlineData(",,HOST,HP LaserJet", @"\\HOST\HP LaserJet")]
+        [InlineData(",,HOST,a,b", @"\\HOST\a,b")]
+        [InlineData("Microsoft Print to PDF", null)]
+        [InlineData(null, null)]
+        public void ConnectionKey_IsParsed(string key, string expected)
+        {
+            Assert.Equal(expected, DesktopUserService.ParseConnectionKey(key));
+        }
+        #endregion
+
+        #region Moved hosts
+        private HostRelocationService Relocation(FakeHosts probe, out HostIdentityService identity)
+        {
+            identity = new HostIdentityService(new AppDataStore(_folder));
+            return new HostRelocationService(probe, identity, null, null);
+        }
+
+        private static PrinterAddress SmbPrinter(string address)
+        {
+            return new PrinterAddress { PrinterName = @"\\" + address + @"\HP", Kind = PrinterAddressKind.Smb, Address = address, ShareName = "HP", TcpPort = 445 };
+        }
+
+        [Fact]
+        public void Classify_RecognisesEachKind()
+        {
+            var ports = new Dictionary<string, KeyValuePair<string, int>> { { "IP_192.168.1.9", new KeyValuePair<string, int>("192.168.1.9", 9100) } };
+            Assert.Equal(PrinterAddressKind.Smb, HostRelocationService.Classify(@"\\192.168.1.5\HP", "USB001", ports).Kind);
+            var local = HostRelocationService.Classify("HP", @"\\192.168.1.5\HP", ports);
+            Assert.Equal(PrinterAddressKind.LocalPort, local.Kind);
+            Assert.Equal("192.168.1.5", local.Address);
+            Assert.Equal(9100, HostRelocationService.Classify("HP", "IP_192.168.1.9", ports).TcpPort);
+            Assert.Null(HostRelocationService.Classify("HP", "USB001", ports));
+        }
+
+        [Fact]
+        public void Check_NameNeedsNoProbe()
+        {
+            HostIdentityService identity;
+            Assert.Equal(CheckStatus.Ok, Relocation(new FakeHosts(), out identity).Check(SmbPrinter("KETOAN-PC")).Status);
+        }
+
+        [Fact]
+        public void Check_FindsKnownHostAtNewIp()
+        {
+            var probe = new FakeHosts();
+            HostIdentityService identity;
+            var service = Relocation(probe, out identity);
+            probe.Open.Add("192.168.1.5");
+            probe.Macs["192.168.1.5"] = "AA";
+            Assert.Equal(CheckStatus.Ok, service.Check(SmbPrinter("192.168.1.5")).Status);
+
+            probe.Open.Clear();
+            probe.Open.Add("192.168.1.77");
+            probe.Macs["192.168.1.77"] = "AA";
+            var item = service.Check(SmbPrinter("192.168.1.5"));
+            Assert.Equal(CheckStatus.Error, item.Status);
+            Assert.Equal("192.168.1.77", item.NewAddress);
+        }
+
+        [Fact]
+        public void Check_NoticesAnotherMachineOnTheOldIp()
+        {
+            var probe = new FakeHosts();
+            HostIdentityService identity;
+            var service = Relocation(probe, out identity);
+            identity.Remember("KETOAN-PC", "192.168.1.5", "AA");
+            probe.Open.Add("192.168.1.5");
+            probe.ComputerNames["192.168.1.5"] = "OTHER-PC";
+            Assert.Equal(CheckStatus.Warning, service.Check(SmbPrinter("192.168.1.5")).Status);
+
+            probe.Names["KETOAN-PC"] = new List<string> { "192.168.1.8" };
+            probe.Open.Add("192.168.1.8");
+            Assert.Equal("KETOAN-PC", service.Check(SmbPrinter("192.168.1.5")).NewAddress);
+        }
+
+        [Fact]
+        public void Check_UnknownHost_OnlySuggestsAUniqueShareMatch()
+        {
+            var probe = new FakeHosts();
+            HostIdentityService identity;
+            var service = Relocation(probe, out identity);
+            probe.Open.Add("192.168.1.6");
+            probe.Shares["192.168.1.6"] = new List<string> { "hp" };
+            Assert.Equal("192.168.1.6", service.Check(SmbPrinter("192.168.1.5")).NewAddress);
+
+            probe.Open.Add("192.168.1.7");
+            probe.Shares["192.168.1.7"] = new List<string> { "HP" };
+            var item = service.Check(SmbPrinter("192.168.1.5"));
+            Assert.Equal(CheckStatus.Warning, item.Status);
+            Assert.Null(item.NewAddress);
+        }
+        #endregion
+
+        #region Host watch
+        [Fact]
+        public void WatchPolicy_WaitsRetriesAndGivesUpOnce()
+        {
+            var policy = new SpoolerWatchPolicy();
+            var t = new DateTime(2026, 1, 1);
+            Assert.Equal(WatchDecision.None, policy.Decide(t, false, false));
+            var seen = new List<WatchDecision>();
+            for (int s = 5; s <= 300; s += 5) seen.Add(policy.Decide(t.AddSeconds(s), false, false));
+            Assert.Equal(3, seen.Count(d => d == WatchDecision.Restart));
+            Assert.Equal(1, seen.Count(d => d == WatchDecision.GiveUp));
+        }
+
+        [Fact]
+        public void WatchPolicy_LeavesAPlannedStopAlone()
+        {
+            var policy = new SpoolerWatchPolicy();
+            var t = new DateTime(2026, 1, 1);
+            for (int s = 0; s <= 120; s += 5) Assert.Equal(WatchDecision.None, policy.Decide(t.AddSeconds(s), false, true));
+        }
+
+        [Fact]
+        public void StuckJobs_ReportsFirstJobOnce()
+        {
+            var tracker = new StuckJobTracker();
+            var t = new DateTime(2026, 1, 1);
+            var jobs = new[] { new PrintJobInfoModel { JobId = 1, PrinterName = "HP" }, new PrintJobInfoModel { JobId = 2, PrinterName = "HP" } };
+            Assert.Empty(tracker.Update(t, jobs));
+            Assert.Empty(tracker.Update(t.AddMinutes(2), jobs));
+            Assert.Equal(1u, tracker.Update(t.AddMinutes(3), jobs).Single().JobId);
+            Assert.Empty(tracker.Update(t.AddMinutes(9), jobs));
+        }
+
+        [Fact]
+        public void StuckJobs_ProgressResetsTheClock()
+        {
+            var tracker = new StuckJobTracker();
+            var t = new DateTime(2026, 1, 1);
+            for (uint page = 0; page < 10; page++)
+                Assert.Empty(tracker.Update(t.AddMinutes(page * 2), new[] { new PrintJobInfoModel { JobId = 1, PrinterName = "HP", PagesPrinted = page } }));
+        }
+
+        [Fact]
+        public void TaskXml_EscapesThePath()
+        {
+            string xml = HostWatchService.BuildTaskXml(@"C:\A & B\app.exe");
+            var doc = XDocument.Parse(xml.Substring(xml.IndexOf("<Task", StringComparison.Ordinal)));
+            Assert.Equal(@"C:\A & B\app.exe", doc.Descendants().Single(e => e.Name.LocalName == "Command").Value);
+        }
+        #endregion
+
+        #region Symptoms
+        private class FakeSymptoms : ISymptomProbe
+        {
+            public bool Spooler = true;
+            public bool Port = true;
+            public bool Saved = true;
+            public int Login;
+            public int Open;
+            public int ShareError;
+            public List<string> Shares = new List<string> { "HP" };
+            public List<PrinterInfoModel> Printers = new List<PrinterInfoModel>();
+            public List<PrintJobInfoModel> Jobs = new List<PrintJobInfoModel>();
+
+            public bool IsSpoolerRunning() { return Spooler; }
+            public List<string> Resolve(string host) { return new List<string> { "192.168.1.5" }; }
+            public bool IsPortOpen(string host, int port) { return Port; }
+            public bool HasSavedCredential(string host) { return Saved; }
+            public int TryLogin(string host) { return Login; }
+            public List<string> ListShares(string host, out int error) { error = ShareError; return Shares; }
+            public int OpenPrinter(string name) { return Open; }
+            public List<PrinterInfoModel> ListPrinters() { return Printers; }
+            public List<PrintJobInfoModel> ListJobs(string printerName) { return Jobs; }
+            public bool HasDriver(string driverName, out int error) { error = 0; return true; }
+            public PrinterAddress GetAddress(PrinterInfoModel printer) { return null; }
+            public int CountDuplicateSidEvents() { return 0; }
+        }
+
+        private static SymptomStep Last(FakeSymptoms probe, SymptomId symptom, string target = @"\\HOST\HP")
+        {
+            return new SymptomWizardService(probe).Run(symptom, target).Last();
+        }
+
+        [Fact]
+        public void Symptoms_StopAtTheFirstCause()
+        {
+            var steps = new SymptomWizardService(new FakeSymptoms { Spooler = false, Port = false }).Run(SymptomId.PrinterNotFound, @"\\HOST\HP");
+            Assert.Equal(SymptomFix.StartSpooler, steps.Single().Fix);
+        }
+
+        [Fact]
+        public void Symptoms_PrinterNotFound()
+        {
+            Assert.Equal(SymptomFix.ConnectPrinter, Last(new FakeSymptoms(), SymptomId.PrinterNotFound).Fix);
+            Assert.Contains("Canon", Last(new FakeSymptoms { Shares = { "Canon" } }, SymptomId.PrinterNotFound, @"\\HOST\X").Finding);
+            Assert.True(Last(new FakeSymptoms { Port = false }, SymptomId.PrinterNotFound).FixOnHost);
+            Assert.Equal(SymptomFix.FindMovedHost, Last(new FakeSymptoms { Port = false }, SymptomId.PrinterNotFound, @"\\192.168.1.5\HP").Fix);
+            Assert.Equal(CheckStatus.Error, Last(new FakeSymptoms(), SymptomId.PrinterNotFound, "").Status);
+            Assert.Equal(SymptomFix.EnterCredential, Last(new FakeSymptoms { ShareError = 5 }, SymptomId.PrinterNotFound).Fix);
+        }
+
+        [Fact]
+        public void Symptoms_PasswordLoop()
+        {
+            Assert.Equal(SymptomFix.EnterCredential, Last(new FakeSymptoms { Login = 1326 }, SymptomId.PasswordLoop).Fix);
+            Assert.Equal(SymptomFix.DisconnectSession, Last(new FakeSymptoms { Login = 1219 }, SymptomId.PasswordLoop).Fix);
+            var expired = Last(new FakeSymptoms { Login = 1330 }, SymptomId.PasswordLoop);
+            Assert.True(expired.FixOnHost);
+            Assert.Equal(SymptomFix.None, expired.Fix);
+            Assert.True(Last(new FakeSymptoms { Open = 5 }, SymptomId.PasswordLoop).FixOnHost);
+        }
+
+        [Fact]
+        public void Symptoms_NotPrinting()
+        {
+            var printer = new PrinterInfoModel { Name = @"\\HOST\HP", DriverName = "HP" };
+            var probe = new FakeSymptoms { Printers = { printer } };
+            Assert.Equal(SymptomFix.PrintTestPage, Last(probe, SymptomId.NotPrinting).Fix);
+            probe.Jobs.Add(new PrintJobInfoModel { JobId = 1, DocumentName = "a", IsSuspectedStuck = true });
+            Assert.Equal(SymptomFix.ClearPrinterJobs, Last(probe, SymptomId.NotPrinting).Fix);
+            printer.StatusCode = 1;
+            Assert.Equal(SymptomFix.ResumePrinter, Last(probe, SymptomId.NotPrinting).Fix);
+            printer.IsWorkOffline = true;
+            Assert.Equal(SymptomFix.SetPrinterOnline, Last(probe, SymptomId.NotPrinting).Fix);
+        }
+        #endregion
+
+        #region Windows updates
+        private static InstalledUpdateItem Update(string kb, string date, string title = "Security Update")
+        {
+            return new InstalledUpdateItem { Kb = kb, Title = title, InstalledOn = DateTime.Parse(date) };
+        }
+
+        [Fact]
+        public void Updates_AreRated()
+        {
+            var updates = new List<InstalledUpdateItem> { Update("KB5132061", "2026-11-12"), Update("KB1111111", "2026-11-20"), Update("KB2222222", "2026-10-01") };
+            WindowsUpdateService.Rate(updates, new DateTime(2026, 11, 22));
+            Assert.Equal(new[] { UpdateRelevance.KnownIssue, UpdateRelevance.NearFailure, UpdateRelevance.None }, updates.Select(u => u.Relevance));
+
+            updates.Add(Update("KB5135566", "2026-11-25"));
+            WindowsUpdateService.Rate(updates, null);
+            Assert.All(updates, u => Assert.Equal(UpdateRelevance.None, u.Relevance));
+        }
+
+        [Fact]
+        public void Updates_AreMergedByKb()
+        {
+            var merged = WindowsUpdateService.Merge(new[] { Update("KB1", "2026-01-02", "x"), Update("KB1", "2026-01-03", "long title"), Update(null, "2026-01-01", "Driver") });
+            Assert.Equal(new[] { "long title", "Driver" }, merged.Select(u => u.Title));
+        }
+
+        [Fact]
+        public void HotfixDates_AreParsed()
+        {
+            Assert.Equal(new DateTime(2026, 11, 12), WindowsUpdateService.ParseHotfixDate("11/12/2026"));
+            Assert.Equal(2009, WindowsUpdateService.ParseHotfixDate("01ca03e4a7f8c000").Value.Year);
+            Assert.Null(WindowsUpdateService.ParseHotfixDate(""));
+        }
+        #endregion
+    }
+}
