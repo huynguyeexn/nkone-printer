@@ -125,6 +125,28 @@ namespace NKOnePrinter.Core.Models
                     RootCauseVi = "Dịch vụ Print Spooler trên Client hoặc Host bị dừng, hoặc Firewall chặn cổng RPC 135 / Dynamic RPC ports.",
                     RecommendedPreset = FixPresetId.None
                 }
+            },
+            {
+                64, new ErrorCodeInfo
+                {
+                    Code = 64,
+                    HexCode = "0x00000040",
+                    Name = "ERROR_NETNAME_DELETED",
+                    SummaryVi = "Mất kết nối SMB / Bị chặn bởi SMB Signing trên Win11 24H2 (0x00000040)",
+                    RootCauseVi = "Windows 11 24H2 bật bắt buộc SMB Signing (RequireSecuritySignature = 1) khiến không kết nối được máy chủ Share cũ hoặc NAS.",
+                    RecommendedPreset = FixPresetId.FixSmbSigningWin11
+                }
+            },
+            {
+                50, new ErrorCodeInfo
+                {
+                    Code = 50,
+                    HexCode = "0x00000032",
+                    Name = "ERROR_NOT_SUPPORTED",
+                    SummaryVi = "Yêu cầu không được hỗ trợ (SMB Signing / Guest bị chặn - 0x00000032)",
+                    RootCauseVi = "Chính sách SMB Signing hoặc Guest Auth trên Windows 11 24H2 chặn kết nối tới máy chủ Share cũ.",
+                    RecommendedPreset = FixPresetId.FixSmbSigningWin11
+                }
             }
         };
 
@@ -159,6 +181,49 @@ namespace NKOnePrinter.Core.Models
                 RootCauseVi = "Kiểm tra chi tiết trong Event Log (Microsoft-Windows-PrintService/Operational) hoặc chạy Trace toàn diện.",
                 RecommendedPreset = FixPresetId.None
             };
+        }
+
+        public static ErrorCodeInfo Search(string query)
+        {
+            if (string.IsNullOrWhiteSpace(query)) return null;
+            string q = query.Trim();
+
+            // 1. Try parsing hex (e.g. 0x0000070d, 0x8007070d, 70d, 11b) or decimal
+            string hexCandidate = q.StartsWith("0x", System.StringComparison.OrdinalIgnoreCase)
+                ? q.Substring(2)
+                : q;
+
+            int parsedDec;
+            if (!q.StartsWith("0x", System.StringComparison.OrdinalIgnoreCase) && int.TryParse(q, out parsedDec))
+            {
+                int norm = NormalizeWin32Code(parsedDec);
+                ErrorCodeInfo exact;
+                if (Map.TryGetValue(norm, out exact)) return exact;
+            }
+
+            uint parsedHex;
+            if (uint.TryParse(hexCandidate, System.Globalization.NumberStyles.HexNumber, null, out parsedHex))
+            {
+                int norm = NormalizeWin32Code(unchecked((int)parsedHex));
+                ErrorCodeInfo exact;
+                if (Map.TryGetValue(norm, out exact)) return exact;
+                return Lookup(norm);
+            }
+
+            // 2. Fallback keyword search across Name, HexCode, SummaryVi, RootCauseVi
+            foreach (var kv in Map)
+            {
+                var info = kv.Value;
+                if ((!string.IsNullOrEmpty(info.HexCode) && info.HexCode.IndexOf(q, System.StringComparison.OrdinalIgnoreCase) >= 0) ||
+                    (!string.IsNullOrEmpty(info.Name) && info.Name.IndexOf(q, System.StringComparison.OrdinalIgnoreCase) >= 0) ||
+                    (!string.IsNullOrEmpty(info.SummaryVi) && info.SummaryVi.IndexOf(q, System.StringComparison.OrdinalIgnoreCase) >= 0) ||
+                    (!string.IsNullOrEmpty(info.RootCauseVi) && info.RootCauseVi.IndexOf(q, System.StringComparison.OrdinalIgnoreCase) >= 0))
+                {
+                    return info;
+                }
+            }
+
+            return null;
         }
     }
 }

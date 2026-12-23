@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using NKOnePrinter.Core.Models;
 using NKOnePrinter.Core.Native;
@@ -123,6 +124,71 @@ namespace NKOnePrinter.Core.Services
                     modelName, pnp.ExitCode, ui.ExitCode),
                 ui.ExitCode,
                 pnp.StdOut + Environment.NewLine + pnp.StdErr);
+        }
+
+        /// <summary>
+        /// Force-removes a stubborn printer driver ("Driver is in use") by detaching printers using it,
+        /// restarting Spooler to release DLL locks, and deleting via Win32 DeletePrinterDriverEx.
+        /// </summary>
+        public async Task<OperationResult> ForceRemoveDriverAsync(
+            string driverName,
+            string environment,
+            SpoolerService spoolerService,
+            Action<string> onLog = null)
+        {
+            if (string.IsNullOrWhiteSpace(driverName))
+                return OperationResult.Fail("Vui lòng chọn Driver cần gỡ.");
+
+            string env = string.IsNullOrWhiteSpace(environment) ? "Windows x64" : environment;
+
+            // Step 1: Detach & delete any local printers currently bound to this driver
+            int pErr;
+            var printers = WinSpoolNative.EnumeratePrinters(WinSpoolNative.PRINTER_ENUM_LOCAL, null, out pErr);
+            var bound = printers.Where(p => driverName.Equals(p.DriverName, StringComparison.OrdinalIgnoreCase)).ToList();
+            foreach (var p in bound)
+            {
+                if (onLog != null) onLog("Đang gỡ máy in đang gắn với driver này: " + p.Name);
+                var defaults = new WinSpoolNative.PRINTER_DEFAULTS { DesiredAccess = WinSpoolNative.PRINTER_ACCESS_ADMINISTER };
+                IntPtr hPrinter;
+                if (WinSpoolNative.OpenPrinter(p.Name, out hPrinter, ref defaults))
+                {
+                    try { WinSpoolNative.DeletePrinter(hPrinter); }
+                    finally { WinSpoolNative.ClosePrinter(hPrinter); }
+                }
+            }
+
+            // Step 2: Restart Spooler to release file locks on driver DLLs
+            if (spoolerService != null)
+            {
+                if (onLog != null) onLog("Khởi động lại Print Spooler để giải phóng khóa DLL...");
+                await Task.Run(() => spoolerService.RestartSpooler());
+            }
+
+            // Step 3: Delete driver via Win32 DeletePrinterDriverEx
+            if (onLog != null) onLog(string.Format("Đang xóa driver \"{0}\" ({1})...", driverName, env));
+            bool deleted = WinSpoolNative.DeletePrinterDriverEx(null, env, driverName, WinSpoolNative.DPD_DELETE_UNUSED_FILES, 0);
+            if (!deleted)
+            {
+                int err = Marshal.GetLastWin32Error();
+                if (onLog != null) onLog("DeletePrinterDriverEx trả mã " + err + ", thử fallback qua printui.dll /dd...");
+                await ProcessRunner.RunAsync("rundll32.exe",
+                    string.Format("printui.dll,PrintUIEntry /dd /m \"{0}\" /q", driverName), 30000, onLog);
+            }
+
+            // Verify removal
+            int checkErr;
+            var remaining = ListInstalledDrivers(out checkErr);
+            bool stillExists = remaining.Any(d =>
+                d.Name.Equals(driverName, StringComparison.OrdinalIgnoreCase) &&
+                d.Environment.Equals(env, StringComparison.OrdinalIgnoreCase));
+
+            if (!stillExists)
+            {
+                return OperationResult.Ok(string.Format("Đã gỡ triệt để driver \"{0}\" ({1}) thành công!", driverName, env));
+            }
+
+            return OperationResult.Fail(
+                string.Format("Driver \"{0}\" vẫn còn trong hệ thống (có tiến trình khác đang giữ file DLL). Hãy khởi động lại Windows rồi gỡ lại.", driverName));
         }
     }
 }

@@ -1,4 +1,5 @@
 using Microsoft.Win32;
+using NKOnePrinter.Core.Services;
 
 namespace NKOnePrinter.Core.Native
 {
@@ -47,6 +48,7 @@ namespace NKOnePrinter.Core.Native
 
         public void SetStringValue(string hklmSubKeyPath, string valueName, string value)
         {
+            AppLogBus.Emit("REG-SET", string.Format("HKLM\\{0} [{1}] = \"{2}\"", hklmSubKeyPath, valueName, value));
             using (var baseKey = OpenBase64())
             using (var subKey = baseKey.CreateSubKey(hklmSubKeyPath))
             {
@@ -59,6 +61,7 @@ namespace NKOnePrinter.Core.Native
 
         public void SetDwordValue(string hklmSubKeyPath, string valueName, int value)
         {
+            AppLogBus.Emit("REG-SET", string.Format("HKLM\\{0} [{1}] = DWORD({2})", hklmSubKeyPath, valueName, value));
             using (var baseKey = OpenBase64())
             using (var subKey = baseKey.CreateSubKey(hklmSubKeyPath))
             {
@@ -76,6 +79,7 @@ namespace NKOnePrinter.Core.Native
             {
                 if (subKey != null && subKey.GetValue(valueName) != null)
                 {
+                    AppLogBus.Emit("REG-DEL", string.Format("HKLM\\{0} [{1}]", hklmSubKeyPath, valueName));
                     subKey.DeleteValue(valueName, false);
                 }
             }

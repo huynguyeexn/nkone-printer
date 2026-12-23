@@ -1,0 +1,56 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- Deep Forest Brand & Material Tonal Action Colors (Light Mode) -->
+    <SolidColorBrush x:Key="PrimaryBrush" Color="#1B4332" />
+    <SolidColorBrush x:Key="PrimaryHoverBrush" Color="#2D6A4F" />
+    <SolidColorBrush x:Key="PrimarySoftBrush" Color="#D8F3DC" />
+
+    <SolidColorBrush x:Key="SecondaryBrush" Color="#E6EFE9" />
+    <SolidColorBrush x:Key="SecondaryHoverBrush" Color="#D2E2D8" />
+
+    <SolidColorBrush x:Key="DangerBrush" Color="#B91C1C" />
+    <SolidColorBrush x:Key="DangerHoverBrush" Color="#991B1B" />
+    <SolidColorBrush x:Key="DangerSoftBrush" Color="#FEE2E2" />
+
+    <SolidColorBrush x:Key="SuccessBrush" Color="#2D6A4F" />
+    <SolidColorBrush x:Key="SuccessSoftBrush" Color="#D8F3DC" />
+
+    <SolidColorBrush x:Key="WarningBrush" Color="#B45309" />
+    <SolidColorBrush x:Key="WarningTextBrush" Color="#92400E" />
+    <SolidColorBrush x:Key="WarningSoftBrush" Color="#FEF3C7" />
+
+    <!-- Flat Material Light Surfaces -->
+    <SolidColorBrush x:Key="SurfaceBaseBrush" Color="#F4F7F5" />
+    <SolidColorBrush x:Key="SurfaceCardBrush" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="SurfaceSubtleBrush" Color="#EDF3EF" />
+    <SolidColorBrush x:Key="FooterBgBrush" Color="#E6EFE9" />
+
+    <!-- Top App Bar & Light Material Navigation Drawer -->
+    <SolidColorBrush x:Key="HeaderBgBrush" Color="#1B4332" />
+    <SolidColorBrush x:Key="SidebarBgBrush" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="SidebarHoverBrush" Color="#EDF3EF" />
+    <SolidColorBrush x:Key="SidebarActiveBrush" Color="#D8F3DC" />
+    <SolidColorBrush x:Key="SidebarActiveTextBrush" Color="#1B4332" />
+    <SolidColorBrush x:Key="SidebarTextBrush" Color="#2F3E36" />
+    <SolidColorBrush x:Key="SidebarGroupTextBrush" Color="#5F7368" />
+
+    <!-- Text & Hairline Material Borders -->
+    <SolidColorBrush x:Key="TextPrimaryBrush" Color="#14221B" />
+    <SolidColorBrush x:Key="TextSecondaryBrush" Color="#3C4F45" />
+    <SolidColorBrush x:Key="TextMutedBrush" Color="#5F7368" />
+    <SolidColorBrush x:Key="TextOnDarkBrush" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="TextOnDarkMutedBrush" Color="#D8F3DC" />
+
+    <SolidColorBrush x:Key="BorderLightBrush" Color="#DCE6E0" />
+    <SolidColorBrush x:Key="BorderDefaultBrush" Color="#C3D4CA" />
+    <SolidColorBrush x:Key="BorderFocusBrush" Color="#1B4332" />
+
+    <!-- Light Mode Command Log Panel Tokens -->
+    <SolidColorBrush x:Key="TerminalHeaderBgBrush" Color="#EDF3EF" />
+    <SolidColorBrush x:Key="TerminalPillBgBrush" Color="#D8F3DC" />
+    <SolidColorBrush x:Key="TerminalBodyBgBrush" Color="#FAFDFB" />
+    <SolidColorBrush x:Key="TerminalBorderBrush" Color="#C3D4CA" />
+    <SolidColorBrush x:Key="TerminalAccentBrush" Color="#1B4332" />
+    <SolidColorBrush x:Key="TerminalRunningBrush" Color="#1B4332" />
+    <SolidColorBrush x:Key="TerminalTextBrush" Color="#1E2E26" />
+</ResourceDictionary>

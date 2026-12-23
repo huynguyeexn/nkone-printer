@@ -21,7 +21,8 @@ namespace NKOnePrinter.Core.Models
         Fix0x00000709EnableNamedPipe,
         Fix0x00000709RestoreDefault,
         Fix0x00000bcb,
-        FixAllowInsecureGuestAuth
+        FixAllowInsecureGuestAuth,
+        FixSmbSigningWin11
     }
 
     public class TraceStepResult
@@ -225,5 +226,36 @@ namespace NKOnePrinter.Core.Models
         public string HostValue { get; set; }
         public CheckStatus Status { get; set; }
         public string Analysis { get; set; }
+    }
+
+    public class LanDiscoveredDevice
+    {
+        public string IpAddress { get; set; }
+        public string HostName { get; set; }
+        public string DeviceType { get; set; }
+        public string OpenPorts { get; set; }
+        public string SharedPrintersSummary { get; set; }
+        public string SuggestedTargetPath { get; set; }
+    }
+
+    public class PrinterProfileEntry
+    {
+        public bool IsSelected { get; set; }
+        public string Department { get; set; }
+        public string DisplayName { get; set; }
+        public string ConnectionType { get; set; } // SMB, LocalPort, TcpIp
+        public string TargetPath { get; set; }     // \\Host\Share or IP
+        public int TcpPort { get; set; }
+        public string DriverName { get; set; }
+        public string InfRelativePath { get; set; }
+    }
+
+    public class WsdPrinterItem
+    {
+        public string PrinterName { get; set; }
+        public string CurrentPort { get; set; }
+        public string DriverName { get; set; }
+        public string ResolvedIp { get; set; }
+        public string StatusText { get; set; }
     }
 }

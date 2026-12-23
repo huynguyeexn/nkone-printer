@@ -1,5 +1,8 @@
+using System;
 using System.ComponentModel;
+using System.Drawing;
 using System.Windows;
+using Forms = System.Windows.Forms;
 using NKOnePrinter.App.ViewModels;
 
 namespace NKOnePrinter.App
@@ -7,12 +10,110 @@ namespace NKOnePrinter.App
     public partial class MainWindow : Window
     {
         private readonly MainViewModel _viewModel;
+        private Forms.NotifyIcon _trayIcon;
+        private bool _isExplicitExit;
+        private bool _hasShownTrayBalloon;
 
         public MainWindow()
         {
             InitializeComponent();
             _viewModel = new MainViewModel();
+            _viewModel.RequestShutdownForUpdate += ForceExitApplication;
             DataContext = _viewModel;
+            InitializeSystemTray();
+
+            Loaded += async (s, e) => await _viewModel.CheckForUpdatesAsync(isManual: false);
+
+            if (Application.Current != null)
+            {
+                Application.Current.SessionEnding += (s, e) => ForceExitApplication();
+            }
+        }
+
+        private void InitializeSystemTray()
+        {
+            System.Drawing.Icon appIcon = null;
+            try
+            {
+                appIcon = System.Drawing.Icon.ExtractAssociatedIcon(System.Reflection.Assembly.GetExecutingAssembly().Location);
+            }
+            catch
+            {
+            }
+
+            var menu = new Forms.ContextMenuStrip();
+
+            var openItem = new Forms.ToolStripMenuItem("Mở NKOne Printer Doctor");
+            openItem.Font = new Font(openItem.Font, System.Drawing.FontStyle.Bold);
+            openItem.Click += (s, e) => RestoreFromTray();
+            menu.Items.Add(openItem);
+
+            var restartSpoolerItem = new Forms.ToolStripMenuItem("Restart Print Spooler");
+            restartSpoolerItem.Click += (s, e) =>
+            {
+                Dispatcher.Invoke(() =>
+                {
+                    if (_viewModel.RestartSpoolerCommand.CanExecute(null))
+                        _viewModel.RestartSpoolerCommand.Execute(null);
+                });
+            };
+            menu.Items.Add(restartSpoolerItem);
+
+            menu.Items.Add(new Forms.ToolStripSeparator());
+
+            var exitItem = new Forms.ToolStripMenuItem("Thoát hẳn (Exit)");
+            exitItem.Click += (s, e) => Dispatcher.Invoke(ForceExitApplication);
+            menu.Items.Add(exitItem);
+
+            _trayIcon = new Forms.NotifyIcon
+            {
+                Icon = appIcon ?? SystemIcons.Application,
+                Text = "NKOne Printer Doctor — Đang chạy nền",
+                ContextMenuStrip = menu,
+                Visible = true
+            };
+            _trayIcon.DoubleClick += (s, e) => Dispatcher.Invoke(RestoreFromTray);
+        }
+
+        private void RestoreFromTray()
+        {
+            Show();
+            if (WindowState == WindowState.Minimized)
+            {
+                WindowState = WindowState.Normal;
+            }
+            Activate();
+            Topmost = true;
+            Topmost = false;
+            Focus();
+        }
+
+        private void ForceExitApplication()
+        {
+            _isExplicitExit = true;
+            CleanupResources();
+            if (Application.Current != null)
+            {
+                Application.Current.Shutdown();
+            }
+            else
+            {
+                Close();
+            }
+        }
+
+        private void CleanupResources()
+        {
+            if (_trayIcon != null)
+            {
+                _trayIcon.Visible = false;
+                _trayIcon.Dispose();
+                _trayIcon = null;
+            }
+            if (_viewModel != null)
+            {
+                _viewModel.Dispose();
+            }
         }
 
         private void CredPasswordBox_PasswordChanged(object sender, RoutedEventArgs e)
@@ -25,10 +126,24 @@ namespace NKOnePrinter.App
 
         private void Window_Closing(object sender, CancelEventArgs e)
         {
-            if (_viewModel != null)
+            if (!_isExplicitExit && _viewModel != null && _viewModel.MinimizeToTrayOnClose)
             {
-                _viewModel.Dispose();
+                e.Cancel = true;
+                Hide();
+
+                if (!_hasShownTrayBalloon && _trayIcon != null)
+                {
+                    _hasShownTrayBalloon = true;
+                    _trayIcon.ShowBalloonTip(
+                        3000,
+                        "NKOne Printer Doctor đang chạy nền",
+                        "Ứng dụng đã thu gọn xuống khay hệ thống (System Tray). Nhấp đúp biểu tượng để mở lại hoặc chuột phải chọn Thoát hẳn.",
+                        Forms.ToolTipIcon.Info);
+                }
+                return;
             }
+
+            CleanupResources();
         }
     }
 }
