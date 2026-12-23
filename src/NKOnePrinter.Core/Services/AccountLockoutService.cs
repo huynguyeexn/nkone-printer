@@ -57,6 +57,9 @@ namespace NKOnePrinter.Core.Services
                 if (IsDomainController())
                     return OperationResult.Fail("Máy này là Domain Controller nên app không đổi chính sách khóa: thay đổi sẽ áp dụng cho cả domain.");
 
+                // Unlock first: with a threshold of 0 Windows stops reporting which accounts were locked.
+                string unlocked = DescribeUnlocked(LocalAccountNative.UnlockLockedAccounts());
+
                 var current = LocalAccountNative.GetLockoutPolicy();
                 if (current.Threshold != 0)
                 {
@@ -71,8 +74,6 @@ namespace NKOnePrinter.Core.Services
                     if (LocalAccountNative.GetLockoutPolicy().Threshold != 0)
                         return OperationResult.Fail("Windows chưa áp dụng thay đổi. Có thể máy đang bị Group Policy của công ty quản lý.");
                 }
-
-                string unlocked = DescribeUnlocked(LocalAccountNative.UnlockLockedAccounts());
                 return OperationResult.Ok(
                     (current.Threshold == 0 ? "Máy này vốn không khóa tài khoản khi nhập sai mật khẩu. " : "Đã tắt khóa tài khoản khi nhập sai mật khẩu. ") + unlocked,
                     "Chỉ áp dụng cho tài khoản tạo trên máy này. Nếu máy thuộc domain, Group Policy có thể đặt lại.");
