@@ -42,19 +42,35 @@ namespace NKOnePrinter.Core.Services
 
             string name = userName.Trim();
             AppLogBus.Emit("ACCOUNT", "Tạo tài khoản share máy in: " + name);
-            int rc = LocalAccountNative.AddNetworkOnlyUser(name, password, "Tai khoan share may in (NKOne Printer Doctor)");
+            int rc = LocalAccountNative.AddUser(name, password, "Tai khoan share may in (NKOne Printer Doctor)");
             switch (rc)
             {
                 case LocalAccountNative.NERR_Success:
+                    string warning = DenySignInAtPc(name);
                     return OperationResult.Ok(
                         string.Format("Đã tạo tài khoản {0}. Trên máy trạm, mở mục 5 và lưu Credential: máy chủ {1}, tài khoản {1}\\{0}.", name, machine),
-                        "Tài khoản chỉ dùng qua mạng: không đăng nhập được tại máy này và không có quyền quản trị.");
+                        warning ?? "Tài khoản chỉ dùng qua mạng: không đăng nhập được tại máy này và không có quyền quản trị.");
                 case LocalAccountNative.NERR_UserExists:
                     return OperationResult.Fail("Tài khoản " + name + " đã tồn tại. App không đổi tài khoản có sẵn, hãy chọn tên khác.", rc);
                 case 2245:
                     return OperationResult.Fail("Mật khẩu chưa đạt chính sách của Windows trên máy này (độ dài hoặc độ phức tạp).", rc);
                 default:
                     return OperationResult.Fail("Không tạo được tài khoản (mã " + rc + "): " + new System.ComponentModel.Win32Exception(rc).Message, rc);
+            }
+        }
+
+        private static string DenySignInAtPc(string userName)
+        {
+            try
+            {
+                var sid = LocalAccountNative.GetLocalAccountSid(userName);
+                LocalAccountNative.SetAccountRight(sid, LocalAccountNative.DenyInteractiveLogonRight, true);
+                LocalAccountNative.SetAccountRight(sid, LocalAccountNative.DenyRemoteInteractiveLogonRight, true);
+                return null;
+            }
+            catch (Exception ex)
+            {
+                return "Tài khoản không có quyền quản trị, nhưng chưa chặn được đăng nhập tại máy: " + ex.Message;
             }
         }
     }

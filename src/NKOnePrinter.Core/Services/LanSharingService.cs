@@ -38,17 +38,16 @@ namespace NKOnePrinter.Core.Services
                 details.Append(res.Message).Append(' ');
             }
 
-            // Private and domain networks only: discovery stays off on public Wi-Fi.
-            foreach (string profile in new[] { "private", "domain" })
+            try
             {
-                var fw = ProcessRunner.RunSync("netsh.exe",
-                    string.Format("advfirewall firewall set rule group=\"{0}\" profile={1} new enable=yes", NetworkDiscoveryGroup, profile), 15000);
-                // Domain rules do not exist on every edition, so only the private profile decides the outcome.
-                if (profile == "private" && fw.ExitCode != 0)
-                {
-                    allOk = false;
-                    details.Append("Không bật được rule firewall Network Discovery. ");
-                }
+                int rules = EnableDiscoveryFirewallRules();
+                details.Append("Rule firewall Network Discovery đã bật: ").Append(rules).Append(". ");
+                allOk &= rules > 0;
+            }
+            catch (Exception ex)
+            {
+                allOk = false;
+                details.Append("Không bật được rule firewall Network Discovery: ").Append(ex.Message).Append(' ');
             }
 
             var publicNetworks = GetPublicNetworks();
@@ -62,6 +61,33 @@ namespace NKOnePrinter.Core.Services
             return allOk
                 ? OperationResult.Ok("Đã bật các dịch vụ và rule firewall để thấy máy trong WORKGROUP. Có thể cần vài phút để danh sách cập nhật.", details.ToString().Trim())
                 : OperationResult.Fail("Chỉ bật được một phần các dịch vụ tìm máy trong WORKGROUP.", 0, details.ToString().Trim());
+        }
+
+        /// <summary>
+        /// Enables the Network Discovery rules for private and domain networks. Some Windows builds ship these rules for
+        /// every profile at once; those are narrowed first, so that discovery never opens on public Wi-Fi.
+        /// </summary>
+        private static int EnableDiscoveryFirewallRules()
+        {
+            const int domainAndPrivate = 1 | 2;
+            const int publicProfile = 4;
+
+            AppLogBus.Emit("FIREWALL", "Bật rule Network Discovery cho mạng Private và Domain");
+            dynamic policy = Activator.CreateInstance(Type.GetTypeFromProgID("HNetCfg.FwPolicy2", true));
+            int enabled = 0;
+            foreach (dynamic rule in policy.Rules)
+            {
+                if (!string.Equals((string)rule.Grouping, NetworkDiscoveryGroup, StringComparison.OrdinalIgnoreCase)) continue;
+                int profiles = (int)rule.Profiles;
+                if ((profiles & domainAndPrivate) == 0) continue;
+                if (!(bool)rule.Enabled)
+                {
+                    if ((profiles & publicProfile) != 0) rule.Profiles = domainAndPrivate;
+                    rule.Enabled = true;
+                }
+                enabled++;
+            }
+            return enabled;
         }
 
         public OperationResult EnableNetbios()

@@ -720,6 +720,10 @@
                                             <Button Content="Đối chiếu P2P" Style="{StaticResource PrimaryButton}" Command="{Binding ConnectP2PClientCommand}"
                                                     ToolTip="Chạy trên máy trạm: lấy cấu hình của máy chủ rồi so với máy này, gồm kiến trúc Windows, firewall, máy in share và SID trùng. Cần bật Host trên máy chủ trước." />
                                         </DockPanel>
+                                        <TextBlock Text="Máy này (tên và SID):" Foreground="{StaticResource TextMutedBrush}" FontSize="12" Margin="0,8,0,3" />
+                                        <Button Content="{Binding MachineIdentityText}" Command="{Binding CopyMachineIdentityCommand}" Style="{StaticResource SecondaryButton}"
+                                                Padding="8,3" FontSize="11.5" HorizontalAlignment="Left"
+                                                ToolTip="Tên máy và SID của máy này. Hai máy trùng SID (do ghost Windows không Sysprep) sẽ không đăng nhập được vào nhau trên Windows 11 24H2 trở lên. Bấm để copy." />
                                     </StackPanel>
                                 </Border>
                             </Grid>
@@ -870,9 +874,6 @@
                     <CheckBox Content="Chạy nền (System Tray) khi bấm X" IsChecked="{Binding MinimizeToTrayOnClose}"
                               VerticalAlignment="Center" Margin="0,0,14,0" FontSize="12"
                               ToolTip="Khi bật, bấm X chỉ thu app xuống khay hệ thống. Bấm chuột phải vào biểu tượng ở khay để thoát hẳn." />
-                    <Button Content="{Binding MachineIdentityText}" Command="{Binding CopyMachineIdentityCommand}" Style="{StaticResource SecondaryButton}"
-                            Padding="8,2" FontSize="11.5" Margin="0,0,14,0"
-                            ToolTip="Tên máy và SID của máy này. Hai máy trùng SID (do ghost Windows không Sysprep) sẽ không đăng nhập được vào nhau trên Windows 11 24H2 trở lên. Bấm để copy." />
                     <TextBlock Text="CLI Silent Mode (--help)" Foreground="{StaticResource TextMutedBrush}" FontSize="12" VerticalAlignment="Center" />
                 </StackPanel>
             </DockPanel>

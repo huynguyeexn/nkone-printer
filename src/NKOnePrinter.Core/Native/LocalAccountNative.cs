@@ -14,6 +14,8 @@ namespace NKOnePrinter.Core.Native
         public const int NERR_Success = 0;
         public const int NERR_UserExists = 2224;
         public const string DenyNetworkLogonRight = "SeDenyNetworkLogonRight";
+        public const string DenyInteractiveLogonRight = "SeDenyInteractiveLogonRight";
+        public const string DenyRemoteInteractiveLogonRight = "SeDenyRemoteInteractiveLogonRight";
 
         private const uint USER_PRIV_USER = 1;
         private const uint UF_SCRIPT = 0x0001;
@@ -124,10 +126,10 @@ namespace NKOnePrinter.Core.Native
         }
 
         /// <summary>
-        /// Creates a local account that belongs to no local group. It can authenticate over the network,
-        /// but it cannot sign in at the PC and has no administrative rights.
+        /// Creates a local account that belongs to no local group. That alone does not stop a sign-in at the PC,
+        /// because the Users group contains Authenticated Users; deny the interactive logon rights as well.
         /// </summary>
-        public static int AddNetworkOnlyUser(string userName, string password, string comment)
+        public static int AddUser(string userName, string password, string comment)
         {
             var info = new USER_INFO_1
             {
@@ -139,6 +141,11 @@ namespace NKOnePrinter.Core.Native
             };
             uint parmErr;
             return NetUserAdd(null, 1, ref info, out parmErr);
+        }
+
+        public static SecurityIdentifier GetLocalAccountSid(string userName)
+        {
+            return (SecurityIdentifier)new NTAccount(Environment.MachineName, userName).Translate(typeof(SecurityIdentifier));
         }
 
         /// <summary>Resolves the built-in Guest account by RID 501, because its name is localized.</summary>

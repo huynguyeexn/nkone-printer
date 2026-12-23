@@ -39,6 +39,17 @@ namespace NKOnePrinter.Tests
             Assert.DoesNotContain("AllowInsecureGuestAuth", section);
         }
 
+        [Fact]
+        public void Rollback_ReportsOnlyManagedValuesThatDiffer()
+        {
+            var reg = new SingleValueRegistry("RpcAuthnLevelPrivacyEnabled");
+            string section = "[HKEY_LOCAL_MACHINE\\" + RegistryAuditService.KeyControlPrint + "]\r\n\"Other\"=dword:00000009\r\n";
+
+            Assert.Empty(RegistryBackupService.FindUnrestoredValues(section + "\"RpcAuthnLevelPrivacyEnabled\"=dword:00000001\r\n", reg));
+            Assert.Single(RegistryBackupService.FindUnrestoredValues(section + "\"RpcAuthnLevelPrivacyEnabled\"=dword:00000000\r\n", reg));
+            Assert.Single(RegistryBackupService.FindUnrestoredValues(section + "\"RpcAuthnLevelPrivacyEnabled\"=-\r\n", reg));
+        }
+
         private class RecordingRegistry : IRegistryProvider
         {
             public readonly HashSet<string> Written = new HashSet<string>(StringComparer.OrdinalIgnoreCase);

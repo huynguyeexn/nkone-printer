@@ -79,7 +79,7 @@ namespace NKOnePrinter.Tests
                 Regex.Matches(vm, @"public\s+[\w<>\.\?]+\s+(\w+)\s*\{")
                     .Cast<Match>().Select(m => m.Groups[1].Value));
 
-            var boundCommands = Regex.Matches(xaml, @"Command=""\{Binding\s+(\w+)")
+            var boundCommands = Regex.Matches(xaml, @"Command=""\{Binding\s+(?:DataContext\.)?(\w+)")
                 .Cast<Match>().Select(m => m.Groups[1].Value).Distinct().ToList();
 
             Assert.NotEmpty(boundCommands);

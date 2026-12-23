@@ -106,6 +106,41 @@ namespace NKOnePrinter.Core.Services
             return sb.ToString();
         }
 
+        /// <summary>Lists the managed values whose current registry content differs from what the .reg file sets.</summary>
+        public static List<string> FindUnrestoredValues(string regFileText, IRegistryProvider registry)
+        {
+            var wrong = new List<string>();
+            var managed = new HashSet<string>(RegistryAuditService.ManagedValues.Select(v => v.Key + "::" + v.Value), StringComparer.OrdinalIgnoreCase);
+            const string root = @"[HKEY_LOCAL_MACHINE\";
+            string key = null;
+
+            foreach (string raw in regFileText.Split('\n'))
+            {
+                string line = raw.Trim();
+                if (line.StartsWith("["))
+                {
+                    key = line.StartsWith(root, StringComparison.OrdinalIgnoreCase) ? line.Substring(root.Length).TrimEnd(']') : null;
+                    continue;
+                }
+
+                int split = line.IndexOf("\"=", StringComparison.Ordinal);
+                if (key == null || split < 1 || line[0] != '"') continue;
+                string name = line.Substring(1, split - 1);
+                if (!managed.Contains(key + "::" + name)) continue;
+
+                object current = registry.GetValue(key, name);
+                string expected = line.Substring(split + 2);
+                bool same;
+                if (expected == "-") same = current == null;
+                else if (expected.StartsWith("dword:", StringComparison.OrdinalIgnoreCase))
+                    same = current is int && ((int)current).ToString("x8") == expected.Substring(6).ToLowerInvariant();
+                else same = current != null && string.Equals("\"" + current.ToString().Replace("\\", "\\\\") + "\"", expected, StringComparison.OrdinalIgnoreCase);
+
+                if (!same) wrong.Add(name);
+            }
+            return wrong;
+        }
+
         public OperationResult RestoreBackup(BackupRecord record)
         {
             if (record == null || !File.Exists(record.FilePath))
@@ -116,7 +151,15 @@ namespace NKOnePrinter.Core.Services
             var res = ProcessRunner.RunSync("reg.exe", string.Format("import \"{0}\"", record.FilePath), 20000);
             if (res.ExitCode != 0)
             {
-                return OperationResult.Fail("Lỗi khi import file backup .reg: " + res.StdErr, res.ExitCode, res.StdOut);
+                // reg.exe reports an error when Windows protects any subkey of Print, although it imports everything else.
+                // What matters is whether the values that the fixes change are back, so check those directly.
+                var wrong = FindUnrestoredValues(File.ReadAllText(record.FilePath), _registry);
+                if (wrong.Count > 0)
+                {
+                    return OperationResult.Fail("Chưa khôi phục được hết Registry: " + string.Join(", ", wrong), res.ExitCode, res.StdErr);
+                }
+                return OperationResult.Ok("Đã khôi phục Registry từ " + Path.GetFileName(record.FilePath) + ". Nên khởi động lại Print Spooler.",
+                    "Windows giữ nguyên một số khóa in được bảo vệ, các khóa này không bị nút Fix thay đổi.");
             }
 
             return OperationResult.Ok("Đã khôi phục Registry từ " + Path.GetFileName(record.FilePath) + ". Nên khởi động lại Print Spooler.");
