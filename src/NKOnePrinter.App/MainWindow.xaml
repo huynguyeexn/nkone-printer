@@ -417,6 +417,25 @@
                             <StackPanel>
                                 <Border Style="{StaticResource CardBorder}">
                                     <StackPanel>
+                                        <DockPanel Margin="0,0,0,8">
+                                            <Button Content="Kiểm tra địa chỉ" DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" Command="{Binding CheckMovedHostsCommand}"
+                                                    ToolTip="Kiểm tra từng máy in mạng trên máy này còn trỏ đúng địa chỉ không, và tìm địa chỉ mới nếu Host đã đổi IP. Chỉ đọc." />
+                                            <TextBlock Text="Máy Host hoặc máy in đổi IP:" FontWeight="Bold" FontSize="14" VerticalAlignment="Center" />
+                                        </DockPanel>
+                                        <DataGrid ItemsSource="{Binding RelocationItems}" SelectedItem="{Binding SelectedRelocation}" Height="140" Margin="0,0,0,8">
+                                            <DataGrid.Columns>
+                                                <DataGridTextColumn Header="Máy in" Binding="{Binding PrinterName}" Width="200" />
+                                                <DataGridTemplateColumn Header="Trạng thái" Width="105">
+                                                    <DataGridTemplateColumn.CellTemplate>
+                                                        <DataTemplate>
+                                                            <Border CornerRadius="4" Padding="6,2" HorizontalAlignment="Center"
+                                                                    Background="{Binding Status, Converter={StaticResource StatusToBrushConverter}}">
+                                                                <TextBlock Text="{Binding Status, Converter={StaticResource StatusToLabelConverter}}"
+                                                                           Foreground="{StaticResource TextOnDarkBrush}" FontWeight="Bold" FontSize="11" />
+                                                            </Border>
+
+                                <Border Style="{StaticResource CardBorder}">
+                                    <StackPanel>
                                         <TextBlock Text="Chọn Driver đã cài sẵn (dùng cho Cách 2 và Cách 3):" FontWeight="Bold" Margin="0,0,0,6" />
                                         <DockPanel>
                                             <Button Content="Tải lại Driver" DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" Command="{Binding RefreshDriversCommand}" Margin="8,0,0,0"
@@ -523,25 +542,6 @@
                                         </DockPanel>
                                     </StackPanel>
                                 </Border>
-
-                                <Border Style="{StaticResource CardBorder}">
-                                    <StackPanel>
-                                        <DockPanel Margin="0,0,0,8">
-                                            <Button Content="Kiểm tra địa chỉ" DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" Command="{Binding CheckMovedHostsCommand}"
-                                                    ToolTip="Kiểm tra từng máy in mạng trên máy này còn trỏ đúng địa chỉ không, và tìm địa chỉ mới nếu Host đã đổi IP. Chỉ đọc." />
-                                            <TextBlock Text="Máy Host hoặc máy in đổi IP:" FontWeight="Bold" FontSize="14" VerticalAlignment="Center" />
-                                        </DockPanel>
-                                        <DataGrid ItemsSource="{Binding RelocationItems}" SelectedItem="{Binding SelectedRelocation}" Height="140" Margin="0,0,0,8">
-                                            <DataGrid.Columns>
-                                                <DataGridTextColumn Header="Máy in" Binding="{Binding PrinterName}" Width="200" />
-                                                <DataGridTemplateColumn Header="Trạng thái" Width="105">
-                                                    <DataGridTemplateColumn.CellTemplate>
-                                                        <DataTemplate>
-                                                            <Border CornerRadius="4" Padding="6,2" HorizontalAlignment="Center"
-                                                                    Background="{Binding Status, Converter={StaticResource StatusToBrushConverter}}">
-                                                                <TextBlock Text="{Binding Status, Converter={StaticResource StatusToLabelConverter}}"
-                                                                           Foreground="{StaticResource TextOnDarkBrush}" FontWeight="Bold" FontSize="11" />
-                                                            </Border>
                                                         </DataTemplate>
                                                     </DataGridTemplateColumn.CellTemplate>
                                                 </DataGridTemplateColumn>

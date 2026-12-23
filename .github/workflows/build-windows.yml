@@ -75,6 +75,7 @@ jobs:
           - **`NKOnePrinterDoctor-win.zip`**: Bản đóng gói kèm thư mục `drivers/`, `backups/` và `README.md`.
 
           ### Điểm nổi bật
+          - Sửa theo triệu chứng, file kết nối ``.nkprinter`` cho máy trạm, tìm lại Host khi đổi IP, canh Spooler trên máy Host, kiểm tra cập nhật Windows gây lỗi in.
           - Trace 7 tầng Client ↔ Host, Test Print Live Job Tracer & P2P Live Trace (PIN 6 số).
           - One-Click Fix `0x0000070d`, `0x0000011b`, `0x00000709`, `0x00000bcb`, SMB Guest Auth, **SMB Signing Win11 24H2**, tự động Backup `.reg` + Rollback 1 chạm.
           - Quét LAN tự động (445/9100), Hồ sơ máy in công ty (`printers.json`), Chuyển WSD → TCP/IP, Gỡ Driver cứng đầu, Host Auto-Setup Wizard (tắt USB Selective Suspend).
