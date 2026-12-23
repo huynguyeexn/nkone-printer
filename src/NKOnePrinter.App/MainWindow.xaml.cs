@@ -29,10 +29,10 @@ namespace NKOnePrinter.App
 
         private void InitializeSystemTray()
         {
-            Icon appIcon = null;
+            System.Drawing.Icon appIcon = null;
             try
             {
-                appIcon = Icon.ExtractAssociatedIcon(System.Reflection.Assembly.GetExecutingAssembly().Location);
+                appIcon = System.Drawing.Icon.ExtractAssociatedIcon(System.Reflection.Assembly.GetExecutingAssembly().Location);
             }
             catch
             {
