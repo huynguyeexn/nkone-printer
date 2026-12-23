@@ -681,7 +681,7 @@
                                             <Button Content="Bật lại" Style="{StaticResource SecondaryButton}" Padding="9,3" Command="{Binding EnablePasswordSharingCommand}" Margin="0,0,6,0"
                                                     ToolTip="Bắt buộc có tài khoản và mật khẩu mới vào được share trên máy này: khóa tài khoản Guest và chặn Guest qua mạng. Đây là cấu hình an toàn." />
                                             <Button Content="Tắt" Style="{StaticResource DangerButton}" Padding="9,3" Command="{Binding DisablePasswordSharingCommand}"
-                                                    ToolTip="Cho mọi người cùng mạng vào share trên máy này mà không cần mật khẩu. Không an toàn, nên dùng tài khoản share ở khung bên trái. App hỏi trước khi làm, bấm &quot;Bật lại&quot; để hoàn tác." />
+                                                    ToolTip="Cho mọi người cùng mạng vào share trên máy này mà không cần mật khẩu. Không an toàn, nên dùng tài khoản share ở khung bên trái. Máy trạm Windows 11 24H2 còn cần bật SMB Guest Auth và Fix SMB Signing ở mục 4. App hỏi trước khi làm, bấm &quot;Bật lại&quot; để hoàn tác." />
                                         </WrapPanel>
                                     </StackPanel>
                                 </Border>

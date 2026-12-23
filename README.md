@@ -19,6 +19,12 @@ Công cụ **True Single-File (1 file `.exe` duy nhất, ~250 KB, không cần D
   - Đọc `printers.json` cục bộ hoặc từ UNC share, hỗ trợ cài hàng loạt 1 chạm (tự cài `.inf` đi kèm nếu máy chưa có driver).
 - **Driver Inspector, Manual Add Driver & Gỡ Driver Cứng Đầu**: Quét driver hiện có (x64/x86), tự parse file `.inf`, duyệt kho `.\drivers\` / UNC, cài bằng `pnputil` + `printui.dll`, và **Force Remove Driver** ("Driver is in use").
 - **Manual Add Printer (3 chế độ) & Chuyển đổi WSD Port → TCP/IP**: SMB Share, Local Port Fallback (`\\Host\Share` đặc trị Canon LBP2900), Standard TCP/IP, và chuyển máy in dùng cổng `WSD` sang TCP/IP cố định để trị lỗi *Printer Offline*.
+- **Mạng LAN & tài khoản share**:
+  - Cảnh báo **trùng Machine SID** (ghost Windows không Sysprep) khi đối chiếu P2P.
+  - Tạo **tài khoản share** chỉ dùng qua mạng, không có quyền quản trị và không đăng nhập được tại máy.
+  - Sửa lỗi không thấy máy trong WORKGROUP, bật/hoàn tác NetBIOS over TCP/IP, bật/tắt Password Protected Sharing.
+- **Fix dịch vụ Scan (WIA) & lối tắt Windows**: mở nhanh Devices and Printers, Print Management, Credential Manager, Services...
+- **Mô tả khi rê chuột** cho mọi nút và ô nhập.
 - **Chế độ CLI / Silent Mode** (không mở GUI, trả exit code `0`/`1` cho GPO/PsExec/`.bat`):
   ```powershell
   NKOnePrinterDoctor.exe --fix-070d --silent
