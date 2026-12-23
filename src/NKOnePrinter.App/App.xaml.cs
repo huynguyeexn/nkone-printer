@@ -5,8 +5,7 @@ namespace NKOnePrinter.App
 {
     public partial class App : Application
     {
-        // Properties, because the generated App.Main needs a constructor without arguments.
-        internal SingleInstance Instance { get; set; }
+        // A property, because the generated App.Main needs a constructor without arguments.
         internal StartupOptions Options { get; set; }
 
         protected override void OnStartup(StartupEventArgs e)
@@ -14,9 +13,14 @@ namespace NKOnePrinter.App
             base.OnStartup(e);
             var window = new MainWindow();
             MainWindow = window;
-            Instance.Listen(path => Dispatcher.BeginInvoke(new System.Action(() => window.ShowAndOpen(path))));
             if (Options.StartInTray) window.StartInTray();
             else window.ShowAndOpen(Options.ConnectionFile);
+        }
+
+        /// <summary>Brings the window forward for a second start, with the file that it was given.</summary>
+        internal void Open(string connectionFile)
+        {
+            ((MainWindow)MainWindow).ShowAndOpen(connectionFile);
         }
     }
 }

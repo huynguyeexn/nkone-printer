@@ -28,7 +28,7 @@ namespace NKOnePrinter.App.Infrastructure
             {
                 using (var pipe = new NamedPipeClientStream(".", _name, PipeDirection.Out))
                 {
-                    pipe.Connect(3000);
+                    pipe.Connect(10000);
                     byte[] data = Encoding.UTF8.GetBytes(connectionFile ?? string.Empty);
                     pipe.Write(data, 0, data.Length);
                 }

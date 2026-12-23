@@ -44,8 +44,11 @@ namespace NKOnePrinter.App
             using (var instance = new SingleInstance())
             {
                 if (!instance.TryStart(options.ConnectionFile, options.StartInTray)) return 0;
-                var app = new App { Instance = instance, Options = options };
+                var app = new App { Options = options };
                 app.InitializeComponent();
+                // Listen before the window loads, which can take seconds, so that a second start finds this one.
+                // The dispatcher keeps requests until OnStartup has created the window.
+                instance.Listen(path => app.Dispatcher.BeginInvoke(new Action(() => app.Open(path))));
                 return app.Run();
             }
         }
