@@ -19,6 +19,8 @@ namespace NKOnePrinter.App
             InitializeComponent();
             _viewModel = new MainViewModel();
             _viewModel.RequestShutdownForUpdate += ForceExitApplication;
+            _viewModel.TrayAlert += ShowTrayAlert;
+            _viewModel.ConnectionFinished += () => ConnectPasswordBox.Clear();
             _viewModel.ShareUserCreated += () => NewSharePasswordBox.Clear();
             DataContext = _viewModel;
             InitializeSystemTray();
@@ -82,7 +84,28 @@ namespace NKOnePrinter.App
                 ContextMenuStrip = menu,
                 Visible = true
             };
+            _trayIcon.BalloonTipClicked += (s, e) => Dispatcher.Invoke(RestoreFromTray);
             _trayIcon.DoubleClick += (s, e) => Dispatcher.Invoke(RestoreFromTray);
+        }
+
+        /// <summary>Runs in the background without ever showing the window.</summary>
+        public void StartInTray()
+        {
+            _hasShownTrayBalloon = true;
+        }
+
+        public void ShowAndOpen(string connectionFile)
+        {
+            RestoreFromTray();
+            if (!string.IsNullOrEmpty(connectionFile)) _viewModel.OpenConnectionFile(connectionFile);
+        }
+
+        private void ShowTrayAlert(string title, string text)
+        {
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                if (_trayIcon != null) _trayIcon.ShowBalloonTip(10000, title, text, Forms.ToolTipIcon.Warning);
+            }));
         }
 
         private void RestoreFromTray()
@@ -131,6 +154,14 @@ namespace NKOnePrinter.App
             if (_viewModel != null)
             {
                 _viewModel.CredPassword = CredPasswordBox.Password;
+            }
+        }
+
+        private void ConnectPasswordBox_PasswordChanged(object sender, RoutedEventArgs e)
+        {
+            if (_viewModel != null)
+            {
+                _viewModel.ConnectPassword = ConnectPasswordBox.Password;
             }
         }
 

@@ -17,7 +17,7 @@ using NKOnePrinter.Core.Services;
 
 namespace NKOnePrinter.App.ViewModels
 {
-    public class MainViewModel : INotifyPropertyChanged, IDisposable
+    public partial class MainViewModel : INotifyPropertyChanged, IDisposable
     {
         private readonly IRegistryProvider _registryProvider;
         private readonly RegistryBackupService _backupService;
@@ -106,6 +106,7 @@ namespace NKOnePrinter.App.ViewModels
             AppLogBus.ActiveCommandChanged += OnActiveCommandChanged;
 
             InitCommands();
+            InitFeatures();
             RefreshInitialData();
             StartSpoolerMonitorTimer();
         }
@@ -551,6 +552,7 @@ namespace NKOnePrinter.App.ViewModels
             RefreshLockoutPolicy();
             LoadOfficeProfiles();
             RefreshAvailablePrinterPaths();
+            RefreshSharedPrinters();
 
             string host;
             string share;
@@ -1228,6 +1230,7 @@ namespace NKOnePrinter.App.ViewModels
         public void Dispose()
         {
             if (_spoolerPollTimer != null) _spoolerPollTimer.Stop();
+            StopWatching();
             AppLogBus.LogEmitted -= OnBusLogEmitted;
             AppLogBus.ActiveCommandChanged -= OnActiveCommandChanged;
             if (_lanScanCts != null) _lanScanCts.Cancel();

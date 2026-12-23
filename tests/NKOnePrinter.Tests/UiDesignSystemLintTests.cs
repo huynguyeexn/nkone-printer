@@ -73,7 +73,7 @@ namespace NKOnePrinter.Tests
         {
             string root = FindRepoRoot();
             string xaml = File.ReadAllText(Path.Combine(root, "src", "NKOnePrinter.App", "MainWindow.xaml"));
-            string vm = File.ReadAllText(Path.Combine(root, "src", "NKOnePrinter.App", "ViewModels", "MainViewModel.cs"));
+            string vm = string.Concat(Directory.GetFiles(Path.Combine(root, "src", "NKOnePrinter.App", "ViewModels"), "MainViewModel*.cs").Select(File.ReadAllText));
 
             var vmProps = new HashSet<string>(
                 Regex.Matches(vm, @"public\s+[\w<>\.\?]+\s+(\w+)\s*\{")
@@ -137,7 +137,7 @@ namespace NKOnePrinter.Tests
         [Fact]
         public void MainWindow_EveryControl_MustDescribeItselfOnHover()
         {
-            var kinds = new HashSet<string> { "Button", "RadioButton", "CheckBox", "TextBox", "ComboBox", "PasswordBox" };
+            var kinds = new HashSet<string> { "Button", "RadioButton", "CheckBox", "TextBox", "ComboBox", "PasswordBox", "DatePicker" };
             var doc = XDocument.Load(Path.Combine(FindRepoRoot(), "src", "NKOnePrinter.App", "MainWindow.xaml"), LoadOptions.SetLineInfo);
 
             var missing = doc.Descendants()

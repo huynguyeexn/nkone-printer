@@ -72,8 +72,13 @@
                     BorderBrush="{StaticResource BorderLightBrush}" BorderThickness="0,0,1,0" Padding="0,12">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <StackPanel>
-                        <TextBlock Text="CHẨN ĐOÁN &amp; MẠNG" Foreground="{StaticResource SidebarGroupTextBrush}"
+                        <TextBlock Text="BẮT ĐẦU TỪ ĐÂY" Foreground="{StaticResource SidebarGroupTextBrush}"
                                    FontSize="11" FontWeight="Bold" Margin="16,4,12,6" />
+                        <RadioButton GroupName="MainNav" Style="{StaticResource SidebarNavItem}" Content="Sửa theo triệu chứng"
+                                     IsChecked="{Binding SelectedTabIndex, Converter={StaticResource IntEqualsConverter}, ConverterParameter=8}"
+                                     ToolTip="Chọn điều bạn đang gặp. App tìm nguyên nhân và chỉ cách sửa từng bước." />
+                        <TextBlock Text="CHẨN ĐOÁN &amp; MẠNG" Foreground="{StaticResource SidebarGroupTextBrush}"
+                                   FontSize="11" FontWeight="Bold" Margin="16,14,12,6" />
                         <RadioButton GroupName="MainNav" Style="{StaticResource SidebarNavItem}" Content="1. Trace &amp; Chẩn đoán"
                                      IsChecked="{Binding SelectedTabIndex, Converter={StaticResource IntEqualsConverter}, ConverterParameter=0}"
                                      ToolTip="Kiểm tra vì sao không in được tới một máy in share, theo từng tầng." />
@@ -101,6 +106,9 @@
                         <RadioButton GroupName="MainNav" Style="{StaticResource SidebarNavItem}" Content="8. Spooler &amp; Hệ thống"
                                      IsChecked="{Binding SelectedTabIndex, Converter={StaticResource IntEqualsConverter}, ConverterParameter=5}"
                                      ToolTip="Quản lý hàng đợi in, dịch vụ in và scan, mở nhanh công cụ Windows." />
+                        <RadioButton GroupName="MainNav" Style="{StaticResource SidebarNavItem}" Content="9. File Kết Nối &amp; Canh Host"
+                                     IsChecked="{Binding SelectedTabIndex, Converter={StaticResource IntEqualsConverter}, ConverterParameter=9}"
+                                     ToolTip="Xuất file trên máy Host để máy khác kết nối bằng một nút, và canh Spooler trên Host." />
                     </StackPanel>
                 </ScrollViewer>
             </Border>
@@ -515,6 +523,48 @@
                                         </DockPanel>
                                     </StackPanel>
                                 </Border>
+
+                                <Border Style="{StaticResource CardBorder}">
+                                    <StackPanel>
+                                        <DockPanel Margin="0,0,0,8">
+                                            <Button Content="Kiểm tra địa chỉ" DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" Command="{Binding CheckMovedHostsCommand}"
+                                                    ToolTip="Kiểm tra từng máy in mạng trên máy này còn trỏ đúng địa chỉ không, và tìm địa chỉ mới nếu Host đã đổi IP. Chỉ đọc." />
+                                            <TextBlock Text="Máy Host hoặc máy in đổi IP:" FontWeight="Bold" FontSize="14" VerticalAlignment="Center" />
+                                        </DockPanel>
+                                        <DataGrid ItemsSource="{Binding RelocationItems}" SelectedItem="{Binding SelectedRelocation}" Height="140" Margin="0,0,0,8">
+                                            <DataGrid.Columns>
+                                                <DataGridTextColumn Header="Máy in" Binding="{Binding PrinterName}" Width="200" />
+                                                <DataGridTemplateColumn Header="Trạng thái" Width="105">
+                                                    <DataGridTemplateColumn.CellTemplate>
+                                                        <DataTemplate>
+                                                            <Border CornerRadius="4" Padding="6,2" HorizontalAlignment="Center"
+                                                                    Background="{Binding Status, Converter={StaticResource StatusToBrushConverter}}">
+                                                                <TextBlock Text="{Binding Status, Converter={StaticResource StatusToLabelConverter}}"
+                                                                           Foreground="{StaticResource TextOnDarkBrush}" FontWeight="Bold" FontSize="11" />
+                                                            </Border>
+                                                        </DataTemplate>
+                                                    </DataGridTemplateColumn.CellTemplate>
+                                                </DataGridTemplateColumn>
+                                                <DataGridTextColumn Header="Đang trỏ tới" Binding="{Binding OldAddress}" Width="120" />
+                                                <DataGridTextColumn Header="Địa chỉ mới" Binding="{Binding NewAddress}" Width="120" />
+                                                <DataGridTemplateColumn Header="Chi tiết" Width="*">
+                                                    <DataGridTemplateColumn.CellTemplate>
+                                                        <DataTemplate>
+                                                            <TextBlock Text="{Binding Message}" ToolTip="{Binding Message}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                                        </DataTemplate>
+                                                    </DataGridTemplateColumn.CellTemplate>
+                                                </DataGridTemplateColumn>
+                                            </DataGrid.Columns>
+                                        </DataGrid>
+                                        <DockPanel>
+                                            <TextBlock Text="Địa chỉ mới:" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                            <Button Content="Trỏ lại máy in" DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Command="{Binding RepointPrinterCommand}" Margin="8,0,0,0"
+                                                    ToolTip="Trỏ máy in đang chọn sang địa chỉ bên trái. App thử địa chỉ mới trước, chỉ bỏ kết nối cũ khi kết nối mới chạy được." />
+                                            <TextBox Text="{Binding RelocationTarget, UpdateSourceTrigger=PropertyChanged}"
+                                                     ToolTip="Tên máy hoặc IP mới của Host. App tự điền nếu tìm được, bạn có thể sửa lại." />
+                                        </DockPanel>
+                                    </StackPanel>
+                                </Border>
                             </StackPanel>
                         </ScrollViewer>
                     </TabItem>
@@ -616,6 +666,54 @@
                                             <DataGridTextColumn Header="Chi tiết sự kiện PrintService/Operational" Binding="{Binding Message}" Width="*" />
                                         </DataGrid.Columns>
                                     </DataGrid>
+                                </TabItem>
+                                <TabItem Header="Cập nhật Windows" Padding="12,6">
+                                    <Grid Margin="6">
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="*" />
+                                        </Grid.RowDefinitions>
+                                        <WrapPanel Grid.Row="0" Margin="0,0,0,6">
+                                            <TextBlock Text="Bắt đầu lỗi từ ngày:" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                            <DatePicker SelectedDate="{Binding FailureDate}" Width="130" Margin="0,0,8,0" VerticalAlignment="Center"
+                                                        ToolTip="Ngày máy in bắt đầu lỗi. App đánh dấu các bản cập nhật cài trong 7 ngày trước đó." />
+                                            <Button Content="Kiểm tra" Style="{StaticResource PrimaryButton}" Command="{Binding CheckUpdatesHistoryCommand}" Margin="0,0,8,0"
+                                                    ToolTip="Liệt kê các bản cập nhật Windows đã cài và đánh dấu bản từng gây lỗi in. Chỉ đọc." />
+                                            <Button Content="Tự tìm ngày" Style="{StaticResource SecondaryButton}" Command="{Binding FindFailureDateCommand}" Margin="0,0,8,0"
+                                                    ToolTip="Tìm trong nhật ký Windows lần đầu Print Spooler bị crash trong 30 ngày qua." />
+                                            <Button Content="Xem bài KB" Style="{StaticResource SecondaryButton}" Command="{Binding OpenKbCommand}" Margin="0,0,8,0"
+                                                    ToolTip="Mở trang của Microsoft về bản cập nhật đang chọn." />
+                                            <Button Content="Mở trang gỡ" Style="{StaticResource SecondaryButton}" Command="{Binding OpenUninstallUpdatesCommand}"
+                                                    ToolTip="Mở trang gỡ bản cập nhật của Windows. App không tự gỡ, vì gỡ bản vá làm máy kém an toàn." />
+                                        </WrapPanel>
+                                        <TextBlock Grid.Row="1" Text="{Binding UpdateSummary}" TextWrapping="Wrap" FontWeight="SemiBold" Margin="0,0,0,6" />
+                                        <DataGrid Grid.Row="2" ItemsSource="{Binding InstalledUpdates}" SelectedItem="{Binding SelectedUpdate}">
+                                            <DataGrid.Columns>
+                                                <DataGridTextColumn Header="KB" Binding="{Binding Kb}" Width="90" />
+                                                <DataGridTextColumn Header="Ngày cài" Binding="{Binding InstalledOn, StringFormat=dd/MM/yyyy}" Width="95" />
+                                                <DataGridTemplateColumn Header="Đánh giá" Width="130">
+                                                    <DataGridTemplateColumn.CellTemplate>
+                                                        <DataTemplate>
+                                                            <Border CornerRadius="4" Padding="6,2" HorizontalAlignment="Center"
+                                                                    Background="{Binding Status, Converter={StaticResource StatusToBrushConverter}}">
+                                                                <TextBlock Text="{Binding RelevanceText}"
+                                                                           Foreground="{StaticResource TextOnDarkBrush}" FontWeight="Bold" FontSize="11" />
+                                                            </Border>
+                                                        </DataTemplate>
+                                                    </DataGridTemplateColumn.CellTemplate>
+                                                </DataGridTemplateColumn>
+                                                <DataGridTextColumn Header="Tên bản cập nhật" Binding="{Binding Title}" Width="*" />
+                                                <DataGridTemplateColumn Header="Ghi chú" Width="*">
+                                                    <DataGridTemplateColumn.CellTemplate>
+                                                        <DataTemplate>
+                                                            <TextBlock Text="{Binding Note}" ToolTip="{Binding Note}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                                        </DataTemplate>
+                                                    </DataGridTemplateColumn.CellTemplate>
+                                                </DataGridTemplateColumn>
+                                            </DataGrid.Columns>
+                                        </DataGrid>
+                                    </Grid>
                                 </TabItem>
                             </TabControl>
                         </Grid>
@@ -830,6 +928,182 @@
                                 </Grid>
                             </Border>
                         </Grid>
+                    </TabItem>
+
+                    <!-- INDEX 8: SỬA THEO TRIỆU CHỨNG -->
+                    <TabItem Header="Symptoms">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+
+                            <Border Grid.Row="0" Style="{StaticResource CardBorder}">
+                                <StackPanel>
+                                    <DockPanel Margin="0,0,0,10">
+                                        <TextBlock Text="Máy in đang lỗi:" VerticalAlignment="Center" Margin="0,0,10,0" FontWeight="SemiBold" />
+                                        <ComboBox IsEditable="True" IsTextSearchEnabled="True"
+                                                  ItemsSource="{Binding AvailablePrinterPaths}"
+                                                  Text="{Binding TargetUncPath, UpdateSourceTrigger=PropertyChanged}"
+                                                  ToolTip="Chọn máy in từ danh sách hoặc nhập dạng \\TenMayChu\TenMayIn." />
+                                    </DockPanel>
+                                    <TextBlock Text="Bạn đang gặp điều gì?" FontWeight="Bold" FontSize="14" Margin="0,0,0,8" />
+                                    <WrapPanel>
+                                        <Button Content="Không thấy máy in" Style="{StaticResource PrimaryButton}" Margin="0,0,8,0" Padding="16,9"
+                                                Command="{Binding CheckSymptomCommand}" CommandParameter="PrinterNotFound"
+                                                ToolTip="Dùng khi không tìm thấy máy Host hoặc máy in share trong mạng. Chỉ đọc, chưa sửa gì." />
+                                        <Button Content="Bị hỏi mật khẩu liên tục" Style="{StaticResource PrimaryButton}" Margin="0,0,8,0" Padding="16,9"
+                                                Command="{Binding CheckSymptomCommand}" CommandParameter="PasswordLoop"
+                                                ToolTip="Dùng khi Windows cứ hỏi tài khoản hoặc báo từ chối truy cập. Chỉ đọc, chưa sửa gì." />
+                                        <Button Content="In không ra giấy" Style="{StaticResource PrimaryButton}" Margin="0,0,8,0" Padding="16,9"
+                                                Command="{Binding CheckSymptomCommand}" CommandParameter="NotPrinting"
+                                                ToolTip="Dùng khi đã có máy in nhưng bấm in mà không ra. Chỉ đọc, chưa sửa gì." />
+                                    </WrapPanel>
+                                </StackPanel>
+                            </Border>
+
+                            <DataGrid Grid.Row="1" ItemsSource="{Binding SymptomSteps}" SelectedItem="{Binding SelectedSymptomStep}">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="#" Binding="{Binding StepNumber}" Width="38" />
+                                    <DataGridTextColumn Header="Kiểm tra" Binding="{Binding Title}" Width="210" />
+                                    <DataGridTemplateColumn Header="Trạng thái" Width="105">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <Border CornerRadius="4" Padding="6,2" HorizontalAlignment="Center"
+                                                        Background="{Binding Status, Converter={StaticResource StatusToBrushConverter}}">
+                                                    <TextBlock Text="{Binding Status, Converter={StaticResource StatusToLabelConverter}}"
+                                                               Foreground="{StaticResource TextOnDarkBrush}" FontWeight="Bold" FontSize="11" />
+                                                </Border>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                    <DataGridTextColumn Header="Kết quả" Binding="{Binding Finding}" Width="*" />
+                                    <DataGridTextColumn Header="Sửa ở" Binding="{Binding FixLocation}" Width="80" />
+                                </DataGrid.Columns>
+                            </DataGrid>
+
+                            <Border Grid.Row="2" Style="{StaticResource CardBorder}" Margin="0,8,0,0">
+                                <DockPanel>
+                                    <Button Content="{Binding SymptomFixText}" DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Margin="12,0,0,0" VerticalAlignment="Center"
+                                            Command="{Binding FixSymptomCommand}" IsEnabled="{Binding CanFixSymptom}" ToolTipService.ShowOnDisabled="True"
+                                            ToolTip="Sửa bước đang chọn rồi kiểm tra lại. Nút mờ đi khi bước đó không cần sửa hoặc phải sửa trên máy Host." />
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding SymptomSummary}" FontWeight="Bold" TextWrapping="Wrap" />
+                                        <TextBlock Text="{Binding SelectedSymptomStep.Advice}" TextWrapping="Wrap" Margin="0,4,0,0" />
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
+                        </Grid>
+                    </TabItem>
+
+                    <!-- INDEX 9: FILE KẾT NỐI & CANH HOST -->
+                    <TabItem Header="Connection">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto">
+                            <StackPanel>
+                                <Border Style="{StaticResource CardBorder}">
+                                    <StackPanel>
+                                        <DockPanel Margin="0,0,0,8">
+                                            <Button Content="Mở file..." DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" Command="{Binding BrowseConnectionFileCommand}"
+                                                    ToolTip="Chọn file .nkprinter do máy Host xuất. App chỉ đọc file, chưa kết nối gì." />
+                                            <StackPanel>
+                                                <TextBlock Text="Trên máy cần in: kết nối bằng file" FontWeight="Bold" FontSize="14" />
+                                                <TextBlock Text="{Binding ConnectionFileText}" TextWrapping="Wrap" Margin="0,3,8,0" />
+                                            </StackPanel>
+                                        </DockPanel>
+                                        <DataGrid ItemsSource="{Binding PrintersToConnect}" Height="105" Margin="0,0,0,8">
+                                            <DataGrid.Columns>
+                                                <DataGridTemplateColumn Header="Chọn" Width="55">
+                                                    <DataGridTemplateColumn.CellTemplate>
+                                                        <DataTemplate>
+                                                            <CheckBox IsChecked="{Binding IsSelected, UpdateSourceTrigger=PropertyChanged}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                                      ToolTip="Tick máy in muốn thêm vào máy này." />
+                                                        </DataTemplate>
+                                                    </DataGridTemplateColumn.CellTemplate>
+                                                </DataGridTemplateColumn>
+                                                <DataGridTextColumn Header="Máy in" Binding="{Binding DisplayName}" Width="*" />
+                                                <DataGridTextColumn Header="Tên share" Binding="{Binding ShareName}" Width="170" />
+                                                <DataGridTextColumn Header="Driver" Binding="{Binding DriverName}" Width="*" />
+                                            </DataGrid.Columns>
+                                        </DataGrid>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel Grid.Column="0" Margin="0,0,8,0">
+                                                <TextBlock Text="Tài khoản trên Host:" Margin="0,0,0,4" />
+                                                <TextBox Text="{Binding ConnectUser, UpdateSourceTrigger=PropertyChanged}"
+                                                         ToolTip="Tài khoản share của máy Host. Để trống nếu máy này đã lưu tài khoản hoặc Host cho phép Guest." />
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="1" Margin="0,0,8,0">
+                                                <TextBlock Text="Mật khẩu:" Margin="0,0,0,4" />
+                                                <PasswordBox x:Name="ConnectPasswordBox" PasswordChanged="ConnectPasswordBox_PasswordChanged"
+                                                             ToolTip="Mật khẩu của tài khoản bên trái. File kết nối không chứa mật khẩu, hãy hỏi người quản lý máy Host." />
+                                            </StackPanel>
+                                            <Button Grid.Column="2" Content="Kết nối" VerticalAlignment="Bottom" Style="{StaticResource PrimaryButton}" Command="{Binding ConnectFromFileCommand}"
+                                                    ToolTip="Lưu tài khoản vào Windows, cài driver đi kèm nếu cần, rồi thêm các máy in đã tick. Chỉ dùng file từ máy Host bạn tin tưởng." />
+                                        </Grid>
+                                    </StackPanel>
+                                </Border>
+
+                                <Border Style="{StaticResource CardBorder}">
+                                    <StackPanel>
+                                        <DockPanel Margin="0,0,0,8">
+                                            <Button Content="Làm mới" DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" Command="{Binding RefreshSharedPrintersCommand}"
+                                                    ToolTip="Đọc lại danh sách máy in máy này đang share." />
+                                            <TextBlock Text="Trên máy Host: xuất file cho máy khác" FontWeight="Bold" FontSize="14" VerticalAlignment="Center" />
+                                        </DockPanel>
+                                        <DataGrid ItemsSource="{Binding SharedPrintersToExport}" Height="105" Margin="0,0,0,8">
+                                            <DataGrid.Columns>
+                                                <DataGridTemplateColumn Header="Chọn" Width="55">
+                                                    <DataGridTemplateColumn.CellTemplate>
+                                                        <DataTemplate>
+                                                            <CheckBox IsChecked="{Binding IsSelected, UpdateSourceTrigger=PropertyChanged}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                                      ToolTip="Tick máy in muốn đưa vào file kết nối." />
+                                                        </DataTemplate>
+                                                    </DataGridTemplateColumn.CellTemplate>
+                                                </DataGridTemplateColumn>
+                                                <DataGridTextColumn Header="Máy in đang share" Binding="{Binding DisplayName}" Width="*" />
+                                                <DataGridTextColumn Header="Tên share" Binding="{Binding ShareName}" Width="170" />
+                                                <DataGridTextColumn Header="Driver" Binding="{Binding DriverName}" Width="*" />
+                                            </DataGrid.Columns>
+                                        </DataGrid>
+                                        <WrapPanel>
+                                            <TextBlock Text="Tài khoản share:" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                            <TextBox Text="{Binding ExportShareUser, UpdateSourceTrigger=PropertyChanged}" Width="150" Margin="0,0,12,0"
+                                                     ToolTip="Tên tài khoản máy khác dùng để vào Host, app điền sẵn khi mở file. Mật khẩu không được ghi vào file." />
+                                            <CheckBox Content="Kèm driver" IsChecked="{Binding ExportDrivers}" VerticalAlignment="Center" Margin="0,0,12,0"
+                                                      ToolTip="Chép driver của các máy in đã tick vào thư mục, để máy khác không cần tải driver. Chỉ có tác dụng với nút Xuất kèm app." />
+                                            <Button Content="Xuất file" Style="{StaticResource SecondaryButton}" Command="{Binding ExportConnectionFileCommand}" Margin="0,0,8,0"
+                                                    ToolTip="Lưu một file .nkprinter nhỏ, gửi qua Zalo hoặc email được. Máy nhận cần có sẵn app này." />
+                                            <Button Content="Xuất kèm app" Style="{StaticResource PrimaryButton}" Command="{Binding ExportConnectionFolderCommand}"
+                                                    ToolTip="Tạo thư mục gồm app và file kết nối, chép qua USB. Máy khác chỉ cần chạy app trong thư mục đó." />
+                                        </WrapPanel>
+                                    </StackPanel>
+                                </Border>
+
+                                <Border Style="{StaticResource CardBorder}">
+                                    <DockPanel>
+                                        <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center">
+                                            <Button Content="Bật canh" Style="{StaticResource PrimaryButton}" Command="{Binding EnableWatchCommand}" Margin="8,0,8,0"
+                                                    ToolTip="Cho app chạy nền khi đăng nhập Windows, tự bật lại Spooler khi bị dừng và báo khi có lệnh in kẹt quá 3 phút." />
+                                            <Button Content="Tắt canh" Style="{StaticResource SecondaryButton}" Command="{Binding DisableWatchCommand}"
+                                                    ToolTip="Ngừng canh, gỡ phần tự chạy nền và trả lại cài đặt phục hồi Spooler như trước khi bật." />
+                                        </StackPanel>
+                                        <StackPanel>
+                                            <TextBlock FontWeight="Bold" FontSize="14">
+                                                <Run Text="Canh Spooler trên máy Host:" />
+                                                <Run Text="{Binding WatchText, Mode=OneWay}" />
+                                            </TextBlock>
+                                            <TextBlock Text="Dừng sau 3 lần bật lại trong 10 phút để không lặp mãi. Lệnh in kẹt chỉ được báo, app không tự xóa."
+                                                       TextWrapping="Wrap" Margin="0,3,0,0" />
+                                        </StackPanel>
+                                    </DockPanel>
+                                </Border>
+                            </StackPanel>
+                        </ScrollViewer>
                     </TabItem>
                 </TabControl>
 
