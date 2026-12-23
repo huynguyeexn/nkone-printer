@@ -15,6 +15,8 @@ namespace NKOnePrinter.Core.Native
 
         public const uint PRINTER_ATTRIBUTE_SHARED = 0x00000008;
         public const uint PRINTER_ATTRIBUTE_NETWORK = 0x00000010;
+        public const uint PRINTER_ATTRIBUTE_WORK_OFFLINE = 0x00000400;
+        public const uint PRINTER_CONTROL_RESUME = 2;
 
         public const uint JOB_CONTROL_CANCEL = 3;
         public const uint JOB_CONTROL_DELETE = 5;
@@ -190,6 +192,28 @@ namespace NKOnePrinter.Core.Native
             out uint pcbOutputNeeded,
             out uint pdwStatus);
 
+        [DllImport("winspool.drv", CharSet = CharSet.Unicode, SetLastError = true)]
+        public static extern bool DeletePrinterConnection(string pName);
+
+        [DllImport("winspool.drv", CharSet = CharSet.Unicode, SetLastError = true)]
+        public static extern bool GetPrinter(IntPtr hPrinter, uint Level, IntPtr pPrinter, uint cbBuf, out uint pcbNeeded);
+
+        [DllImport("winspool.drv", CharSet = CharSet.Unicode, SetLastError = true)]
+        public static extern bool SetPrinter(IntPtr hPrinter, uint Level, IntPtr pPrinter, uint Command);
+
+        [DllImport("winspool.drv", CharSet = CharSet.Unicode, SetLastError = true)]
+        public static extern bool GetDefaultPrinter(StringBuilder pszBuffer, ref int pcchBuffer);
+
+        [DllImport("winspool.drv", CharSet = CharSet.Unicode, SetLastError = true)]
+        public static extern bool SetDefaultPrinter(string pszPrinter);
+
+        public static string GetDefaultPrinterName()
+        {
+            int size = 512;
+            var name = new StringBuilder(size);
+            return GetDefaultPrinter(name, ref size) ? name.ToString() : null;
+        }
+
         public static List<PrinterInfoModel> EnumeratePrinters(uint flags, string serverName, out int lastError)
         {
             lastError = 0;
@@ -230,7 +254,8 @@ namespace NKOnePrinter.Core.Native
                         StatusText = FormatPrinterStatus(info.Status),
                         JobCount = info.cJobs,
                         IsShared = (info.Attributes & PRINTER_ATTRIBUTE_SHARED) != 0,
-                        IsNetwork = (info.Attributes & PRINTER_ATTRIBUTE_NETWORK) != 0
+                        IsNetwork = (info.Attributes & PRINTER_ATTRIBUTE_NETWORK) != 0,
+                        IsWorkOffline = (info.Attributes & PRINTER_ATTRIBUTE_WORK_OFFLINE) != 0
                     });
                     current = IntPtr.Add(current, structSize);
                 }
@@ -331,7 +356,8 @@ namespace NKOnePrinter.Core.Native
                     {
                         var job = (JOB_INFO_2)Marshal.PtrToStructure(current, typeof(JOB_INFO_2));
                         bool isSpooling = (job.Status & 0x00000008) != 0;
-                        bool isError = (job.Status & 0x00000002) != 0 || (job.Status & 0x00000020) != 0;
+                        // Error, offline, paper out, blocked by the driver, or waiting for somebody at the printer.
+                        bool isError = (job.Status & (0x00000002 | 0x00000020 | 0x00000040 | 0x00000200 | 0x00000400)) != 0;
                         result.Add(new PrintJobInfoModel
                         {
                             JobId = job.JobId,
@@ -435,7 +461,10 @@ namespace NKOnePrinter.Core.Native
             if ((status & 0x00000008) != 0) parts.Add("Spooling");
             if ((status & 0x00000010) != 0) parts.Add("Printing");
             if ((status & 0x00000020) != 0) parts.Add("Offline");
+            if ((status & 0x00000040) != 0) parts.Add("PaperOut");
             if ((status & 0x00000080) != 0) parts.Add("Printed");
+            if ((status & 0x00000200) != 0) parts.Add("Blocked");
+            if ((status & 0x00000400) != 0) parts.Add("UserIntervention");
             return parts.Count > 0 ? string.Join(", ", parts) : string.Format("Status(0x{0:X})", status);
         }
     }

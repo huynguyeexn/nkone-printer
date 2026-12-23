@@ -92,6 +92,7 @@ namespace NKOnePrinter.Core.Models
         public uint JobCount { get; set; }
         public bool IsShared { get; set; }
         public bool IsNetwork { get; set; }
+        public bool IsWorkOffline { get; set; }
     }
 
     public class DriverInfoModel

@@ -157,7 +157,7 @@ namespace NKOnePrinter.Core.Services
             return discovered.OrderBy(d => d.IpAddress).ToList();
         }
 
-        private static async Task<bool> ProbeTcpAsync(string ip, int port, int timeoutMs)
+        public static async Task<bool> ProbeTcpAsync(string ip, int port, int timeoutMs)
         {
             try
             {

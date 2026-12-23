@@ -54,6 +54,18 @@ namespace NKOnePrinter.Core.Services
             return OperationResult.Ok("Đã xóa Credential: " + targetName);
         }
 
+        /// <summary>Ends every connection from this user to a host, so that another account can be used.</summary>
+        public OperationResult DisconnectHost(string host)
+        {
+            string prefix = @"\\" + host.Trim().TrimStart('\\') + @"\";
+            foreach (string path in NetUseNative.ListConnections().Where(p => p.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)))
+            {
+                NetUseNative.DisconnectSmb(path, true);
+            }
+            NetUseNative.DisconnectSmb(prefix + "IPC$", true);
+            return OperationResult.Ok("Đã ngắt các phiên đăng nhập cũ tới " + host + ".");
+        }
+
         public OperationResult TestSmbLogin(string host, string userName = null, string password = null)
         {
             string cleanHost = (host ?? string.Empty).Trim().TrimStart('\\');

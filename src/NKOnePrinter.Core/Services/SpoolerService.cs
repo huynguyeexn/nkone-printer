@@ -14,6 +14,18 @@ namespace NKOnePrinter.Core.Services
 {
     public class SpoolerService
     {
+        private static int _plannedStops;
+
+        /// <summary>True while the app itself has the Spooler stopped, so that the watcher does not interfere.</summary>
+        public static bool IsPlannedStop { get { return _plannedStops > 0; } }
+
+        private static OperationResult DuringPlannedStop(Func<OperationResult> action)
+        {
+            System.Threading.Interlocked.Increment(ref _plannedStops);
+            try { return action(); }
+            finally { System.Threading.Interlocked.Decrement(ref _plannedStops); }
+        }
+
         public List<PrinterInfoModel> ListLocalAndConnectedPrinters()
         {
             int err;
@@ -33,6 +45,72 @@ namespace NKOnePrinter.Core.Services
                 allJobs.AddRange(jobs);
             }
             return allJobs;
+        }
+
+        public List<PrintJobInfoModel> ListLocalPrintJobs()
+        {
+            int err;
+            return WinSpoolNative.EnumeratePrinters(WinSpoolNative.PRINTER_ENUM_LOCAL, null, out err)
+                .Where(p => p.JobCount > 0)
+                .SelectMany(p => WinSpoolNative.EnumerateJobs(p.Name, out err))
+                .ToList();
+        }
+
+        public OperationResult ClearPrinterJobs(string printerName)
+        {
+            return ChangePrinter(printerName, handle => WinSpoolNative.SetPrinter(handle, 0, IntPtr.Zero, 3), // PRINTER_CONTROL_PURGE
+                "Đã xóa mọi lệnh in đang chờ của \"" + printerName + "\".");
+        }
+
+        public OperationResult ResumePrinter(string printerName)
+        {
+            return ChangePrinter(printerName, handle => WinSpoolNative.SetPrinter(handle, 0, IntPtr.Zero, WinSpoolNative.PRINTER_CONTROL_RESUME),
+                "Đã cho \"" + printerName + "\" in tiếp.");
+        }
+
+        /// <summary>Clears "Use Printer Offline".</summary>
+        public OperationResult SetPrinterOnline(string printerName)
+        {
+            return ChangePrinter(printerName, handle =>
+            {
+                uint needed;
+                WinSpoolNative.GetPrinter(handle, 2, IntPtr.Zero, 0, out needed);
+                IntPtr buffer = Marshal.AllocHGlobal((int)needed);
+                try
+                {
+                    if (!WinSpoolNative.GetPrinter(handle, 2, buffer, needed, out needed)) return false;
+                    int attributes = (int)Marshal.OffsetOf(typeof(WinSpoolNative.PRINTER_INFO_2), "Attributes");
+                    int security = (int)Marshal.OffsetOf(typeof(WinSpoolNative.PRINTER_INFO_2), "pSecurityDescriptor");
+                    Marshal.WriteInt32(buffer, attributes, Marshal.ReadInt32(buffer, attributes) & ~(int)WinSpoolNative.PRINTER_ATTRIBUTE_WORK_OFFLINE);
+                    Marshal.WriteIntPtr(buffer, security, IntPtr.Zero); // Leave permissions as they are.
+                    return WinSpoolNative.SetPrinter(handle, 2, buffer, 0);
+                }
+                finally
+                {
+                    Marshal.FreeHGlobal(buffer);
+                }
+            }, "Đã tắt chế độ Use Printer Offline của \"" + printerName + "\".");
+        }
+
+        private static OperationResult ChangePrinter(string printerName, Func<IntPtr, bool> change, string success)
+        {
+            var access = new WinSpoolNative.PRINTER_DEFAULTS { DesiredAccess = WinSpoolNative.PRINTER_ACCESS_ADMINISTER };
+            IntPtr handle;
+            if (!WinSpoolNative.OpenPrinter(printerName, out handle, ref access))
+            {
+                int openError = Marshal.GetLastWin32Error();
+                return OperationResult.Fail("Không mở được máy in \"" + printerName + "\": " + ErrorCodeCatalog.Lookup(openError).SummaryVi, openError);
+            }
+            try
+            {
+                if (change(handle)) return OperationResult.Ok(success);
+                int err = Marshal.GetLastWin32Error();
+                return OperationResult.Fail("Không đổi được trạng thái máy in: " + ErrorCodeCatalog.Lookup(err).SummaryVi, err);
+            }
+            finally
+            {
+                WinSpoolNative.ClosePrinter(handle);
+            }
         }
 
         public OperationResult CancelJob(string printerName, uint jobId)
@@ -70,6 +148,11 @@ namespace NKOnePrinter.Core.Services
 
         public OperationResult RestartSpooler()
         {
+            return DuringPlannedStop(RestartSpoolerCore);
+        }
+
+        private static OperationResult RestartSpoolerCore()
+        {
             try
             {
                 using (var sc = new ServiceController("Spooler"))
@@ -91,6 +174,11 @@ namespace NKOnePrinter.Core.Services
         }
 
         public OperationResult ResetSpoolerAndClearQueue(bool clearDriverCacheX64 = false)
+        {
+            return DuringPlannedStop(() => ResetSpoolerCore(clearDriverCacheX64));
+        }
+
+        private static OperationResult ResetSpoolerCore(bool clearDriverCacheX64)
         {
             int deletedJobs = 0;
             int deletedCache = 0;

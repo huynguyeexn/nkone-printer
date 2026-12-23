@@ -147,6 +147,83 @@ namespace NKOnePrinter.Core.Models
                     RootCauseVi = "Chính sách SMB Signing hoặc Guest Auth trên Windows 11 24H2 chặn kết nối tới máy chủ Share cũ.",
                     RecommendedPreset = FixPresetId.FixSmbSigningWin11
                 }
+            },
+            {
+                1272, new ErrorCodeInfo
+                {
+                    Code = 1272,
+                    HexCode = "0x000004f8",
+                    Name = "ERROR_SMB_GUEST_LOGON_BLOCKED",
+                    SummaryVi = "Windows chặn vào share bằng tài khoản Guest",
+                    RootCauseVi = "Máy chủ share không yêu cầu mật khẩu, còn Windows trên máy này không cho vào kiểu đó. Cách an toàn là tạo tài khoản share trên Host rồi lưu tài khoản đó ở máy này.",
+                    RecommendedPreset = FixPresetId.None
+                }
+            },
+            {
+                1327, new ErrorCodeInfo
+                {
+                    Code = 1327,
+                    HexCode = "0x0000052f",
+                    Name = "ERROR_ACCOUNT_RESTRICTION",
+                    SummaryVi = "Tài khoản bị hạn chế, thường do mật khẩu trống",
+                    RootCauseVi = "Windows không cho tài khoản không có mật khẩu đăng nhập qua mạng. Hãy đặt mật khẩu cho tài khoản trên Host.",
+                    RecommendedPreset = FixPresetId.None
+                }
+            },
+            {
+                1330, new ErrorCodeInfo
+                {
+                    Code = 1330,
+                    HexCode = "0x00000532",
+                    Name = "ERROR_PASSWORD_EXPIRED",
+                    SummaryVi = "Mật khẩu của tài khoản trên Host đã hết hạn",
+                    RootCauseVi = "Hãy đổi mật khẩu trên Host, hoặc dùng tài khoản share do app tạo vì mật khẩu của tài khoản đó không hết hạn.",
+                    RecommendedPreset = FixPresetId.None
+                }
+            },
+            {
+                1331, new ErrorCodeInfo
+                {
+                    Code = 1331,
+                    HexCode = "0x00000533",
+                    Name = "ERROR_ACCOUNT_DISABLED",
+                    SummaryVi = "Tài khoản trên Host đang bị vô hiệu hóa",
+                    RootCauseVi = "Hãy bật lại tài khoản trên Host, hoặc dùng tài khoản khác.",
+                    RecommendedPreset = FixPresetId.None
+                }
+            },
+            {
+                1385, new ErrorCodeInfo
+                {
+                    Code = 1385,
+                    HexCode = "0x00000569",
+                    Name = "ERROR_LOGON_TYPE_NOT_GRANTED",
+                    SummaryVi = "Tài khoản không được phép đăng nhập qua mạng",
+                    RootCauseVi = "Chính sách trên Host chặn tài khoản này vào từ mạng. Hãy dùng tài khoản share tạo ở mục 3 trên Host.",
+                    RecommendedPreset = FixPresetId.None
+                }
+            },
+            {
+                1398, new ErrorCodeInfo
+                {
+                    Code = 1398,
+                    HexCode = "0x00000576",
+                    Name = "ERROR_TIME_SKEW",
+                    SummaryVi = "Đồng hồ của hai máy lệch nhau quá nhiều",
+                    RootCauseVi = "Hãy chỉnh ngày giờ và múi giờ trên cả hai máy.",
+                    RecommendedPreset = FixPresetId.None
+                }
+            },
+            {
+                1909, new ErrorCodeInfo
+                {
+                    Code = 1909,
+                    HexCode = "0x00000775",
+                    Name = "ERROR_ACCOUNT_LOCKED_OUT",
+                    SummaryVi = "Tài khoản trên Host đang bị khóa do nhập sai mật khẩu nhiều lần",
+                    RootCauseVi = "Hãy bấm \"Mở khóa\" ở mục 3 trên Host, rồi lưu lại mật khẩu đúng ở máy này.",
+                    RecommendedPreset = FixPresetId.None
+                }
             }
         };
 
