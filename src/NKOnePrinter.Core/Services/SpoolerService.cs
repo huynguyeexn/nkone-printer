@@ -3,8 +3,10 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Net.Http;
 using System.Runtime.InteropServices;
 using System.ServiceProcess;
+using System.Threading.Tasks;
 using NKOnePrinter.Core.Models;
 using NKOnePrinter.Core.Native;
 
@@ -165,6 +167,96 @@ namespace NKOnePrinter.Core.Services
                 model.Health = CheckStatus.Error;
             }
             return model;
+        }
+
+        /// <summary>
+        /// Triggers a Windows Test Page on the target printer and traces job lifecycle for 8 seconds
+        /// on both Client Spooler and (optionally) P2P Host Spooler to detect Size=0 / stall issues.
+        /// </summary>
+        public async Task<OperationResult> SendTestPrintAndTraceAsync(
+            string printerName,
+            string optionalP2PHost = null,
+            int p2pPort = 19100,
+            string p2pPin = null,
+            Action<string> onLog = null)
+        {
+            if (string.IsNullOrWhiteSpace(printerName))
+                return OperationResult.Fail("Vui lòng nhập hoặc chọn tên máy in để in thử.");
+
+            if (onLog != null) onLog("Đang gửi lệnh In Trang Thử (Test Page) tới: " + printerName);
+            var proc = await ProcessRunner.RunAsync("rundll32.exe",
+                string.Format("printui.dll,PrintUIEntry /k /n \"{0}\"", printerName.Trim()), 15000);
+
+            bool sawClientJob = false;
+            bool sawStuckZeroSize = false;
+            bool sawHostJob = false;
+
+            for (int tick = 1; tick <= 6; tick++)
+            {
+                await Task.Delay(1200);
+                int jErr;
+                var clientJobs = WinSpoolNative.EnumerateJobs(printerName.Trim(), out jErr);
+                if (clientJobs.Count > 0)
+                {
+                    sawClientJob = true;
+                    foreach (var j in clientJobs)
+                    {
+                        if (j.IsSuspectedStuck) sawStuckZeroSize = true;
+                        if (onLog != null)
+                        {
+                            onLog(string.Format("[Client T+{0}s] Job #{1}: {2} | Status={3} | Size={4}B",
+                                tick, j.JobId, j.DocumentName, j.StatusText, j.SizeBytes));
+                        }
+                    }
+                }
+                else if (sawClientJob)
+                {
+                    if (onLog != null) onLog(string.Format("[Client T+{0}s] Hàng đợi Client đã trống (Job đã rời Client Spooler).", tick));
+                }
+
+                if (!string.IsNullOrWhiteSpace(optionalP2PHost) && !string.IsNullOrWhiteSpace(p2pPin))
+                {
+                    try
+                    {
+                        using (var http = new HttpClient { Timeout = TimeSpan.FromSeconds(2) })
+                        {
+                            http.DefaultRequestHeaders.Add("X-Pin", p2pPin.Trim());
+                            string url = string.Format("http://{0}:{1}/api/host-jobs", optionalP2PHost.Trim().TrimStart('\\'), p2pPort);
+                            var resp = await http.GetAsync(url);
+                            if (resp.IsSuccessStatusCode)
+                            {
+                                string body = await resp.Content.ReadAsStringAsync();
+                                var hostJobs = SimpleJson.Deserialize<List<PrintJobInfoModel>>(body);
+                                if (hostJobs != null && hostJobs.Count > 0)
+                                {
+                                    sawHostJob = true;
+                                    if (onLog != null)
+                                    {
+                                        onLog(string.Format("[Host P2P T+{0}s] Nhận thấy {1} job trên Host Spooler (Job #{2}, Status={3}, Size={4}B).",
+                                            tick, hostJobs.Count, hostJobs[0].JobId, hostJobs[0].StatusText, hostJobs[0].SizeBytes));
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    catch
+                    {
+                    }
+                }
+            }
+
+            if (sawStuckZeroSize)
+            {
+                return OperationResult.Fail("CẢNH BÁO: Lệnh in thử bị treo ở trạng thái Spooling/Error (Size = 0)! Kiểm tra lại Driver/CAPT hoặc Reset Spooler.");
+            }
+
+            string summary = string.Format("Đã gửi Test Page tới \"{0}\" (ExitCode={1}). ClientJob={2}{3}.",
+                printerName,
+                proc.ExitCode,
+                sawClientJob ? "Đã ghi nhận" : "Đã chuyển nhanh/Trống",
+                string.IsNullOrWhiteSpace(optionalP2PHost) ? string.Empty : (", HostP2PJob=" + (sawHostJob ? "Đã tới Host" : "Không thấy trên Host")));
+
+            return OperationResult.Ok(summary);
         }
     }
 }

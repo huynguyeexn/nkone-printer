@@ -161,6 +161,22 @@ namespace NKOnePrinter.Core.Services
                 RelatedPreset = FixPresetId.FixAllowInsecureGuestAuth
             });
 
+            // 9. SMB Signing (Windows 11 24H2 RequireSecuritySignature)
+            object smbSign = _registry.GetValue(KeyLanmanParams, "RequireSecuritySignature");
+            bool smbSignDisabled = smbSign != null && Convert.ToInt32(smbSign) == 0;
+            items.Add(new RegistryCheckItem
+            {
+                Id = "SMB_SIGNING_24H2",
+                Category = "Win11 24H2 / SMB Signing",
+                KeyPath = @"HKLM\" + KeyLanmanParams,
+                ValueName = "RequireSecuritySignature",
+                ExpectedValue = "0 (Tương thích Host Share Win7/10 cũ)",
+                ActualValue = smbSign == null ? "(Chưa đặt - Win11 24H2 mặc định 1)" : smbSign.ToString(),
+                Status = smbSignDisabled ? CheckStatus.Ok : CheckStatus.Warning,
+                Description = "Win11 24H2 bật bắt buộc SMB Signing gây mất kết nối tới Host Share cũ. Đặt = 0 để tương thích.",
+                RelatedPreset = FixPresetId.FixSmbSigningWin11
+            });
+
             return items;
         }
 
@@ -216,6 +232,11 @@ namespace NKOnePrinter.Core.Services
                         _registry.EnsureKey(KeyLanmanParams);
                         _registry.SetDwordValue(KeyLanmanParams, "AllowInsecureGuestAuth", 1);
                         return OperationResult.Ok("Đã bật AllowInsecureGuestAuth = 1 cho SMB Guest Share." + backupNote);
+
+                    case FixPresetId.FixSmbSigningWin11:
+                        _registry.EnsureKey(KeyLanmanParams);
+                        _registry.SetDwordValue(KeyLanmanParams, "RequireSecuritySignature", 0);
+                        return OperationResult.Ok("Đã tắt bắt buộc SMB Signing (RequireSecuritySignature = 0) cho Win11 24H2." + backupNote);
 
                     default:
                         return OperationResult.Fail("Preset không được hỗ trợ: " + preset);

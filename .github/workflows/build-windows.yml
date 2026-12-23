@@ -29,13 +29,14 @@ jobs:
       - name: Run Unit Tests
         run: dotnet test tests/NKOnePrinter.Tests/NKOnePrinter.Tests.csproj -c Release --no-build --verbosity normal
 
-      - name: Package Portable Artifact
+      - name: Package True Single-File Artifact
         shell: pwsh
         run: |
           $outDir = "dist/NKOnePrinterDoctor"
           New-Item -ItemType Directory -Path "$outDir/drivers" -Force | Out-Null
           New-Item -ItemType Directory -Path "$outDir/backups" -Force | Out-Null
-          Copy-Item "src/NKOnePrinter.App/bin/Release/net48/*" -Destination $outDir -Recurse -Force
+          # True Single-File: only NKOnePrinterDoctor.exe is required (NKOnePrinter.Core.dll is embedded inside)
+          Copy-Item "src/NKOnePrinter.App/bin/Release/net48/NKOnePrinterDoctor.exe" -Destination $outDir -Force
           Copy-Item "README.md" -Destination $outDir -Force
           Compress-Archive -Path "$outDir/*" -DestinationPath "dist/NKOnePrinterDoctor-win.zip" -Force
 

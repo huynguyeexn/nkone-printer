@@ -7,7 +7,6 @@ using System.Net.Http;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
-using Newtonsoft.Json;
 using NKOnePrinter.Core.Models;
 using NKOnePrinter.Core.Native;
 
@@ -175,7 +174,7 @@ namespace NKOnePrinter.Core.Services
         {
             response.StatusCode = statusCode;
             response.ContentType = "application/json; charset=utf-8";
-            byte[] data = Encoding.UTF8.GetBytes(JsonConvert.SerializeObject(payload));
+            byte[] data = Encoding.UTF8.GetBytes(SimpleJson.Serialize(payload));
             response.ContentLength64 = data.Length;
             using (Stream output = response.OutputStream)
             {
@@ -222,7 +221,7 @@ namespace NKOnePrinter.Core.Services
                         return Tuple.Create(OperationResult.Fail("Host từ chối kết nối (HTTP " + (int)resp.StatusCode + "): " + body), (HostSnapshot)null);
                     }
 
-                    var snapshot = JsonConvert.DeserializeObject<HostSnapshot>(body);
+                    var snapshot = SimpleJson.Deserialize<HostSnapshot>(body);
                     return Tuple.Create(OperationResult.Ok("Đã kết nối P2P thành công tới Host " + snapshot.MachineName + "!"), snapshot);
                 }
             }

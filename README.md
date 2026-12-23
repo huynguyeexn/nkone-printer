@@ -1,22 +1,31 @@
-# NKOne Printer Doctor
+# NKOne Printer Doctor v1.1
 
-Công cụ chẩn đoán, trace luồng giao tiếp Client ↔ Host và tự động sửa lỗi máy in share trong mạng LAN Windows (**Windows 7 SP1 / 8.1 / 10 / 11**), xây dựng bằng **C# / WPF (.NET Framework 4.8)**.
+Công cụ **True Single-File (1 file `.exe` duy nhất, ~250 KB, không cần DLL đi kèm)** giúp chẩn đoán, trace luồng giao tiếp Client ↔ Host và tự động sửa lỗi máy in share trong mạng LAN Windows (**Windows 7 SP1 / 8.1 / 10 / 11**), xây dựng bằng **C# / WPF (.NET Framework 4.8)**.
 
 ## Tính năng chính
-- **Trace 7 tầng (Client Mode) & P2P Live Trace (Host Mode)**:
+- **Trace 7 tầng (Client Mode), Test Print Live Job Tracer & P2P Live Trace (Host Mode)**:
   - Kiểm tra Registry cục bộ, Spooler, DNS/NetBIOS/Ping, TCP Port 445 (SMB) & 135 (RPC), Credential & SMB Session (`IPC$` / `print$`), Win32 `OpenPrinter` & Driver Compatibility.
-  - Hỗ trợ bật **Host Listener (`TCP 19100` + PIN 6 số)** trên máy chủ Share để đối chiếu chính sách RPC, kiến trúc driver và hàng đợi job theo thời gian thực giữa hai máy.
-- **Registry Audit & One-Click Fix (tự động Backup `.reg` + Rollback 1 chạm)**:
+  - Gửi trang in thử & theo dõi vòng đời job từ Client sang Host P2P để bắt lỗi kẹt `Size = 0`.
+  - Hỗ trợ bật **Host Listener (`TCP 19100` + PIN 6 số)** và **Host Auto-Setup Wizard** (tự fix `0x0000011b`, mở Firewall 445/135, sửa quyền NTFS `spool\PRINTERS`, tắt **USB Selective Suspend** chống máy in USB bị ngủ).
+- **Registry Audit, Ô Tra Cứu Mã Lỗi & One-Click Fix (tự động Backup `.reg` + Rollback 1 chạm)**:
   - Sửa lỗi `0x0000070d` (khôi phục `Environments\Windows x64`, `Drivers\Version-3`, `Print Processors\winprint`, `Monitors\Local Port`).
   - Sửa lỗi `0x0000011b` (`RpcAuthnLevelPrivacyEnabled = 0`).
+  - Sửa lỗi **SMB Signing Windows 11 24H2** (`RequireSecuritySignature = 0` / mã lỗi `0x00000040`, `0x00000032`).
   - Sửa lỗi `0x00000709` (Win11 22H2+ RPC over Named Pipes + nút khôi phục mặc định).
   - Sửa lỗi `0x00000bcb` (`RestrictDriverInstallationToAdministrators = 0`).
   - Sửa lỗi `Access Denied` / Guest SMB (`AllowInsecureGuestAuth = 1`).
-- **Credential Manager & SMB Session**: Xem/thêm/xóa Windows Credentials (`CredEnumerate`/`CredWrite`/`CredDelete`) và test login `\\Host\IPC$`.
-- **Driver Inspector & Manual Add Driver**: Quét driver hiện có (x64/x86), tự parse file `.inf` (lấy danh sách Model), duyệt kho driver nội bộ (`.\drivers\` hoặc UNC share), cài bằng `pnputil` + `printui.dll`.
-- **Manual Add Printer (3 chế độ)**: SMB Share (`\\Host\Share`), Local Port Fallback (`\\Host\Share` — đặc trị Canon LBP2900 khi Point & Print lỗi), và Standard TCP/IP Port.
-- **Spooler, System Health & Canon CAPT Helper**: Phát hiện job kẹt `Size = 0`, dọn sạch `spool\PRINTERS` và cache driver, kiểm tra `localspl.dll`/`winprint.dll`, Services, Firewall, Event Log `PrintService/Operational`, chạy `sfc /scannow`, và hỗ trợ Canon CAPT Status Monitor.
-- **Xuất báo cáo sự cố**: Xuất `.md` hoặc `.txt` đầy đủ cho hồ sơ IT Support.
+- **Quét mạng LAN (LAN Discovery) & Hồ sơ máy in công ty (`printers.json`)**:
+  - Tự nhận dải mạng `/24`, quét nhanh cổng `445` (Windows Share Host + tự liệt kê máy in đang Share) và `9100` (máy in IP).
+  - Đọc `printers.json` cục bộ hoặc từ UNC share, hỗ trợ cài hàng loạt 1 chạm (tự cài `.inf` đi kèm nếu máy chưa có driver).
+- **Driver Inspector, Manual Add Driver & Gỡ Driver Cứng Đầu**: Quét driver hiện có (x64/x86), tự parse file `.inf`, duyệt kho `.\drivers\` / UNC, cài bằng `pnputil` + `printui.dll`, và **Force Remove Driver** ("Driver is in use").
+- **Manual Add Printer (3 chế độ) & Chuyển đổi WSD Port → TCP/IP**: SMB Share, Local Port Fallback (`\\Host\Share` đặc trị Canon LBP2900), Standard TCP/IP, và chuyển máy in dùng cổng `WSD` sang TCP/IP cố định để trị lỗi *Printer Offline*.
+- **Chế độ CLI / Silent Mode** (không mở GUI, trả exit code `0`/`1` cho GPO/PsExec/`.bat`):
+  ```powershell
+  NKOnePrinterDoctor.exe --fix-070d --silent
+  NKOnePrinterDoctor.exe --trace "\\YN-SHICB-RUANSX\Canon LBP2900" --export report.md
+  NKOnePrinterDoctor.exe --install-profile "Kế toán" --silent
+  NKOnePrinterDoctor.exe --help
+  ```
 
 ## Build trên Windows
 Yêu cầu: [.NET 8 SDK](https://dotnet.microsoft.com/download) hoặc Visual Studio 2022 (có .NET Framework 4.8 targeting pack).

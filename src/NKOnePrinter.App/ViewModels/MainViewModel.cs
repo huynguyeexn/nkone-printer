@@ -4,6 +4,7 @@ using System.ComponentModel;
 using System.IO;
 using System.Linq;
 using System.Runtime.CompilerServices;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Input;
@@ -30,6 +31,12 @@ namespace NKOnePrinter.App.ViewModels
         private readonly P2PTraceHostService _p2pHost;
         private readonly P2PTraceClientService _p2pClient;
         private readonly ReportExportService _reportService;
+        private readonly WsdPortMigrationService _wsdService;
+        private readonly LanDiscoveryService _lanService;
+        private readonly PrinterProfileService _profileService;
+        private readonly HostSetupService _hostSetupService;
+
+        private CancellationTokenSource _lanScanCts;
 
         public MainViewModel()
         {
@@ -46,6 +53,10 @@ namespace NKOnePrinter.App.ViewModels
             _p2pHost = new P2PTraceHostService(_registryProvider, _spoolerService, _healthService);
             _p2pClient = new P2PTraceClientService(_registryProvider);
             _reportService = new ReportExportService();
+            _wsdService = new WsdPortMigrationService();
+            _lanService = new LanDiscoveryService();
+            _profileService = new PrinterProfileService(_driverService, _printerProvision);
+            _hostSetupService = new HostSetupService(_registryAudit, _spoolerService);
 
             TraceSteps = new ObservableCollection<TraceStepResult>();
             RegistryChecks = new ObservableCollection<RegistryCheckItem>();
@@ -59,12 +70,17 @@ namespace NKOnePrinter.App.ViewModels
             PrintEvents = new ObservableCollection<EventLogEntryModel>();
             P2PComparisons = new ObservableCollection<P2PComparisonItem>();
             HostSharedPrinters = new ObservableCollection<PrinterInfoModel>();
+            WsdPrinters = new ObservableCollection<WsdPrinterItem>();
+            DiscoveredDevices = new ObservableCollection<LanDiscoveredDevice>();
+            OfficeProfiles = new ObservableCollection<PrinterProfileEntry>();
             ActionLogs = new ObservableCollection<string>();
 
             TargetUncPath = @"\\YN-SHICB-RUANSX\Canon LBP2900";
             TcpPortNumber = 9100;
             P2PPort = 19100;
-            StatusBanner = "Sẵn sàng — NKOne Printer Doctor (Quyền Administrator)";
+            LanSubnetPrefix = LanDiscoveryService.DetectLocalSubnetPrefix();
+            ProfileFilePath = PrinterProfileService.DefaultProfilePath;
+            StatusBanner = "Sẵn sàng — NKOne Printer Doctor v1.1 (True Single-File • Admin)";
 
             InitCommands();
             RefreshInitialData();
@@ -83,44 +99,31 @@ namespace NKOnePrinter.App.ViewModels
         public ObservableCollection<EventLogEntryModel> PrintEvents { get; private set; }
         public ObservableCollection<P2PComparisonItem> P2PComparisons { get; private set; }
         public ObservableCollection<PrinterInfoModel> HostSharedPrinters { get; private set; }
+        public ObservableCollection<WsdPrinterItem> WsdPrinters { get; private set; }
+        public ObservableCollection<LanDiscoveredDevice> DiscoveredDevices { get; private set; }
+        public ObservableCollection<PrinterProfileEntry> OfficeProfiles { get; private set; }
         public ObservableCollection<string> ActionLogs { get; private set; }
         #endregion
 
         #region Bound Properties
         private bool _isBusy;
-        public bool IsBusy
-        {
-            get { return _isBusy; }
-            set { _isBusy = value; OnPropertyChanged(); }
-        }
+        public bool IsBusy { get { return _isBusy; } set { _isBusy = value; OnPropertyChanged(); } }
 
         private string _statusBanner;
-        public string StatusBanner
-        {
-            get { return _statusBanner; }
-            set { _statusBanner = value; OnPropertyChanged(); }
-        }
+        public string StatusBanner { get { return _statusBanner; } set { _statusBanner = value; OnPropertyChanged(); } }
+
+        // Error Code Quick Search
+        private string _errorSearchQuery;
+        public string ErrorSearchQuery { get { return _errorSearchQuery; } set { _errorSearchQuery = value; OnPropertyChanged(); } }
 
         private string _targetUncPath;
-        public string TargetUncPath
-        {
-            get { return _targetUncPath; }
-            set { _targetUncPath = value; OnPropertyChanged(); }
-        }
+        public string TargetUncPath { get { return _targetUncPath; } set { _targetUncPath = value; OnPropertyChanged(); } }
 
         private TraceStepResult _selectedTraceStep;
-        public TraceStepResult SelectedTraceStep
-        {
-            get { return _selectedTraceStep; }
-            set { _selectedTraceStep = value; OnPropertyChanged(); }
-        }
+        public TraceStepResult SelectedTraceStep { get { return _selectedTraceStep; } set { _selectedTraceStep = value; OnPropertyChanged(); } }
 
         private BackupRecord _selectedBackup;
-        public BackupRecord SelectedBackup
-        {
-            get { return _selectedBackup; }
-            set { _selectedBackup = value; OnPropertyChanged(); }
-        }
+        public BackupRecord SelectedBackup { get { return _selectedBackup; } set { _selectedBackup = value; OnPropertyChanged(); } }
 
         // Credentials
         private string _credHost;
@@ -154,8 +157,10 @@ namespace NKOnePrinter.App.ViewModels
         }
         private InfDriverModelEntry _selectedInfModel;
         public InfDriverModelEntry SelectedInfModel { get { return _selectedInfModel; } set { _selectedInfModel = value; OnPropertyChanged(); } }
+        private DriverInfoModel _selectedInstalledDriver;
+        public DriverInfoModel SelectedInstalledDriver { get { return _selectedInstalledDriver; } set { _selectedInstalledDriver = value; OnPropertyChanged(); } }
 
-        // Manual Add Printer
+        // Manual Add Printer & WSD Migration
         private string _addSmbPath;
         public string AddSmbPath { get { return _addSmbPath; } set { _addSmbPath = value; OnPropertyChanged(); } }
         private string _localPortPrinterName;
@@ -170,6 +175,21 @@ namespace NKOnePrinter.App.ViewModels
         public int TcpPortNumber { get { return _tcpPortNumber; } set { _tcpPortNumber = value; OnPropertyChanged(); } }
         private DriverInfoModel _selectedDriverForAdd;
         public DriverInfoModel SelectedDriverForAdd { get { return _selectedDriverForAdd; } set { _selectedDriverForAdd = value; OnPropertyChanged(); } }
+
+        private WsdPrinterItem _selectedWsdPrinter;
+        public WsdPrinterItem SelectedWsdPrinter
+        {
+            get { return _selectedWsdPrinter; }
+            set
+            {
+                _selectedWsdPrinter = value;
+                OnPropertyChanged();
+                if (value != null && !string.IsNullOrEmpty(value.ResolvedIp))
+                    WsdTargetIp = value.ResolvedIp;
+            }
+        }
+        private string _wsdTargetIp;
+        public string WsdTargetIp { get { return _wsdTargetIp; } set { _wsdTargetIp = value; OnPropertyChanged(); } }
 
         // Spooler & System Health & CAPT
         private string _spoolerSummary;
@@ -194,11 +214,24 @@ namespace NKOnePrinter.App.ViewModels
         public string P2PTargetHost { get { return _p2pTargetHost; } set { _p2pTargetHost = value; OnPropertyChanged(); } }
         private string _p2pTargetPin;
         public string P2PTargetPin { get { return _p2pTargetPin; } set { _p2pTargetPin = value; OnPropertyChanged(); } }
+
+        // LAN Discovery & Office Profiles
+        private string _lanSubnetPrefix;
+        public string LanSubnetPrefix { get { return _lanSubnetPrefix; } set { _lanSubnetPrefix = value; OnPropertyChanged(); } }
+        private string _lanScanProgressText;
+        public string LanScanProgressText { get { return _lanScanProgressText; } set { _lanScanProgressText = value; OnPropertyChanged(); } }
+        private LanDiscoveredDevice _selectedLanDevice;
+        public LanDiscoveredDevice SelectedLanDevice { get { return _selectedLanDevice; } set { _selectedLanDevice = value; OnPropertyChanged(); } }
+        private string _profileFilePath;
+        public string ProfileFilePath { get { return _profileFilePath; } set { _profileFilePath = value; OnPropertyChanged(); } }
         #endregion
 
         #region Commands
+        public ICommand SearchErrorCodeCommand { get; private set; }
         public ICommand RunFullTraceCommand { get; private set; }
+        public ICommand SendTestPrintTraceCommand { get; private set; }
         public ICommand ApplyRecommendedTraceFixCommand { get; private set; }
+
         public ICommand RefreshRegistryCommand { get; private set; }
         public ICommand ApplyPresetCommand { get; private set; }
         public ICommand CreateManualBackupCommand { get; private set; }
@@ -213,10 +246,13 @@ namespace NKOnePrinter.App.ViewModels
         public ICommand BrowseInfCommand { get; private set; }
         public ICommand ScanCatalogCommand { get; private set; }
         public ICommand InstallDriverCommand { get; private set; }
+        public ICommand ForceRemoveDriverCommand { get; private set; }
 
         public ICommand AddSmbPrinterCommand { get; private set; }
         public ICommand AddLocalPortPrinterCommand { get; private set; }
         public ICommand AddTcpIpPrinterCommand { get; private set; }
+        public ICommand RefreshWsdPrintersCommand { get; private set; }
+        public ICommand MigrateWsdToTcpIpCommand { get; private set; }
 
         public ICommand RefreshSpoolerAndHealthCommand { get; private set; }
         public ICommand CancelSelectedJobCommand { get; private set; }
@@ -227,27 +263,34 @@ namespace NKOnePrinter.App.ViewModels
 
         public ICommand ToggleHostListenerCommand { get; private set; }
         public ICommand ConnectP2PClientCommand { get; private set; }
+        public ICommand RunHostAutoSetupCommand { get; private set; }
+        public ICommand DisableUsbSuspendCommand { get; private set; }
         public ICommand ExportReportCommand { get; private set; }
+
+        public ICommand ScanLanCommand { get; private set; }
+        public ICommand UseDiscoveredDeviceCommand { get; private set; }
+        public ICommand LoadProfilesCommand { get; private set; }
+        public ICommand CreateSampleProfilesCommand { get; private set; }
+        public ICommand InstallSelectedProfilesCommand { get; private set; }
         #endregion
 
         private void InitCommands()
         {
+            SearchErrorCodeCommand = new RelayCommand(SearchErrorCode);
             RunFullTraceCommand = new RelayCommand(async () => await RunFullTraceAsync());
+            SendTestPrintTraceCommand = new RelayCommand(async () => await SendTestPrintAndTraceAsync());
             ApplyRecommendedTraceFixCommand = new RelayCommand(() =>
             {
                 if (SelectedTraceStep != null && SelectedTraceStep.RecommendedFix != FixPresetId.None)
-                {
                     ExecuteRegistryPreset(SelectedTraceStep.RecommendedFix);
-                }
             });
+
             RefreshRegistryCommand = new RelayCommand(RefreshRegistry);
             ApplyPresetCommand = new RelayCommand(param =>
             {
                 FixPresetId preset;
                 if (param != null && Enum.TryParse(param.ToString(), out preset))
-                {
                     ExecuteRegistryPreset(preset);
-                }
             });
             CreateManualBackupCommand = new RelayCommand(() =>
             {
@@ -258,84 +301,96 @@ namespace NKOnePrinter.App.ViewModels
             RestoreBackupCommand = new RelayCommand(() =>
             {
                 if (SelectedBackup == null) return;
-                var res = _backupService.RestoreBackup(SelectedBackup);
-                NotifyResult(res);
+                NotifyResult(_backupService.RestoreBackup(SelectedBackup));
                 RefreshRegistry();
             });
 
             RefreshCredentialsCommand = new RelayCommand(RefreshCredentials);
             SaveCredentialCommand = new RelayCommand(() =>
             {
-                var res = _credentialService.SaveCredential(CredHost, CredUser, CredPassword);
-                NotifyResult(res);
+                NotifyResult(_credentialService.SaveCredential(CredHost, CredUser, CredPassword));
                 RefreshCredentials();
             });
             DeleteCredentialCommand = new RelayCommand(() =>
             {
                 if (SelectedCredential == null) return;
-                var res = _credentialService.DeleteCredential(SelectedCredential.TargetName);
-                NotifyResult(res);
+                NotifyResult(_credentialService.DeleteCredential(SelectedCredential.TargetName));
                 RefreshCredentials();
             });
-            TestSmbLoginCommand = new RelayCommand(() =>
-            {
-                var res = _credentialService.TestSmbLogin(CredHost, CredUser, CredPassword);
-                NotifyResult(res);
-            });
+            TestSmbLoginCommand = new RelayCommand(() => NotifyResult(_credentialService.TestSmbLogin(CredHost, CredUser, CredPassword)));
 
             RefreshDriversCommand = new RelayCommand(RefreshDrivers);
             BrowseInfCommand = new RelayCommand(BrowseInfFile);
             ScanCatalogCommand = new RelayCommand(RefreshDriverCatalog);
             InstallDriverCommand = new RelayCommand(async () => await InstallSelectedDriverAsync());
+            ForceRemoveDriverCommand = new RelayCommand(async () => await ForceRemoveSelectedDriverAsync());
 
-            AddSmbPrinterCommand = new RelayCommand(() =>
-            {
-                var res = _printerProvision.AddSmbSharePrinter(AddSmbPath);
-                NotifyResult(res);
-            });
+            AddSmbPrinterCommand = new RelayCommand(() => NotifyResult(_printerProvision.AddSmbSharePrinter(AddSmbPath)));
             AddLocalPortPrinterCommand = new RelayCommand(() =>
             {
                 string drv = SelectedDriverForAdd != null ? SelectedDriverForAdd.Name : string.Empty;
-                var res = _printerProvision.AddLocalPortSharePrinter(LocalPortPrinterName, LocalPortUncName, drv);
-                NotifyResult(res);
+                NotifyResult(_printerProvision.AddLocalPortSharePrinter(LocalPortPrinterName, LocalPortUncName, drv));
             });
             AddTcpIpPrinterCommand = new RelayCommand(() =>
             {
                 string drv = SelectedDriverForAdd != null ? SelectedDriverForAdd.Name : string.Empty;
-                var res = _printerProvision.AddTcpIpPrinter(TcpPrinterName, TcpIpAddress, TcpPortNumber, drv);
-                NotifyResult(res);
+                NotifyResult(_printerProvision.AddTcpIpPrinter(TcpPrinterName, TcpIpAddress, TcpPortNumber, drv));
+            });
+            RefreshWsdPrintersCommand = new RelayCommand(RefreshWsdPrinters);
+            MigrateWsdToTcpIpCommand = new RelayCommand(() =>
+            {
+                if (SelectedWsdPrinter == null) return;
+                NotifyResult(_wsdService.MigrateWsdPrinterToTcpIp(SelectedWsdPrinter.PrinterName, WsdTargetIp, 9100));
+                RefreshWsdPrinters();
             });
 
             RefreshSpoolerAndHealthCommand = new RelayCommand(RefreshSpoolerAndHealth);
             CancelSelectedJobCommand = new RelayCommand(() =>
             {
                 if (SelectedPrintJob == null) return;
-                var res = _spoolerService.CancelJob(SelectedPrintJob.PrinterName, SelectedPrintJob.JobId);
-                NotifyResult(res);
+                NotifyResult(_spoolerService.CancelJob(SelectedPrintJob.PrinterName, SelectedPrintJob.JobId));
                 RefreshSpoolerAndHealth();
             });
             RestartSpoolerCommand = new RelayCommand(() =>
             {
-                var res = _spoolerService.RestartSpooler();
-                NotifyResult(res);
+                NotifyResult(_spoolerService.RestartSpooler());
                 RefreshSpoolerAndHealth();
             });
             ResetSpoolerCommand = new RelayCommand(() =>
             {
-                var res = _spoolerService.ResetSpoolerAndClearQueue(ClearDriverCacheOnReset);
-                NotifyResult(res);
+                NotifyResult(_spoolerService.ResetSpoolerAndClearQueue(ClearDriverCacheOnReset));
                 RefreshSpoolerAndHealth();
             });
-            RestartCaptCommand = new RelayCommand(() =>
-            {
-                var res = _captService.RestartCaptStatusMonitorProcesses();
-                NotifyResult(res);
-            });
+            RestartCaptCommand = new RelayCommand(() => NotifyResult(_captService.RestartCaptStatusMonitorProcesses()));
             RunSfcCommand = new RelayCommand(async () => await RunSfcScanAsync());
 
             ToggleHostListenerCommand = new RelayCommand(ToggleHostListener);
             ConnectP2PClientCommand = new RelayCommand(async () => await ConnectP2PAsync());
+            RunHostAutoSetupCommand = new RelayCommand(async () => await RunHostAutoSetupAsync());
+            DisableUsbSuspendCommand = new RelayCommand(() => NotifyResult(_hostSetupService.DisableUsbSelectiveSuspend()));
             ExportReportCommand = new RelayCommand(ExportReport);
+
+            ScanLanCommand = new RelayCommand(async () => await ScanLanAsync());
+            UseDiscoveredDeviceCommand = new RelayCommand(() =>
+            {
+                if (SelectedLanDevice == null) return;
+                TargetUncPath = SelectedLanDevice.SuggestedTargetPath;
+                AddSmbPath = SelectedLanDevice.SuggestedTargetPath;
+                LocalPortUncName = SelectedLanDevice.SuggestedTargetPath;
+                CredHost = SelectedLanDevice.IpAddress;
+                P2PTargetHost = SelectedLanDevice.IpAddress;
+                StatusBanner = "Đã chọn mục tiêu: " + SelectedLanDevice.SuggestedTargetPath + " — chuyển sang Tab 1 để Trace.";
+            });
+            LoadProfilesCommand = new RelayCommand(LoadOfficeProfiles);
+            CreateSampleProfilesCommand = new RelayCommand(() =>
+            {
+                var samples = _profileService.CreateSampleProfiles(ProfileFilePath);
+                OfficeProfiles.Clear();
+                foreach (var s in samples) OfficeProfiles.Add(s);
+                StatusBanner = "Đã tạo file mẫu printers.json tại " + ProfileFilePath;
+                Log(StatusBanner);
+            });
+            InstallSelectedProfilesCommand = new RelayCommand(async () => await InstallSelectedProfilesAsync());
         }
 
         private void RefreshInitialData()
@@ -346,6 +401,8 @@ namespace NKOnePrinter.App.ViewModels
             RefreshDrivers();
             RefreshDriverCatalog();
             RefreshSpoolerAndHealth();
+            RefreshWsdPrinters();
+            LoadOfficeProfiles();
 
             string host;
             string share;
@@ -355,6 +412,40 @@ namespace NKOnePrinter.App.ViewModels
             AddSmbPath = TargetUncPath;
             LocalPortUncName = TargetUncPath;
             LocalPortPrinterName = string.IsNullOrEmpty(share) ? "Canon LBP2900 (Local Port)" : share + " (Local Port)";
+        }
+
+        private void SearchErrorCode()
+        {
+            if (string.IsNullOrWhiteSpace(ErrorSearchQuery))
+            {
+                MessageBox.Show("Nhập mã lỗi cần tra cứu (ví dụ: 0x0000070d, 0x0000011b, 0x00000709, 0x00000040, 24H2).",
+                    "Tra cứu mã lỗi", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            var info = ErrorCodeCatalog.Search(ErrorSearchQuery);
+            if (info == null)
+            {
+                MessageBox.Show("Không tìm thấy mã lỗi khớp với: " + ErrorSearchQuery, "Tra cứu mã lỗi", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            string msg = string.Format("Mã lỗi: {0} ({1})\n\nTóm tắt: {2}\n\nNguyên nhân gốc: {3}",
+                info.HexCode, info.Name, info.SummaryVi, info.RootCauseVi);
+
+            if (info.RecommendedPreset != FixPresetId.None)
+            {
+                msg += "\n\nBạn có muốn áp dụng bản sửa lỗi đề xuất (" + info.RecommendedPreset + ") ngay bây giờ không?";
+                var ans = MessageBox.Show(msg, "Kết quả tra cứu mã lỗi", MessageBoxButton.YesNo, MessageBoxImage.Question);
+                if (ans == MessageBoxResult.Yes)
+                {
+                    ExecuteRegistryPreset(info.RecommendedPreset);
+                }
+            }
+            else
+            {
+                MessageBox.Show(msg, "Kết quả tra cứu mã lỗi", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
         }
 
         private async Task RunFullTraceAsync()
@@ -367,16 +458,33 @@ namespace NKOnePrinter.App.ViewModels
 
             try
             {
-                await _networkTrace.RunFullClientTraceAsync(TargetUncPath, step =>
-                {
-                    Dispatch(() => TraceSteps.Add(step));
-                });
-
+                await _networkTrace.RunFullClientTraceAsync(TargetUncPath, step => Dispatch(() => TraceSteps.Add(step)));
                 int errCount = TraceSteps.Count(s => s.Status == CheckStatus.Error);
                 StatusBanner = errCount > 0
                     ? string.Format("Trace hoàn tất: Phát hiện {0} lỗi cần xử lý!", errCount)
                     : "Trace hoàn tất: Tất cả các tầng kiểm tra đều ổn định.";
                 Log(StatusBanner);
+            }
+            finally
+            {
+                IsBusy = false;
+            }
+        }
+
+        private async Task SendTestPrintAndTraceAsync()
+        {
+            if (IsBusy) return;
+            IsBusy = true;
+            StatusBanner = "Đang gửi Test Page & theo dõi vòng đời Job...";
+            try
+            {
+                var res = await _spoolerService.SendTestPrintAndTraceAsync(
+                    TargetUncPath,
+                    P2PTargetHost,
+                    P2PPort,
+                    P2PTargetPin,
+                    line => Dispatch(() => Log("[TEST PRINT] " + line)));
+                NotifyResult(res);
             }
             finally
             {
@@ -390,8 +498,7 @@ namespace NKOnePrinter.App.ViewModels
             NotifyResult(res);
             if (res.Success)
             {
-                var restart = _spoolerService.RestartSpooler();
-                Log(restart.Message);
+                Log(_spoolerService.RestartSpooler().Message);
             }
             RefreshRegistry();
             RefreshBackups();
@@ -400,57 +507,39 @@ namespace NKOnePrinter.App.ViewModels
         private void RefreshRegistry()
         {
             RegistryChecks.Clear();
-            foreach (var item in _registryAudit.AuditAll())
-            {
-                RegistryChecks.Add(item);
-            }
+            foreach (var item in _registryAudit.AuditAll()) RegistryChecks.Add(item);
         }
 
         private void RefreshBackups()
         {
             Backups.Clear();
-            foreach (var b in _backupService.ListBackups())
-            {
-                Backups.Add(b);
-            }
+            foreach (var b in _backupService.ListBackups()) Backups.Add(b);
         }
 
         private void RefreshCredentials()
         {
             Credentials.Clear();
-            foreach (var c in _credentialService.ListCredentials())
-            {
-                Credentials.Add(c);
-            }
+            foreach (var c in _credentialService.ListCredentials()) Credentials.Add(c);
         }
 
         private void RefreshDrivers()
         {
             InstalledDrivers.Clear();
             int err;
-            var drivers = _driverService.ListInstalledDrivers(out err);
-            foreach (var d in drivers)
-            {
-                InstalledDrivers.Add(d);
-            }
+            foreach (var d in _driverService.ListInstalledDrivers(out err)) InstalledDrivers.Add(d);
             if (err != 0)
             {
                 var info = ErrorCodeCatalog.Lookup(err);
                 Log(string.Format("[CẢNH BÁO] Liệt kê Driver gặp lỗi {0}: {1}", info.HexCode, info.SummaryVi));
             }
             if (SelectedDriverForAdd == null && InstalledDrivers.Count > 0)
-            {
                 SelectedDriverForAdd = InstalledDrivers[0];
-            }
         }
 
         private void RefreshDriverCatalog()
         {
             DriverCatalog.Clear();
-            foreach (var entry in _driverService.ScanDriverCatalog(CustomDriverCatalogPath))
-            {
-                DriverCatalog.Add(entry);
-            }
+            foreach (var entry in _driverService.ScanDriverCatalog(CustomDriverCatalogPath)) DriverCatalog.Add(entry);
         }
 
         private void BrowseInfFile()
@@ -477,11 +566,7 @@ namespace NKOnePrinter.App.ViewModels
                 Log("[INF] " + parsed.ErrorMessage);
                 return;
             }
-
-            foreach (var m in parsed.Models)
-            {
-                InfModels.Add(m);
-            }
+            foreach (var m in parsed.Models) InfModels.Add(m);
             if (InfModels.Count > 0)
             {
                 SelectedInfModel = InfModels[0];
@@ -501,10 +586,39 @@ namespace NKOnePrinter.App.ViewModels
                 NotifyResult(res);
                 RefreshDrivers();
             }
-            finally
+            finally { IsBusy = false; }
+        }
+
+        private async Task ForceRemoveSelectedDriverAsync()
+        {
+            if (IsBusy || SelectedInstalledDriver == null) return;
+            var confirm = MessageBox.Show(
+                string.Format("Xác nhận Gỡ Driver cứng đầu:\n- Driver: {0}\n- Kiến trúc: {1}\n\nThao tác này sẽ gỡ các máy in cục bộ đang gắn với driver này và khởi động lại Print Spooler. Tiếp tục?",
+                    SelectedInstalledDriver.Name, SelectedInstalledDriver.Environment),
+                "Xác nhận Force Remove Driver",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Warning);
+
+            if (confirm != MessageBoxResult.Yes) return;
+
+            IsBusy = true;
+            try
             {
-                IsBusy = false;
+                var res = await _driverService.ForceRemoveDriverAsync(
+                    SelectedInstalledDriver.Name,
+                    SelectedInstalledDriver.Environment,
+                    _spoolerService,
+                    line => Dispatch(() => Log("[FORCE-DEL] " + line)));
+                NotifyResult(res);
+                RefreshDrivers();
             }
+            finally { IsBusy = false; }
+        }
+
+        private void RefreshWsdPrinters()
+        {
+            WsdPrinters.Clear();
+            foreach (var w in _wsdService.DetectWsdPrinters()) WsdPrinters.Add(w);
         }
 
         private void RefreshSpoolerAndHealth()
@@ -514,10 +628,7 @@ namespace NKOnePrinter.App.ViewModels
                 metrics.Status, metrics.StartType, metrics.ProcessId, metrics.WorkingSetMb);
 
             PrintJobs.Clear();
-            foreach (var job in _spoolerService.ListAllPrintJobs())
-            {
-                PrintJobs.Add(job);
-            }
+            foreach (var job in _spoolerService.ListAllPrintJobs()) PrintJobs.Add(job);
 
             var health = _healthService.InspectSystemHealth();
             SystemHealthSummary = string.Format("localspl.dll: {0} | winprint.dll: {1} | Firewall 445: {2} | Firewall 135: {3}",
@@ -550,10 +661,7 @@ namespace NKOnePrinter.App.ViewModels
                 StatusBanner = res.ExitCode == 0 ? "sfc /scannow hoàn tất." : "sfc /scannow kết thúc với mã " + res.ExitCode;
                 Log(StatusBanner);
             }
-            finally
-            {
-                IsBusy = false;
-            }
+            finally { IsBusy = false; }
         }
 
         private void ToggleHostListener()
@@ -593,21 +701,102 @@ namespace NKOnePrinter.App.ViewModels
                 NotifyResult(tuple.Item1);
                 if (tuple.Item1.Success && tuple.Item2 != null)
                 {
-                    foreach (var cmp in _p2pClient.CompareClientAndHost(tuple.Item2))
-                    {
-                        P2PComparisons.Add(cmp);
-                    }
+                    foreach (var cmp in _p2pClient.CompareClientAndHost(tuple.Item2)) P2PComparisons.Add(cmp);
                     HostSharedPrinters.Clear();
-                    foreach (var p in tuple.Item2.SharedPrinters)
-                    {
-                        HostSharedPrinters.Add(p);
-                    }
+                    foreach (var p in tuple.Item2.SharedPrinters) HostSharedPrinters.Add(p);
                 }
             }
-            finally
+            finally { IsBusy = false; }
+        }
+
+        private async Task RunHostAutoSetupAsync()
+        {
+            if (IsBusy) return;
+            var confirm = MessageBox.Show(
+                "Host Auto-Setup Wizard sẽ thực hiện 5 thao tác trên máy chủ Share này:\n" +
+                "1. Tự động Backup Registry & đặt RpcAuthnLevelPrivacyEnabled = 0 (Fix 0x0000011b)\n" +
+                "2. Mở Windows Firewall cho SMB (445) & RPC (135)\n" +
+                "3. Sửa quyền NTFS thư mục spool\\PRINTERS\n" +
+                "4. Tắt USB Selective Suspend (chống mất kết nối máy in USB)\n" +
+                "5. Khởi động lại Print Spooler\n\nBạn có muốn tiếp tục?",
+                "Xác nhận Host Auto-Setup Wizard",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Question);
+
+            if (confirm != MessageBoxResult.Yes) return;
+
+            IsBusy = true;
+            try
             {
-                IsBusy = false;
+                var res = await _hostSetupService.RunHostAutoSetupAsync(line => Dispatch(() => Log("[HOST-SETUP] " + line)));
+                NotifyResult(res);
+                RefreshRegistry();
+                RefreshBackups();
             }
+            finally { IsBusy = false; }
+        }
+
+        private async Task ScanLanAsync()
+        {
+            if (IsBusy) return;
+            IsBusy = true;
+            DiscoveredDevices.Clear();
+            _lanScanCts = new CancellationTokenSource();
+            LanScanProgressText = "Đang quét dải " + LanSubnetPrefix + ".1-254...";
+            Log(LanScanProgressText);
+
+            try
+            {
+                await _lanService.ScanSubnetAsync(
+                    LanSubnetPrefix,
+                    dev => Dispatch(() => DiscoveredDevices.Add(dev)),
+                    (done, total) => Dispatch(() => LanScanProgressText = string.Format("Đang quét: {0}/{1} IP ({2} thiết bị tìm thấy)", done, total, DiscoveredDevices.Count)),
+                    _lanScanCts.Token);
+
+                LanScanProgressText = string.Format("Quét hoàn tất: Tìm thấy {0} máy chủ Share / máy in IP.", DiscoveredDevices.Count);
+                StatusBanner = LanScanProgressText;
+                Log(LanScanProgressText);
+            }
+            finally { IsBusy = false; }
+        }
+
+        private void LoadOfficeProfiles()
+        {
+            OfficeProfiles.Clear();
+            try
+            {
+                foreach (var p in _profileService.LoadProfiles(ProfileFilePath)) OfficeProfiles.Add(p);
+            }
+            catch (Exception ex)
+            {
+                Log("[PROFILE] Lỗi đọc printers.json: " + ex.Message);
+            }
+        }
+
+        private async Task InstallSelectedProfilesAsync()
+        {
+            if (IsBusy) return;
+            var selected = OfficeProfiles.Where(p => p.IsSelected).ToList();
+            if (selected.Count == 0)
+            {
+                StatusBanner = "Vui lòng tick chọn ít nhất 1 máy in trong danh sách hồ sơ để cài đặt.";
+                return;
+            }
+
+            IsBusy = true;
+            try
+            {
+                int ok = 0;
+                foreach (var entry in selected)
+                {
+                    StatusBanner = "Đang cài hồ sơ: " + entry.DisplayName + "...";
+                    var res = await _profileService.InstallProfileEntryAsync(entry, ProfileFilePath, line => Dispatch(() => Log("[PROFILE] " + line)));
+                    NotifyResult(res);
+                    if (res.Success) ok++;
+                }
+                StatusBanner = string.Format("Hoàn tất cài hàng loạt: {0}/{1} máy in thành công.", ok, selected.Count);
+            }
+            finally { IsBusy = false; }
         }
 
         private void ExportReport()
@@ -620,8 +809,7 @@ namespace NKOnePrinter.App.ViewModels
             };
             if (dlg.ShowDialog() == true)
             {
-                string content = _reportService.BuildMarkdownReport(
-                    TargetUncPath, TraceSteps, RegistryChecks, P2PComparisons, ActionLogs);
+                string content = _reportService.BuildMarkdownReport(TargetUncPath, TraceSteps, RegistryChecks, P2PComparisons, ActionLogs);
                 _reportService.SaveReport(dlg.FileName, content);
                 StatusBanner = "Đã xuất báo cáo tới " + dlg.FileName;
                 Log(StatusBanner);
@@ -638,26 +826,20 @@ namespace NKOnePrinter.App.ViewModels
         private void Log(string message)
         {
             ActionLogs.Insert(0, string.Format("[{0:HH:mm:ss}] {1}", DateTime.Now, message));
-            if (ActionLogs.Count > 300)
-            {
-                ActionLogs.RemoveAt(ActionLogs.Count - 1);
-            }
+            if (ActionLogs.Count > 300) ActionLogs.RemoveAt(ActionLogs.Count - 1);
         }
 
         private static void Dispatch(Action action)
         {
             if (Application.Current != null && Application.Current.Dispatcher != null)
-            {
                 Application.Current.Dispatcher.Invoke(action);
-            }
             else
-            {
                 action();
-            }
         }
 
         public void Dispose()
         {
+            if (_lanScanCts != null) _lanScanCts.Cancel();
             _p2pHost.Dispose();
         }
 

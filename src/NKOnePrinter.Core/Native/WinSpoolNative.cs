@@ -21,6 +21,8 @@ namespace NKOnePrinter.Core.Native
 
         public const uint SERVER_ACCESS_ADMINISTER = 0x00000001;
         public const uint PRINTER_ACCESS_ADMINISTER = 0x00000004;
+        public const uint DPD_DELETE_UNUSED_FILES = 0x00000001;
+        public const uint DPD_DELETE_ALL_FILES = 0x00000004;
 
         [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
         public struct PRINTER_DEFAULTS
@@ -165,6 +167,17 @@ namespace NKOnePrinter.Core.Native
 
         [DllImport("winspool.drv", CharSet = CharSet.Unicode, SetLastError = true)]
         public static extern IntPtr AddPrinter(string pName, uint Level, ref PRINTER_INFO_2 pPrinter);
+
+        [DllImport("winspool.drv", CharSet = CharSet.Unicode, SetLastError = true)]
+        public static extern bool DeletePrinter(IntPtr hPrinter);
+
+        [DllImport("winspool.drv", CharSet = CharSet.Unicode, SetLastError = true)]
+        public static extern bool DeletePrinterDriverEx(
+            string pName,
+            string pEnvironment,
+            string pDriverName,
+            uint dwDeleteFlag,
+            uint dwVersionFlag);
 
         [DllImport("winspool.drv", CharSet = CharSet.Unicode, SetLastError = true)]
         public static extern bool XcvData(

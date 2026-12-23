@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
-using Newtonsoft.Json;
 using NKOnePrinter.Core.Models;
 
 namespace NKOnePrinter.Core.Services
@@ -111,7 +110,7 @@ namespace NKOnePrinter.Core.Services
                     return new List<BackupRecord>();
 
                 string json = File.ReadAllText(_indexFile, Encoding.UTF8);
-                var list = JsonConvert.DeserializeObject<List<BackupRecord>>(json);
+                var list = SimpleJson.Deserialize<List<BackupRecord>>(json);
                 return list == null
                     ? new List<BackupRecord>()
                     : list.Where(r => !string.IsNullOrEmpty(r.FilePath)).ToList();
@@ -125,7 +124,7 @@ namespace NKOnePrinter.Core.Services
         private void SaveIndex(List<BackupRecord> records)
         {
             Directory.CreateDirectory(_backupDir);
-            string json = JsonConvert.SerializeObject(records, Formatting.Indented);
+            string json = SimpleJson.Serialize(records, true);
             File.WriteAllText(_indexFile, json, Encoding.UTF8);
         }
     }
