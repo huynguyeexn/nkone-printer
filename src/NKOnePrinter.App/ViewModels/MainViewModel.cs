@@ -79,6 +79,7 @@ namespace NKOnePrinter.App.ViewModels
             WsdPrinters = new ObservableCollection<WsdPrinterItem>();
             DiscoveredDevices = new ObservableCollection<LanDiscoveredDevice>();
             OfficeProfiles = new ObservableCollection<PrinterProfileEntry>();
+            AvailablePrinterPaths = new ObservableCollection<string>();
             ActionLogs = new ObservableCollection<string>();
 
             TargetUncPath = @"\\YN-SHICB-RUANSX\Canon LBP2900";
@@ -115,6 +116,7 @@ namespace NKOnePrinter.App.ViewModels
         public ObservableCollection<WsdPrinterItem> WsdPrinters { get; private set; }
         public ObservableCollection<LanDiscoveredDevice> DiscoveredDevices { get; private set; }
         public ObservableCollection<PrinterProfileEntry> OfficeProfiles { get; private set; }
+        public ObservableCollection<string> AvailablePrinterPaths { get; private set; }
         public ObservableCollection<string> ActionLogs { get; private set; }
         #endregion
 
@@ -476,6 +478,7 @@ namespace NKOnePrinter.App.ViewModels
             RefreshSpoolerAndHealth();
             RefreshWsdPrinters();
             LoadOfficeProfiles();
+            RefreshAvailablePrinterPaths();
 
             string host;
             string share;
@@ -485,6 +488,46 @@ namespace NKOnePrinter.App.ViewModels
             AddSmbPath = TargetUncPath;
             LocalPortUncName = TargetUncPath;
             LocalPortPrinterName = string.IsNullOrEmpty(share) ? "Canon LBP2900 (Local Port)" : share + " (Local Port)";
+        }
+
+        private void RefreshAvailablePrinterPaths()
+        {
+            var seen = new System.Collections.Generic.HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            Action<string> addIfNew = path =>
+            {
+                if (!string.IsNullOrWhiteSpace(path))
+                {
+                    string clean = path.Trim();
+                    if (seen.Add(clean)) AvailablePrinterPaths.Add(clean);
+                }
+            };
+
+            AvailablePrinterPaths.Clear();
+
+            // 1. Installed local & network shared printers on this PC
+            foreach (var p in _spoolerService.ListLocalAndConnectedPrinters())
+            {
+                addIfNew(p.Name);
+                if (!string.IsNullOrWhiteSpace(p.PortName) && p.PortName.StartsWith(@"\\"))
+                    addIfNew(p.PortName);
+            }
+
+            // 2. Loaded Office Profiles (printers.json)
+            foreach (var prof in OfficeProfiles)
+            {
+                if (!string.IsNullOrWhiteSpace(prof.TargetPath))
+                    addIfNew(prof.TargetPath);
+            }
+
+            // 3. Discovered LAN devices
+            foreach (var dev in DiscoveredDevices)
+            {
+                if (!string.IsNullOrWhiteSpace(dev.SuggestedTargetPath))
+                    addIfNew(dev.SuggestedTargetPath);
+            }
+
+            // 4. Current text if user typed a custom path
+            addIfNew(TargetUncPath);
         }
 
         private void SearchErrorCode()
@@ -864,6 +907,7 @@ namespace NKOnePrinter.App.ViewModels
                 LanScanProgressText = string.Format("Quét hoàn tất: Tìm thấy {0} máy chủ Share / máy in IP.", DiscoveredDevices.Count);
                 StatusBanner = LanScanProgressText;
                 Log(LanScanProgressText);
+                RefreshAvailablePrinterPaths();
             }
             finally { IsBusy = false; }
         }
