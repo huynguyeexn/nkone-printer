@@ -1,7 +1,9 @@
 using System;
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.Runtime.InteropServices;
 using System.Security.Principal;
+using NKOnePrinter.Core.Models;
 
 namespace NKOnePrinter.Core.Native
 {
@@ -20,8 +22,12 @@ namespace NKOnePrinter.Core.Native
         private const uint USER_PRIV_USER = 1;
         private const uint UF_SCRIPT = 0x0001;
         private const uint UF_ACCOUNTDISABLE = 0x0002;
+        private const uint UF_LOCKOUT = 0x0010;
         private const uint UF_NORMAL_ACCOUNT = 0x0200;
         private const uint UF_DONT_EXPIRE_PASSWD = 0x10000;
+
+        private const uint FILTER_NORMAL_ACCOUNT = 0x0002;
+        private const uint MAX_PREFERRED_LENGTH = 0xFFFFFFFF;
 
         private const uint POLICY_LOOKUP_NAMES = 0x0800;
         private const uint POLICY_CREATE_ACCOUNT = 0x0010;
@@ -55,6 +61,14 @@ namespace NKOnePrinter.Core.Native
         }
 
         [StructLayout(LayoutKind.Sequential)]
+        private struct USER_MODALS_INFO_3
+        {
+            public uint usrmod3_lockout_duration;
+            public uint usrmod3_lockout_observation_window;
+            public uint usrmod3_lockout_threshold;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
         private struct LSA_OBJECT_ATTRIBUTES
         {
             public int Length;
@@ -84,6 +98,13 @@ namespace NKOnePrinter.Core.Native
 
         [DllImport("netapi32.dll", CharSet = CharSet.Unicode)]
         private static extern int NetUserModalsGet(string servername, uint level, out IntPtr bufptr);
+
+        [DllImport("netapi32.dll", CharSet = CharSet.Unicode)]
+        private static extern int NetUserModalsSet(string servername, uint level, ref USER_MODALS_INFO_3 buf, out uint parmErr);
+
+        [DllImport("netapi32.dll", CharSet = CharSet.Unicode)]
+        private static extern int NetUserEnum(string servername, uint level, uint filter, out IntPtr bufptr, uint prefmaxlen,
+            out uint entriesread, out uint totalentries, IntPtr resumeHandle);
 
         [DllImport("netapi32.dll")]
         private static extern int NetApiBufferFree(IntPtr buffer);
@@ -228,6 +249,65 @@ namespace NKOnePrinter.Core.Native
             finally
             {
                 Marshal.FreeHGlobal(text);
+            }
+        }
+
+        public static LockoutPolicy GetLockoutPolicy()
+        {
+            IntPtr buf;
+            ThrowOnError(NetUserModalsGet(null, 3, out buf));
+            try
+            {
+                var info = (USER_MODALS_INFO_3)Marshal.PtrToStructure(buf, typeof(USER_MODALS_INFO_3));
+                return new LockoutPolicy
+                {
+                    Threshold = info.usrmod3_lockout_threshold,
+                    DurationSeconds = info.usrmod3_lockout_duration,
+                    WindowSeconds = info.usrmod3_lockout_observation_window
+                };
+            }
+            finally
+            {
+                NetApiBufferFree(buf);
+            }
+        }
+
+        public static void SetLockoutPolicy(LockoutPolicy policy)
+        {
+            var info = new USER_MODALS_INFO_3
+            {
+                usrmod3_lockout_threshold = policy.Threshold,
+                usrmod3_lockout_duration = policy.DurationSeconds,
+                usrmod3_lockout_observation_window = policy.WindowSeconds
+            };
+            uint parmErr;
+            ThrowOnError(NetUserModalsSet(null, 3, ref info, out parmErr));
+        }
+
+        /// <summary>Unlocks every local account that is locked out, and returns their names.</summary>
+        public static List<string> UnlockLockedAccounts()
+        {
+            var unlocked = new List<string>();
+            IntPtr buf;
+            uint read, total;
+            ThrowOnError(NetUserEnum(null, 1, FILTER_NORMAL_ACCOUNT, out buf, MAX_PREFERRED_LENGTH, out read, out total, IntPtr.Zero));
+            try
+            {
+                int size = Marshal.SizeOf(typeof(USER_INFO_1));
+                for (int i = 0; i < read; i++)
+                {
+                    var user = (USER_INFO_1)Marshal.PtrToStructure(IntPtr.Add(buf, i * size), typeof(USER_INFO_1));
+                    if ((user.usri1_flags & UF_LOCKOUT) == 0) continue;
+                    var info = new USER_INFO_1008 { usri1008_flags = user.usri1_flags & ~UF_LOCKOUT };
+                    uint parmErr;
+                    ThrowOnError(NetUserSetInfo(null, user.usri1_name, 1008, ref info, out parmErr));
+                    unlocked.Add(user.usri1_name);
+                }
+                return unlocked;
+            }
+            finally
+            {
+                NetApiBufferFree(buf);
             }
         }
 

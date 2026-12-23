@@ -38,6 +38,7 @@ namespace NKOnePrinter.App.ViewModels
         private readonly HostSetupService _hostSetupService;
         private readonly UpdateService _updateService;
         private readonly ShareAccountService _shareAccountService;
+        private readonly AccountLockoutService _lockoutService;
         private readonly LanSharingService _lanSharingService;
         private readonly WindowsToolsService _windowsToolsService;
 
@@ -67,6 +68,7 @@ namespace NKOnePrinter.App.ViewModels
             _hostSetupService = new HostSetupService(_registryAudit, _spoolerService);
             _updateService = new UpdateService();
             _shareAccountService = new ShareAccountService();
+            _lockoutService = new AccountLockoutService();
             _lanSharingService = new LanSharingService();
             _windowsToolsService = new WindowsToolsService();
 
@@ -288,6 +290,8 @@ namespace NKOnePrinter.App.ViewModels
         private string _newShareUser;
         public string NewShareUser { get { return _newShareUser; } set { _newShareUser = value; OnPropertyChanged(); } }
         public string NewSharePassword { get; set; }
+        private string _lockoutPolicyText;
+        public string LockoutPolicyText { get { return _lockoutPolicyText; } set { _lockoutPolicyText = value; OnPropertyChanged(); } }
         private string _passwordSharingText;
         public string PasswordSharingText { get { return _passwordSharingText; } set { _passwordSharingText = value; OnPropertyChanged(); } }
 
@@ -356,6 +360,9 @@ namespace NKOnePrinter.App.ViewModels
         public ICommand FixScanServiceCommand { get; private set; }
         public ICommand CopyMachineIdentityCommand { get; private set; }
         public ICommand CreateShareUserCommand { get; private set; }
+        public ICommand DisableLockoutCommand { get; private set; }
+        public ICommand UndoLockoutCommand { get; private set; }
+        public ICommand UnlockAccountsCommand { get; private set; }
         public ICommand FixWorkgroupCommand { get; private set; }
         public ICommand EnableNetbiosCommand { get; private set; }
         public ICommand UndoNetbiosCommand { get; private set; }
@@ -510,6 +517,14 @@ namespace NKOnePrinter.App.ViewModels
                 StatusBanner = "Đã copy tên máy và SID vào Clipboard.";
             });
             CreateShareUserCommand = new RelayCommand(async () => await CreateShareUserAsync());
+            DisableLockoutCommand = new RelayCommand(async () => await DisableLockoutAsync());
+            UndoLockoutCommand = new RelayCommand(async () =>
+            {
+                await RunExclusiveAsync("Đang hoàn tác chính sách khóa tài khoản...", _lockoutService.UndoLockout);
+                RefreshLockoutPolicy();
+            });
+            UnlockAccountsCommand = new RelayCommand(async () =>
+                await RunExclusiveAsync("Đang mở khóa tài khoản...", _lockoutService.UnlockAccounts));
             FixWorkgroupCommand = new RelayCommand(async () =>
                 await RunExclusiveAsync("Đang bật các dịch vụ tìm máy trong WORKGROUP...", _lanSharingService.FixWorkgroupVisibility));
             EnableNetbiosCommand = new RelayCommand(async () => await EnableNetbiosAsync());
@@ -533,6 +548,7 @@ namespace NKOnePrinter.App.ViewModels
             RefreshSpoolerAndHealth();
             RefreshWsdPrinters();
             RefreshPasswordSharingState();
+            RefreshLockoutPolicy();
             LoadOfficeProfiles();
             RefreshAvailablePrinterPaths();
 
@@ -968,6 +984,23 @@ namespace NKOnePrinter.App.ViewModels
             NewShareUser = string.Empty;
             var handler = ShareUserCreated;
             if (handler != null) handler();
+        }
+
+        private async Task DisableLockoutAsync()
+        {
+            var confirm = MessageBox.Show(
+                "CẢNH BÁO: sau khi tắt, Windows không còn chặn việc thử mật khẩu liên tục. Thay đổi áp dụng cho mọi tài khoản trên máy này, kể cả tài khoản quản trị, nên các tài khoản cần có mật khẩu mạnh.\n\n" +
+                "Nếu chỉ cần cứu một tài khoản vừa bị khóa, hãy dùng nút \"Mở khóa\".\n\n" +
+                "App lưu cấu hình hiện tại để hoàn tác, đồng thời mở khóa các tài khoản đang bị khóa. Bạn muốn tắt?",
+                "Tắt khóa tài khoản khi nhập sai mật khẩu", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
+            if (confirm != MessageBoxResult.Yes) return;
+            await RunExclusiveAsync("Đang tắt khóa tài khoản...", _lockoutService.DisableLockout);
+            RefreshLockoutPolicy();
+        }
+
+        private void RefreshLockoutPolicy()
+        {
+            LockoutPolicyText = AccountLockoutService.Describe(_lockoutService.GetPolicy());
         }
 
         private async Task EnableNetbiosAsync()

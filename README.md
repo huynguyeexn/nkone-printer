@@ -22,6 +22,7 @@ Công cụ **True Single-File (1 file `.exe` duy nhất, ~250 KB, không cần D
 - **Mạng LAN & tài khoản share**:
   - Cảnh báo **trùng Machine SID** (ghost Windows không Sysprep) khi đối chiếu P2P.
   - Tạo **tài khoản share** chỉ dùng qua mạng, không có quyền quản trị và không đăng nhập được tại máy.
+  - **Tắt khóa tài khoản khi nhập sai mật khẩu** (Account Lockout Policy) có hoàn tác, và mở khóa tài khoản đang bị khóa.
   - Sửa lỗi không thấy máy trong WORKGROUP, bật/hoàn tác NetBIOS over TCP/IP, bật/tắt Password Protected Sharing.
 - **Fix dịch vụ Scan (WIA) & lối tắt Windows**: mở nhanh Devices and Printers, Print Management, Credential Manager, Services...
 - **Mô tả khi rê chuột** cho mọi nút và ô nhập.

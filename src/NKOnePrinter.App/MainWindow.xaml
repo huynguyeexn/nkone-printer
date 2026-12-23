@@ -661,6 +661,18 @@
                                             <Button Grid.Column="2" Content="Tạo" VerticalAlignment="Bottom" Style="{StaticResource PrimaryButton}" Command="{Binding CreateShareUserCommand}"
                                                     ToolTip="Chạy trên máy chủ: tạo tài khoản Windows chỉ dùng để vào share qua mạng. Tài khoản không có quyền quản trị, không đăng nhập được tại máy, mật khẩu không hết hạn." />
                                         </Grid>
+                                        <WrapPanel Margin="0,10,0,0">
+                                            <TextBlock Text="Khóa khi nhập sai mật khẩu: " VerticalAlignment="Center" />
+                                            <TextBlock Text="{Binding LockoutPolicyText}" FontWeight="Bold" VerticalAlignment="Center" />
+                                        </WrapPanel>
+                                        <WrapPanel Margin="0,6,0,0">
+                                            <Button Content="Tắt khóa" Style="{StaticResource DangerButton}" Padding="9,3" Command="{Binding DisableLockoutCommand}" Margin="0,0,6,0"
+                                                    ToolTip="Chạy trên máy chủ: Windows không khóa tài khoản nữa khi máy trạm nhập sai mật khẩu nhiều lần, và mở các tài khoản đang bị khóa. Áp dụng cho mọi tài khoản trên máy nên dễ bị dò mật khẩu hơn. App lưu cấu hình cũ và hỏi trước khi làm." />
+                                            <Button Content="Hoàn tác" Style="{StaticResource SecondaryButton}" Padding="9,3" Command="{Binding UndoLockoutCommand}" Margin="0,0,6,0"
+                                                    ToolTip="Trả số lần nhập sai và thời gian khóa về như trước khi app tắt." />
+                                            <Button Content="Mở khóa" Style="{StaticResource SecondaryButton}" Padding="9,3" Command="{Binding UnlockAccountsCommand}"
+                                                    ToolTip="Mở ngay các tài khoản trên máy này đang bị khóa do nhập sai mật khẩu, không đổi chính sách. Nếu máy trạm vẫn lưu mật khẩu cũ thì tài khoản sẽ bị khóa lại, hãy sửa Credential ở mục 5 trên máy trạm." />
+                                        </WrapPanel>
                                     </StackPanel>
                                 </Border>
 

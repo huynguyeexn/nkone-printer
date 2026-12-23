@@ -259,6 +259,14 @@ namespace NKOnePrinter.Core.Models
         public uint Option { get; set; }
     }
 
+    /// <summary>Windows account lockout policy. A threshold of 0 means accounts are never locked.</summary>
+    public class LockoutPolicy
+    {
+        public uint Threshold { get; set; }
+        public uint DurationSeconds { get; set; }
+        public uint WindowSeconds { get; set; }
+    }
+
     public class WindowsToolItem
     {
         public WindowsToolItem(string name, string fileName, string arguments, string requiredFile, string description, bool unavailableOnHome = false)

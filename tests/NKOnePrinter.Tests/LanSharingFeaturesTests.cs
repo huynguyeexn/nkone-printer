@@ -101,6 +101,18 @@ namespace NKOnePrinter.Tests
             Assert.Equal(valid, ShareAccountService.Validate(user, password, "HOST") == null);
         }
 
+        [Theory]
+        [InlineData(0u, 600u, "Không khóa")]
+        [InlineData(10u, 600u, "Sai 10 lần, khóa 10 phút")]
+        [InlineData(5u, uint.MaxValue, "Sai 5 lần, khóa đến khi mở tay")]
+        public void LockoutPolicy_SurvivesSaving_AndIsDescribed(uint threshold, uint duration, string expected)
+        {
+            var policy = new LockoutPolicy { Threshold = threshold, DurationSeconds = duration, WindowSeconds = 600 };
+            var loaded = SimpleJson.Deserialize<LockoutPolicy>(SimpleJson.Serialize(policy, true));
+            Assert.Equal(duration, loaded.DurationSeconds);
+            Assert.Equal(expected, AccountLockoutService.Describe(loaded));
+        }
+
         [Fact]
         public void WindowsTools_HideWhatThisPcCannotOpen()
         {
