@@ -23,6 +23,7 @@ namespace NKOnePrinter.Core.Native
 
         public const uint SERVER_ACCESS_ADMINISTER = 0x00000001;
         public const uint PRINTER_ACCESS_ADMINISTER = 0x00000004;
+        public const uint PRINTER_ACCESS_USE = 0x00000008;
         public const uint DPD_DELETE_UNUSED_FILES = 0x00000001;
         public const uint DPD_DELETE_ALL_FILES = 0x00000004;
 

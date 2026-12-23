@@ -90,7 +90,7 @@ namespace NKOnePrinter.Core.Services
             var res = RunPrintUi("/in /q /n \"" + uncPath + "\"", other);
             if (!res.Success) return res;
             if (!ReadConnections(SidOf(other).Value).Contains(uncPath, StringComparer.OrdinalIgnoreCase))
-                return OperationResult.Fail("Windows không thêm được máy in cho người dùng " + other + ".");
+                return OperationResult.Fail("Windows không thêm được máy in cho người dùng " + other + ".", 0, res.Details);
 
             WinSpoolNative.DeletePrinterConnection(uncPath);
             return OperationResult.Ok("Đã thêm máy in cho người dùng " + other + ".");
@@ -120,7 +120,7 @@ namespace NKOnePrinter.Core.Services
                 int? exit = DesktopUserNative.RunAs(DesktopPid(), rundll, "printui.dll,PrintUIEntry " + arguments, 60000);
                 return exit == null
                     ? OperationResult.Fail("Windows không trả lời khi đổi máy in của người dùng " + user + ".")
-                    : OperationResult.Ok(string.Empty);
+                    : OperationResult.Ok(string.Empty, "printui 0x" + exit.Value.ToString("X"));
             }
             catch (Exception ex)
             {

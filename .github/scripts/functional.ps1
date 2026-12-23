@@ -6,7 +6,8 @@ $S = 'NKOnePrinter.Core.Services'
 function Show($name, $r) { Write-Host "## $name => $($r.Success) | $($r.Win32ErrorCode) | $($r.Message) | $($r.Details)" }
 function Check($name, $ok) { Write-Host "$(if ($ok) {'PASS'} else {'FAIL'}) $name" }
 $tmp = (New-Item -ItemType Directory -Force "C:\nk").FullName
-$log = [Action[string]] { param($l) Write-Host "    $l" }
+Add-Type 'public static class Sink { public static System.Action<string> Log = s => System.Console.WriteLine("    " + s); }'
+$log = [Sink]::Log
 $store = New-Object "$S.AppDataStore" "$tmp\data"
 $spooler = New-Object "$S.SpoolerService"
 
@@ -84,9 +85,9 @@ Write-Host '== Moved host'
 $rel = New-Object "$S.HostRelocationService" $probe, $ident, $cred, $me
 $ip = $data.IpAddresses[0]
 Show 'tcp printer' ($prov.AddTcpIpPrinter('NK TCP', '10.255.0.1', 445, 'Generic / Text Only'))
-Show 'local port printer' ($prov.AddLocalPortSharePrinter('NK LOCAL', '\\10.255.0.1\NKSMOKE', 'Generic / Text Only'))
+Show 'local port printer' ($prov.AddLocalPortSharePrinter('NK LOCAL', "\\$ip\NKSMOKE", 'Generic / Text Only'))
 $rel.ListNetworkPrinters() | ForEach-Object { $i = if ($_.Address -eq '10.255.0.1') { [pscustomobject]@{ Status = 'skip'; Message = '' } } else { $rel.Check($_) }; Write-Host "  $($_.PrinterName) $($_.Kind) $($_.Address):$($_.TcpPort) $($i.Status) $($i.Message)" }
-foreach ($p in @($rel.ListNetworkPrinters() | Where-Object { $_.Address -eq '10.255.0.1' })) {
+foreach ($p in @($rel.ListNetworkPrinters() | Where-Object { $_.Kind -ne 'Smb' })) {
     Show "dead address $($p.PrinterName)" ($rel.Repoint($p, '10.255.0.2'))
     Show "repoint $($p.PrinterName)" ($rel.Repoint($p, $(if ($p.Kind -eq 'TcpIp') { $ip } else { $h })))
 }
@@ -103,6 +104,11 @@ Start-Sleep 3
 $other = New-Object "$S.DesktopUserService" $proc.Id, "$h\$std"
 Write-Host "  other: $($other.OtherUserName)"
 Show 'cred' ($other.SaveCredential($cred, $h, "$h\mayin", $pw))
+net localgroup Users | Out-Host
+$probeOut = "$tmp\probe.txt"; icacls $tmp /grant "${std}:(OI)(CI)F" | Out-Null
+$code = [NKOnePrinter.Core.Native.DesktopUserNative]::RunAs($proc.Id, 'C:\Windows\System32\cmd.exe', "/c whoami > $probeOut & net use \\$h\IPC$ >> $probeOut 2>&1 & cmdkey /list >> $probeOut", 30000); Write-Host "  cmd exit $code"; Get-Content $probeOut | Write-Host
+$code = [NKOnePrinter.Core.Native.DesktopUserNative]::RunAs($proc.Id, 'C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe', "-NoProfile -Command `"Add-Printer -ConnectionName '\\$h\NKSMOKE' *> $tmp\probe2.txt; Get-Printer | Out-File -Append $tmp\probe2.txt`"", 60000); Write-Host "  ps exit $code"; Get-Content "$tmp\probe2.txt" | Write-Host
+$other.ListOtherUserConnections() | ForEach-Object { Write-Host "  after powershell: $_" }; Show 'remove first' ($other.RemoveConnection("\\$h\NKSMOKE"))
 Show 'hand over' ($other.HandOverConnection("\\$h\NKSMOKE"))
 $list = $other.ListOtherUserConnections(); Write-Host "  connections: $($list -join ', ')"; Check 'handed over' ($list -contains "\\$h\NKSMOKE")
 Show 'remove' ($other.RemoveConnection("\\$h\NKSMOKE"))

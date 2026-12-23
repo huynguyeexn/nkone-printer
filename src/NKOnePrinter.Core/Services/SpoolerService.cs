@@ -94,7 +94,7 @@ namespace NKOnePrinter.Core.Services
 
         private static OperationResult ChangePrinter(string printerName, Func<IntPtr, bool> change, string success)
         {
-            var access = new WinSpoolNative.PRINTER_DEFAULTS { DesiredAccess = WinSpoolNative.PRINTER_ACCESS_ADMINISTER };
+            var access = new WinSpoolNative.PRINTER_DEFAULTS { DesiredAccess = WinSpoolNative.PRINTER_ACCESS_ADMINISTER | WinSpoolNative.PRINTER_ACCESS_USE };
             IntPtr handle;
             if (!WinSpoolNative.OpenPrinter(printerName, out handle, ref access))
             {

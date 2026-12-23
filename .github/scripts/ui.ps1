@@ -33,6 +33,10 @@ Write-Host "tray: alive=$(-not $p.HasExited) window=$($p.MainWindowHandle)"
 $q = Start-Process $exe -PassThru; Start-Sleep 5; $p.Refresh()
 Write-Host "second start: exited=$($q.HasExited) first window=$($p.MainWindowHandle)"
 $q = Start-Process $exe '"C:\test file.nkprinter"' -PassThru; Start-Sleep 4; Write-Host "file start: exited=$($q.HasExited)"
+Shot 'startup'
+Get-Process NKOnePrinterDoctor, WerFault -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "  $($_.Id) $($_.ProcessName) '$($_.MainWindowTitle)' threads=$($_.Threads.Count) cpu=$($_.CPU)" }
+[IO.Directory]::GetFiles('\\.\pipe\') | Where-Object { $_ -match 'NKOne' } | Write-Host
+Get-WinEvent -FilterHashtable @{LogName = 'Application'; Level = 2 } -MaxEvents 3 -ErrorAction SilentlyContinue | Format-List | Out-String | Write-Host
 Wait-Window $p
 $win = $AE::FromHandle($p.MainWindowHandle)
 Shot 'file_opened'
