@@ -1,0 +1,164 @@
+using System.Collections.Generic;
+
+namespace NKOnePrinter.Core.Models
+{
+    public class ErrorCodeInfo
+    {
+        public int Code { get; set; }
+        public string HexCode { get; set; }
+        public string Name { get; set; }
+        public string SummaryVi { get; set; }
+        public string RootCauseVi { get; set; }
+        public FixPresetId RecommendedPreset { get; set; }
+    }
+
+    public static class ErrorCodeCatalog
+    {
+        private static readonly Dictionary<int, ErrorCodeInfo> Map = new Dictionary<int, ErrorCodeInfo>
+        {
+            {
+                1805, new ErrorCodeInfo
+                {
+                    Code = 1805,
+                    HexCode = "0x0000070d",
+                    Name = "ERROR_INVALID_ENVIRONMENT",
+                    SummaryVi = "Môi trường in không hợp lệ (The specified environment is invalid / 指定的环境无效)",
+                    RootCauseVi = "Thiếu hoặc hỏng khóa Registry HKLM\\SYSTEM\\CurrentControlSet\\Control\\Print\\Environments\\Windows x64 (hoặc Print Processors\\winprint, Monitors\\Local Port).",
+                    RecommendedPreset = FixPresetId.Fix0x0000070d
+                }
+            },
+            {
+                283, new ErrorCodeInfo
+                {
+                    Code = 283,
+                    HexCode = "0x0000011b",
+                    Name = "RPC_S_AUTHN_LEVEL_PRIVACY",
+                    SummaryVi = "Lỗi xác thực bảo mật RPC PrintNightmare (0x0000011b)",
+                    RootCauseVi = "Máy chủ Share chưa đặt RpcAuthnLevelPrivacyEnabled = 0 sau bản vá bảo mật Windows.",
+                    RecommendedPreset = FixPresetId.Fix0x0000011b
+                }
+            },
+            {
+                1801, new ErrorCodeInfo
+                {
+                    Code = 1801,
+                    HexCode = "0x00000709",
+                    Name = "ERROR_INVALID_PRINTER_NAME",
+                    SummaryVi = "Tên máy in không hợp lệ hoặc bị chặn RPC trên Windows 11 22H2+ (0x00000709)",
+                    RootCauseVi = "Windows 11 22H2+ chuyển mặc định RPC over TCP thay vì Named Pipes, hoặc đường dẫn share/Local Port không hợp lệ.",
+                    RecommendedPreset = FixPresetId.Fix0x00000709EnableNamedPipe
+                }
+            },
+            {
+                3019, new ErrorCodeInfo
+                {
+                    Code = 3019,
+                    HexCode = "0x00000bcb",
+                    Name = "ERROR_PRINT_DRIVER_RESTRICTED",
+                    SummaryVi = "Chính sách Point and Print chặn cài driver (0x00000bcb)",
+                    RootCauseVi = "RestrictDriverInstallationToAdministrators đang bật (1), chặn máy trạm kéo driver từ máy chủ share.",
+                    RecommendedPreset = FixPresetId.Fix0x00000bcb
+                }
+            },
+            {
+                5, new ErrorCodeInfo
+                {
+                    Code = 5,
+                    HexCode = "0x00000005",
+                    Name = "ERROR_ACCESS_DENIED",
+                    SummaryVi = "Từ chối truy cập (Access Denied / 拒绝访问)",
+                    RootCauseVi = "Chưa lưu Credential đăng nhập tới máy chủ Share, Guest Auth SMB bị chặn, hoặc thiếu quyền Share/Print trên Host.",
+                    RecommendedPreset = FixPresetId.FixAllowInsecureGuestAuth
+                }
+            },
+            {
+                53, new ErrorCodeInfo
+                {
+                    Code = 53,
+                    HexCode = "0x00000035",
+                    Name = "ERROR_BAD_NETPATH",
+                    SummaryVi = "Không tìm thấy đường dẫn mạng (Network path not found)",
+                    RootCauseVi = "Sai tên máy chủ/IP, máy chủ tắt, hoặc Firewall chặn cổng SMB 445.",
+                    RecommendedPreset = FixPresetId.None
+                }
+            },
+            {
+                86, new ErrorCodeInfo
+                {
+                    Code = 86,
+                    HexCode = "0x00000056",
+                    Name = "ERROR_INVALID_PASSWORD",
+                    SummaryVi = "Sai mật khẩu đăng nhập máy chủ Share",
+                    RootCauseVi = "Mật khẩu lưu trong Windows Credential Manager không khớp với tài khoản trên máy chủ.",
+                    RecommendedPreset = FixPresetId.None
+                }
+            },
+            {
+                1219, new ErrorCodeInfo
+                {
+                    Code = 1219,
+                    HexCode = "0x000004c3",
+                    Name = "ERROR_SESSION_CREDENTIAL_CONFLICT",
+                    SummaryVi = "Xung đột phiên đăng nhập SMB tới cùng một máy chủ (Error 1219)",
+                    RootCauseVi = "Windows đã có phiên SMB tới máy chủ này bằng tài khoản khác. Cần ngắt kết nối cũ (net use /delete) trước khi đăng nhập mới.",
+                    RecommendedPreset = FixPresetId.None
+                }
+            },
+            {
+                1326, new ErrorCodeInfo
+                {
+                    Code = 1326,
+                    HexCode = "0x0000052e",
+                    Name = "ERROR_LOGON_FAILURE",
+                    SummaryVi = "Sai tên đăng nhập hoặc mật khẩu (Logon Failure)",
+                    RootCauseVi = "Tài khoản/mật khẩu không đúng hoặc tài khoản trên Host bị khóa.",
+                    RecommendedPreset = FixPresetId.None
+                }
+            },
+            {
+                1722, new ErrorCodeInfo
+                {
+                    Code = 1722,
+                    HexCode = "0x000006ba",
+                    Name = "RPC_S_SERVER_UNAVAILABLE",
+                    SummaryVi = "RPC Server không khả dụng (0x000006ba)",
+                    RootCauseVi = "Dịch vụ Print Spooler trên Client hoặc Host bị dừng, hoặc Firewall chặn cổng RPC 135 / Dynamic RPC ports.",
+                    RecommendedPreset = FixPresetId.None
+                }
+            }
+        };
+
+        /// <summary>
+        /// Normalizes both Win32 error codes (e.g. 0x0000070d) and HRESULTs (e.g. 0x8007070d -> 0x0000070d).
+        /// </summary>
+        public static int NormalizeWin32Code(int code)
+        {
+            uint u = (uint)code;
+            if ((u & 0xFFFF0000u) == 0x80070000u)
+            {
+                return (int)(u & 0x0000FFFFu);
+            }
+            return code;
+        }
+
+        public static ErrorCodeInfo Lookup(int code)
+        {
+            int normalized = NormalizeWin32Code(code);
+            ErrorCodeInfo info;
+            if (Map.TryGetValue(normalized, out info))
+            {
+                return info;
+            }
+
+            return new ErrorCodeInfo
+            {
+                Code = normalized,
+                HexCode = string.Format("0x{0:X8}", normalized),
+                Name = "WIN32_ERROR",
+                SummaryVi = string.Format("Mã lỗi hệ thống Windows 0x{0:X8} ({1})", normalized, normalized),
+                RootCauseVi = "Kiểm tra chi tiết trong Event Log (Microsoft-Windows-PrintService/Operational) hoặc chạy Trace toàn diện.",
+                RecommendedPreset = FixPresetId.None
+            };
+        }
+    }
+}

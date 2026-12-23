@@ -1,0 +1,16 @@
+# .NET / Visual Studio
+bin/
+obj/
+dist/
+.vs/
+*.user
+*.suo
+*.cache
+TestResults/
+packages/
+
+# App runtime data
+backups/
+
+# macOS
+.DS_Store

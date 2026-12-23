@@ -1,0 +1,46 @@
+name: Build Windows Release (.NET 4.8)
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-and-test:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Restore dependencies
+        run: dotnet restore NKOnePrinter.sln
+
+      - name: Build Release
+        run: dotnet build NKOnePrinter.sln -c Release --no-restore
+
+      - name: Run Unit Tests
+        run: dotnet test tests/NKOnePrinter.Tests/NKOnePrinter.Tests.csproj -c Release --no-build --verbosity normal
+
+      - name: Package Portable Artifact
+        shell: pwsh
+        run: |
+          $outDir = "dist/NKOnePrinterDoctor"
+          New-Item -ItemType Directory -Path "$outDir/drivers" -Force | Out-Null
+          New-Item -ItemType Directory -Path "$outDir/backups" -Force | Out-Null
+          Copy-Item "src/NKOnePrinter.App/bin/Release/net48/*" -Destination $outDir -Recurse -Force
+          Copy-Item "README.md" -Destination $outDir -Force
+          Compress-Archive -Path "$outDir/*" -DestinationPath "dist/NKOnePrinterDoctor-win.zip" -Force
+
+      - name: Upload Build Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: NKOnePrinterDoctor-win
+          path: dist/NKOnePrinterDoctor-win.zip

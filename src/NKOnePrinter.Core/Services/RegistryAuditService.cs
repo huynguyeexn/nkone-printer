@@ -1,0 +1,235 @@
+using System;
+using System.Collections.Generic;
+using NKOnePrinter.Core.Models;
+using NKOnePrinter.Core.Native;
+
+namespace NKOnePrinter.Core.Services
+{
+    public class RegistryAuditService
+    {
+        public const string KeyLocalPort = @"SYSTEM\CurrentControlSet\Control\Print\Monitors\Local Port";
+        public const string KeyEnvX64 = @"SYSTEM\CurrentControlSet\Control\Print\Environments\Windows x64";
+        public const string KeyEnvX64Drivers = @"SYSTEM\CurrentControlSet\Control\Print\Environments\Windows x64\Drivers";
+        public const string KeyEnvX64DriversV3 = @"SYSTEM\CurrentControlSet\Control\Print\Environments\Windows x64\Drivers\Version-3";
+        public const string KeyEnvX64WinPrint = @"SYSTEM\CurrentControlSet\Control\Print\Environments\Windows x64\Print Processors\winprint";
+        public const string KeyControlPrint = @"SYSTEM\CurrentControlSet\Control\Print";
+        public const string KeyPolicyRpc = @"SOFTWARE\Policies\Microsoft\Windows NT\Printers\RPC";
+        public const string KeyPolicyPointAndPrint = @"SOFTWARE\Policies\Microsoft\Windows NT\Printers\PointAndPrint";
+        public const string KeyLanmanParams = @"SYSTEM\CurrentControlSet\Services\LanmanWorkstation\Parameters";
+
+        private readonly IRegistryProvider _registry;
+        private readonly RegistryBackupService _backupService;
+
+        public RegistryAuditService(IRegistryProvider registry, RegistryBackupService backupService = null)
+        {
+            _registry = registry ?? throw new ArgumentNullException(nameof(registry));
+            _backupService = backupService;
+        }
+
+        public List<RegistryCheckItem> AuditAll()
+        {
+            var items = new List<RegistryCheckItem>();
+
+            // 1. Local Port monitor (0x0000070d / missing Local Port in wizard)
+            string localPortDriver = ConvertToString(_registry.GetValue(KeyLocalPort, "Driver"));
+            items.Add(new RegistryCheckItem
+            {
+                Id = "LOCAL_PORT",
+                Category = "0x0000070d / Local Port",
+                KeyPath = @"HKLM\" + KeyLocalPort,
+                ValueName = "Driver",
+                ExpectedValue = "localspl.dll",
+                ActualValue = localPortDriver ?? "(Thiếu khóa)",
+                Status = string.Equals(localPortDriver, "localspl.dll", StringComparison.OrdinalIgnoreCase)
+                    ? CheckStatus.Ok : CheckStatus.Error,
+                Description = "Bắt buộc để hiển thị Local Port khi thêm máy in thủ công và kết nối máy in share.",
+                RelatedPreset = FixPresetId.Fix0x0000070d
+            });
+
+            // 2. Environments\Windows x64
+            string envDir = ConvertToString(_registry.GetValue(KeyEnvX64, "Directory"));
+            items.Add(new RegistryCheckItem
+            {
+                Id = "ENV_X64",
+                Category = "0x0000070d / Environment x64",
+                KeyPath = @"HKLM\" + KeyEnvX64,
+                ValueName = "Directory",
+                ExpectedValue = "x64",
+                ActualValue = envDir ?? "(Thiếu khóa)",
+                Status = string.Equals(envDir, "x64", StringComparison.OrdinalIgnoreCase)
+                    ? CheckStatus.Ok : CheckStatus.Error,
+                Description = "Định nghĩa môi trường in 64-bit. Mất khóa này gây lỗi 0x0000070d (The specified environment is invalid / 指定的环境无效).",
+                RelatedPreset = FixPresetId.Fix0x0000070d
+            });
+
+            // 3. Environments\Windows x64\Drivers
+            string drvDir = ConvertToString(_registry.GetValue(KeyEnvX64Drivers, "Directory"));
+            bool v3Exists = _registry.KeyExists(KeyEnvX64DriversV3);
+            items.Add(new RegistryCheckItem
+            {
+                Id = "ENV_X64_DRIVERS",
+                Category = "0x0000070d / Drivers v3",
+                KeyPath = @"HKLM\" + KeyEnvX64Drivers,
+                ValueName = "Directory + Version-3",
+                ExpectedValue = "3 (có subkey Version-3)",
+                ActualValue = (drvDir ?? "(Thiếu)") + (v3Exists ? " | Version-3: OK" : " | Version-3: Thiếu"),
+                Status = string.Equals(drvDir, "3", StringComparison.OrdinalIgnoreCase) && v3Exists
+                    ? CheckStatus.Ok : CheckStatus.Error,
+                Description = "Thư mục lưu driver v3 (như Canon LBP2900 CAPT). Thiếu sẽ báo lỗi 0x8007070d khi chạy Get-PrinterDriver.",
+                RelatedPreset = FixPresetId.Fix0x0000070d
+            });
+
+            // 4. Print Processors\winprint
+            string winprintDrv = ConvertToString(_registry.GetValue(KeyEnvX64WinPrint, "Driver"));
+            items.Add(new RegistryCheckItem
+            {
+                Id = "ENV_X64_WINPRINT",
+                Category = "0x0000070d / Print Processor",
+                KeyPath = @"HKLM\" + KeyEnvX64WinPrint,
+                ValueName = "Driver",
+                ExpectedValue = "winprint.dll",
+                ActualValue = winprintDrv ?? "(Thiếu khóa)",
+                Status = string.Equals(winprintDrv, "winprint.dll", StringComparison.OrdinalIgnoreCase)
+                    ? CheckStatus.Ok : CheckStatus.Error,
+                Description = "Print Processor mặc định winprint cho máy in Windows 64-bit.",
+                RelatedPreset = FixPresetId.Fix0x0000070d
+            });
+
+            // 5. RpcAuthnLevelPrivacyEnabled (0x0000011b)
+            object rpcPrivacy = _registry.GetValue(KeyControlPrint, "RpcAuthnLevelPrivacyEnabled");
+            bool rpcPrivacyDisabled = rpcPrivacy != null && Convert.ToInt32(rpcPrivacy) == 0;
+            items.Add(new RegistryCheckItem
+            {
+                Id = "RPC_PRIVACY_011B",
+                Category = "0x0000011b / PrintNightmare",
+                KeyPath = @"HKLM\" + KeyControlPrint,
+                ValueName = "RpcAuthnLevelPrivacyEnabled",
+                ExpectedValue = "0 (Khuyên dùng trên Host share LAN)",
+                ActualValue = rpcPrivacy == null ? "(Chưa đặt - mặc định 1)" : rpcPrivacy.ToString(),
+                Status = rpcPrivacyDisabled ? CheckStatus.Ok : CheckStatus.Warning,
+                Description = "Cần đặt = 0 trên máy chủ Share (và Client nếu cần) để tránh lỗi 0x0000011b.",
+                RelatedPreset = FixPresetId.Fix0x0000011b
+            });
+
+            // 6. RPC Policy (Win11 22H2+ 0x00000709)
+            object rpcPipe = _registry.GetValue(KeyPolicyRpc, "RpcUseNamedPipeProtocol");
+            object rpcAuth = _registry.GetValue(KeyPolicyRpc, "RpcAuthentication");
+            items.Add(new RegistryCheckItem
+            {
+                Id = "RPC_NAMED_PIPE_0709",
+                Category = "0x00000709 / Win11 RPC Policy",
+                KeyPath = @"HKLM\" + KeyPolicyRpc,
+                ValueName = "RpcUseNamedPipeProtocol / RpcAuthentication",
+                ExpectedValue = "Mặc định hoặc NamedPipe=1 (tùy Host)",
+                ActualValue = string.Format("NamedPipe={0}, Auth={1}",
+                    rpcPipe == null ? "Default" : rpcPipe.ToString(),
+                    rpcAuth == null ? "Default" : rpcAuth.ToString()),
+                Status = CheckStatus.Ok,
+                Description = "Bật NamedPipe=1 để khắc phục 0x00000709 trên Win11 22H2+; có thể hoàn tác mặc định nếu gây xung đột.",
+                RelatedPreset = FixPresetId.Fix0x00000709EnableNamedPipe
+            });
+
+            // 7. Point and Print (0x00000bcb)
+            object restrictDrv = _registry.GetValue(KeyPolicyPointAndPrint, "RestrictDriverInstallationToAdministrators");
+            bool allowNonAdminDrv = restrictDrv != null && Convert.ToInt32(restrictDrv) == 0;
+            items.Add(new RegistryCheckItem
+            {
+                Id = "POINT_AND_PRINT_0BCB",
+                Category = "0x00000bcb / Point & Print",
+                KeyPath = @"HKLM\" + KeyPolicyPointAndPrint,
+                ValueName = "RestrictDriverInstallationToAdministrators",
+                ExpectedValue = "0 (Cho phép kéo driver từ Host)",
+                ActualValue = restrictDrv == null ? "(Chưa đặt - mặc định 1)" : restrictDrv.ToString(),
+                Status = allowNonAdminDrv ? CheckStatus.Ok : CheckStatus.Warning,
+                Description = "Đặt = 0 để tránh lỗi 0x00000bcb khi cài driver máy in share.",
+                RelatedPreset = FixPresetId.Fix0x00000bcb
+            });
+
+            // 8. AllowInsecureGuestAuth (Access Denied on Guest SMB shares)
+            object guestAuth = _registry.GetValue(KeyLanmanParams, "AllowInsecureGuestAuth");
+            bool guestEnabled = guestAuth != null && Convert.ToInt32(guestAuth) == 1;
+            items.Add(new RegistryCheckItem
+            {
+                Id = "SMB_GUEST_AUTH",
+                Category = "Access Denied / SMB Guest",
+                KeyPath = @"HKLM\" + KeyLanmanParams,
+                ValueName = "AllowInsecureGuestAuth",
+                ExpectedValue = "1 (Nếu Host share không mật khẩu)",
+                ActualValue = guestAuth == null ? "(Chưa đặt - mặc định 0)" : guestAuth.ToString(),
+                Status = guestEnabled ? CheckStatus.Ok : CheckStatus.Warning,
+                Description = "Cho phép Windows 10/11 truy cập máy chủ share LAN không yêu cầu mật khẩu (Guest).",
+                RelatedPreset = FixPresetId.FixAllowInsecureGuestAuth
+            });
+
+            return items;
+        }
+
+        public OperationResult ApplyPreset(FixPresetId preset, bool createBackup = true)
+        {
+            if (preset == FixPresetId.None)
+                return OperationResult.Fail("Không có Preset sửa lỗi nào được chọn.");
+
+            try
+            {
+                string backupNote = string.Empty;
+                if (createBackup && _backupService != null)
+                {
+                    var rec = _backupService.CreateBackup("Before " + preset);
+                    backupNote = " (Đã backup: " + System.IO.Path.GetFileName(rec.FilePath) + ")";
+                }
+
+                switch (preset)
+                {
+                    case FixPresetId.Fix0x0000070d:
+                        _registry.EnsureKey(KeyLocalPort);
+                        _registry.SetStringValue(KeyLocalPort, "Driver", "localspl.dll");
+
+                        _registry.EnsureKey(KeyEnvX64DriversV3);
+                        _registry.EnsureKey(KeyEnvX64WinPrint);
+                        _registry.SetStringValue(KeyEnvX64, "Directory", "x64");
+                        _registry.SetStringValue(KeyEnvX64Drivers, "Directory", "3");
+                        _registry.SetStringValue(KeyEnvX64WinPrint, "Driver", "winprint.dll");
+                        return OperationResult.Ok("Đã khôi phục đầy đủ Local Port & Environments\\Windows x64 (Fix 0x0000070d)." + backupNote);
+
+                    case FixPresetId.Fix0x0000011b:
+                        _registry.EnsureKey(KeyControlPrint);
+                        _registry.SetDwordValue(KeyControlPrint, "RpcAuthnLevelPrivacyEnabled", 0);
+                        return OperationResult.Ok("Đã đặt RpcAuthnLevelPrivacyEnabled = 0 (Fix 0x0000011b)." + backupNote);
+
+                    case FixPresetId.Fix0x00000709EnableNamedPipe:
+                        _registry.EnsureKey(KeyPolicyRpc);
+                        _registry.SetDwordValue(KeyPolicyRpc, "RpcUseNamedPipeProtocol", 1);
+                        _registry.SetDwordValue(KeyPolicyRpc, "RpcAuthentication", 0);
+                        return OperationResult.Ok("Đã bật RPC over Named Pipes (RpcUseNamedPipeProtocol = 1, RpcAuthentication = 0)." + backupNote);
+
+                    case FixPresetId.Fix0x00000709RestoreDefault:
+                        _registry.DeleteValueIfExists(KeyPolicyRpc, "RpcUseNamedPipeProtocol");
+                        _registry.DeleteValueIfExists(KeyPolicyRpc, "RpcAuthentication");
+                        return OperationResult.Ok("Đã hoàn tác chính sách RPC (NamedPipe/Auth) về mặc định Windows." + backupNote);
+
+                    case FixPresetId.Fix0x00000bcb:
+                        _registry.EnsureKey(KeyPolicyPointAndPrint);
+                        _registry.SetDwordValue(KeyPolicyPointAndPrint, "RestrictDriverInstallationToAdministrators", 0);
+                        return OperationResult.Ok("Đã đặt RestrictDriverInstallationToAdministrators = 0 (Fix 0x00000bcb)." + backupNote);
+
+                    case FixPresetId.FixAllowInsecureGuestAuth:
+                        _registry.EnsureKey(KeyLanmanParams);
+                        _registry.SetDwordValue(KeyLanmanParams, "AllowInsecureGuestAuth", 1);
+                        return OperationResult.Ok("Đã bật AllowInsecureGuestAuth = 1 cho SMB Guest Share." + backupNote);
+
+                    default:
+                        return OperationResult.Fail("Preset không được hỗ trợ: " + preset);
+                }
+            }
+            catch (Exception ex)
+            {
+                return OperationResult.Fail("Lỗi ghi Registry: " + ex.Message);
+            }
+        }
+
+        private static string ConvertToString(object value)
+        {
+            return value == null ? null : value.ToString();
+        }
+    }
+}
