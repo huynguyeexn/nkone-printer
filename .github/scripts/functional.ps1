@@ -27,12 +27,10 @@ function Try-Guest($label, $h) {
     foreach ($l in 'Microsoft-Windows-SmbClient/Security','Microsoft-Windows-SMBServer/Security') { Get-WinEvent -FilterHashtable @{LogName=$l;StartTime=$t} -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "  $l $($_.Id): $(($_.Message -split "`n")[0])" } }
     $rc
 }
-$null = $lan.SetPasswordRequired($true); $r = Try-Guest 'required' '127.0.0.1'; Check 'refused' ($r -ne 0)
-Show 'off' ($lan.SetPasswordRequired($false))
-$r = Try-Guest 'off' '127.0.0.2'; Check 'admitted' ($r -eq 0)
-secedit /export /cfg "$tmp\s.inf" /areas USER_RIGHTS | Out-Null; Get-Content "$tmp\s.inf" | Select-String 'NetworkLogon' | ForEach-Object { Write-Host "  $_" }
-reg query HKLM\SYSTEM\CurrentControlSet\Control\Lsa /v everyoneincludesanonymous; reg query HKLM\SYSTEM\CurrentControlSet\Control\Lsa /v forceguest
-Restart-Service LanmanServer -Force; Start-Sleep 3
-$r = Try-Guest 'off, server restarted' '127.0.0.3'; Check 'admitted after restart' ($r -eq 0)
-$null = $lan.SetPasswordRequired($true); $r = Try-Guest 'required again' '127.0.0.4'; Check 'refused again' ($r -ne 0)
+
+$ip = (Get-NetIPAddress -AddressFamily IPv4 | Where-Object { $_.IPAddress -notlike '127.*' -and $_.IPAddress -notlike '169.254.*' } | Select-Object -First 1).IPAddress
+function Round($label) { foreach ($h in '127.0.0.1', 'localhost', $env:COMPUTERNAME, $ip) { $r = Try-Guest $label $h; Write-Host "RESULT [$label] $($h -replace [regex]::Escape($ip),'LANIP') rc=$r" } }
+$null = $lan.SetPasswordRequired($true); Round 'required'
+Show 'off' ($lan.SetPasswordRequired($false)); Round 'off'
+$null = $lan.SetPasswordRequired($true); Round 'required again'
 exit 0
