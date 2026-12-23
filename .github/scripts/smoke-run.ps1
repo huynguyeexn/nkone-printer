@@ -56,12 +56,12 @@ for ($i = 0; $i -lt $tabs.Count; $i++) {
 $tabs[0].GetCurrentPattern($sel).Select(); Start-Sleep 1
 Click 'Trace 7'
 $sw.Restart()
-$n = -1; $stable = 0
-while ($sw.Elapsed.TotalSeconds -lt 90 -and $stable -lt 12) {
+# The status bar text starts with "Trace " and holds a colon only once the run has finished.
+while ($sw.Elapsed.TotalSeconds -lt 120) {
     Start-Sleep 1
-    $c = (Find-All $win $CT::DataItem).Count
-    if ($c -eq $n -and $c -gt 0) { $stable++ } else { $stable = 0 }; $n = $c
+    if (Find-All $win $CT::Text | Where-Object { $_.Current.Name -match '^Trace \S+ \S+: ' }) { break }
 }
+Write-Host "Trace took $([int]$sw.Elapsed.TotalSeconds) s"
 Shot 'trace'; Dump 'Trace result'
 
 $tabs[6].GetCurrentPattern($sel).Select(); Start-Sleep 1
@@ -82,3 +82,14 @@ $p.Refresh(); if ($p.HasExited) { throw 'App crashed' }
 [void]$p.CloseMainWindow()
 if (-not $p.WaitForExit(10000)) { throw 'App did not close' }
 Write-Host "Closed cleanly, exit code $($p.ExitCode)"
+
+# Small JPEG copies in the log, so the screenshots can be read without the artifact download.
+$jpg = [System.Drawing.Imaging.ImageFormat]::Jpeg
+foreach ($f in Get-ChildItem $out -Filter *.png) {
+    $img = [System.Drawing.Image]::FromFile($f.FullName); $ms = [IO.MemoryStream]::new()
+    $img.Save($ms, $jpg); $img.Dispose()
+    $b64 = [Convert]::ToBase64String($ms.ToArray())
+    for ($i = 0; $i -lt $b64.Length; $i += 4000) {
+        Write-Host "IMG $($f.BaseName) $($b64.Substring($i, [Math]::Min(4000, $b64.Length - $i)))"
+    }
+}
