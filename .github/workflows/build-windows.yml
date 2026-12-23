@@ -1,11 +1,20 @@
-name: Build Windows Release (.NET 4.8)
+name: Build & Release Windows (.NET 4.8)
 
 on:
   push:
     branches: [ main, master ]
+    tags: [ 'v*' ]
   pull_request:
     branches: [ main, master ]
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Optional release tag (e.g. v1.2.1) to publish a GitHub Release'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
 
 jobs:
   build-and-test:
@@ -37,6 +46,7 @@ jobs:
           New-Item -ItemType Directory -Path "$outDir/backups" -Force | Out-Null
           # True Single-File: only NKOnePrinterDoctor.exe is required (NKOnePrinter.Core.dll is embedded inside)
           Copy-Item "src/NKOnePrinter.App/bin/Release/net48/NKOnePrinterDoctor.exe" -Destination $outDir -Force
+          Copy-Item "src/NKOnePrinter.App/bin/Release/net48/NKOnePrinterDoctor.exe" -Destination "dist/NKOnePrinterDoctor.exe" -Force
           Copy-Item "README.md" -Destination $outDir -Force
           Compress-Archive -Path "$outDir/*" -DestinationPath "dist/NKOnePrinterDoctor-win.zip" -Force
 
@@ -44,4 +54,38 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: NKOnePrinterDoctor-win
-          path: dist/NKOnePrinterDoctor-win.zip
+          path: |
+            dist/NKOnePrinterDoctor.exe
+            dist/NKOnePrinterDoctor-win.zip
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $tag = if ($env:GITHUB_REF -like "refs/tags/*") { $env:GITHUB_REF -replace '^refs/tags/', '' } else { "${{ inputs.release_tag }}" }
+          $notes = @"
+          ## NKOne Printer Doctor $tag
+
+          Công cụ **True Single-File** (chỉ 1 file ``NKOnePrinterDoctor.exe`` duy nhất, không cần DLL đi kèm) chẩn đoán & sửa lỗi máy in Share trong mạng LAN Windows (**Windows 7 SP1 / 8.1 / 10 / 11**).
+
+          ### Tải nhanh
+          - **`NKOnePrinterDoctor.exe`**: Tải trực tiếp và chạy ngay với quyền Administrator (khuyên dùng).
+          - **`NKOnePrinterDoctor-win.zip`**: Bản đóng gói kèm thư mục `drivers/`, `backups/` và `README.md`.
+
+          ### Điểm nổi bật
+          - Trace 7 tầng Client ↔ Host, Test Print Live Job Tracer & P2P Live Trace (PIN 6 số).
+          - One-Click Fix `0x0000070d`, `0x0000011b`, `0x00000709`, `0x00000bcb`, SMB Guest Auth, **SMB Signing Win11 24H2**, tự động Backup `.reg` + Rollback 1 chạm.
+          - Quét LAN tự động (445/9100), Hồ sơ máy in công ty (`printers.json`), Chuyển WSD → TCP/IP, Gỡ Driver cứng đầu, Host Auto-Setup Wizard (tắt USB Selective Suspend).
+          - Khung **Live Command Log** phân màu & chế độ **CLI Silent Mode** (`--help`).
+          "@
+
+          $exists = gh release view $tag 2>$null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag dist/NKOnePrinterDoctor.exe dist/NKOnePrinterDoctor-win.zip --clobber
+          } else {
+            gh release create $tag dist/NKOnePrinterDoctor.exe dist/NKOnePrinterDoctor-win.zip `
+              --title "NKOne Printer Doctor $tag" `
+              --notes $notes
+          }
