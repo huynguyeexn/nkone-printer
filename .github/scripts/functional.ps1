@@ -18,7 +18,7 @@ auditpol /set /subcategory:Logon /success:enable /failure:enable | Out-Null
 function Try-Guest($label, $h) {
     Write-Host "## $label via $h"
     $t = Get-Date
-    cmd /c "net use \\$h\pub x /user:nosuchuser 2>&1" | Where-Object { $_ } | ForEach-Object { Write-Host "  $_" }
+    cmd /c "net use \\$h\pub x$(Get-Random) /user:stranger$(Get-Random) 2>&1" | Where-Object { $_ } | ForEach-Object { Write-Host "  $_" }
     $rc = $LASTEXITCODE
     if ($rc -eq 0) { Write-Host "  read: $(Get-Content "\\$h\pub\a.txt" -ErrorAction SilentlyContinue)"; Get-SmbSession | ForEach-Object { Write-Host "  session user: $($_.ClientUserName)" } }
     cmd /c "net use \\$h\pub /delete /y >nul 2>&1"
@@ -29,8 +29,10 @@ function Try-Guest($label, $h) {
 }
 
 $ip = (Get-NetIPAddress -AddressFamily IPv4 | Where-Object { $_.IPAddress -notlike '127.*' -and $_.IPAddress -notlike '169.254.*' } | Select-Object -First 1).IPAddress
-function Round($label) { foreach ($h in '127.0.0.1', 'localhost', $env:COMPUTERNAME, $ip) { $r = Try-Guest $label $h; Write-Host "RESULT [$label] $($h -replace [regex]::Escape($ip),'LANIP') rc=$r" } }
+function Round($label) { foreach ($h in $env:COMPUTERNAME, $ip) { $r = Try-Guest $label $h; Write-Host "RESULT [$label] $($h -replace [regex]::Escape($ip),'LANIP') rc=$r" } }
 $null = $lan.SetPasswordRequired($true); Round 'required'
 Show 'off' ($lan.SetPasswordRequired($false)); Round 'off'
+reg add HKLM\SYSTEM\CurrentControlSet\Control\Lsa /v everyoneincludesanonymous /t REG_DWORD /d 1 /f | Out-Null; Round 'off + everyoneincludesanonymous'
+reg add HKLM\SYSTEM\CurrentControlSet\Control\Lsa /v everyoneincludesanonymous /t REG_DWORD /d 0 /f | Out-Null
 $null = $lan.SetPasswordRequired($true); Round 'required again'
 exit 0
