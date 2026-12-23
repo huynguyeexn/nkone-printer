@@ -81,7 +81,8 @@ namespace NKOnePrinter.App.ViewModels
             LanSubnetPrefix = LanDiscoveryService.DetectLocalSubnetPrefix();
             ProfileFilePath = PrinterProfileService.DefaultProfilePath;
             ActiveCommandText = "Nhàn rỗi (Idle)";
-            StatusBanner = "Sẵn sàng — NKOne Printer Doctor v1.1 (True Single-File • Admin)";
+            IsLogPanelExpanded = true;
+            StatusBanner = "Sẵn sàng — NKOne Printer Doctor v1.2 (True Single-File • Admin)";
 
             AppLogBus.LogEmitted += OnBusLogEmitted;
             AppLogBus.ActiveCommandChanged += OnActiveCommandChanged;
@@ -121,6 +122,26 @@ namespace NKOnePrinter.App.ViewModels
 
         private bool _isCommandRunning;
         public bool IsCommandRunning { get { return _isCommandRunning; } set { _isCommandRunning = value; OnPropertyChanged(); } }
+
+        private int _selectedTabIndex;
+        public int SelectedTabIndex { get { return _selectedTabIndex; } set { _selectedTabIndex = value; OnPropertyChanged(); } }
+
+        private bool _isLogPanelExpanded;
+        public bool IsLogPanelExpanded
+        {
+            get { return _isLogPanelExpanded; }
+            set
+            {
+                _isLogPanelExpanded = value;
+                OnPropertyChanged();
+                OnPropertyChanged("LogToggleButtonText");
+            }
+        }
+
+        public string LogToggleButtonText
+        {
+            get { return IsLogPanelExpanded ? "Thu gọn" : "Mở rộng"; }
+        }
 
         // Error Code Quick Search
         private string _errorSearchQuery;
@@ -284,6 +305,7 @@ namespace NKOnePrinter.App.ViewModels
         public ICommand InstallSelectedProfilesCommand { get; private set; }
         public ICommand ClearLogsCommand { get; private set; }
         public ICommand CopyLogsCommand { get; private set; }
+        public ICommand ToggleLogPanelCommand { get; private set; }
         #endregion
 
         private void InitCommands()
@@ -391,7 +413,8 @@ namespace NKOnePrinter.App.ViewModels
                 LocalPortUncName = SelectedLanDevice.SuggestedTargetPath;
                 CredHost = SelectedLanDevice.IpAddress;
                 P2PTargetHost = SelectedLanDevice.IpAddress;
-                StatusBanner = "Đã chọn mục tiêu: " + SelectedLanDevice.SuggestedTargetPath + " — chuyển sang Tab 1 để Trace.";
+                SelectedTabIndex = 0;
+                StatusBanner = "Đã chọn mục tiêu: " + SelectedLanDevice.SuggestedTargetPath + " — sẵn sàng Trace.";
             });
             LoadProfilesCommand = new RelayCommand(LoadOfficeProfiles);
             CreateSampleProfilesCommand = new RelayCommand(() =>
@@ -413,6 +436,10 @@ namespace NKOnePrinter.App.ViewModels
                 if (ActionLogs.Count == 0) return;
                 Clipboard.SetText(string.Join(Environment.NewLine, ActionLogs));
                 StatusBanner = string.Format("Đã copy {0} dòng log vào Clipboard.", ActionLogs.Count);
+            });
+            ToggleLogPanelCommand = new RelayCommand(() =>
+            {
+                IsLogPanelExpanded = !IsLogPanelExpanded;
             });
         }
 
