@@ -8,6 +8,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Input;
+using System.Windows.Threading;
 using Microsoft.Win32;
 using NKOnePrinter.App.Infrastructure;
 using NKOnePrinter.Core.Models;
@@ -40,6 +41,7 @@ namespace NKOnePrinter.App.ViewModels
         public event Action RequestShutdownForUpdate;
 
         private CancellationTokenSource _lanScanCts;
+        private DispatcherTimer _spoolerPollTimer;
 
         public MainViewModel()
         {
@@ -94,6 +96,7 @@ namespace NKOnePrinter.App.ViewModels
 
             InitCommands();
             RefreshInitialData();
+            StartSpoolerMonitorTimer();
         }
 
         #region Collections
@@ -237,6 +240,12 @@ namespace NKOnePrinter.App.ViewModels
         // Spooler & System Health & CAPT
         private string _spoolerSummary;
         public string SpoolerSummary { get { return _spoolerSummary; } set { _spoolerSummary = value; OnPropertyChanged(); } }
+        private string _spoolerHeaderStatusText;
+        public string SpoolerHeaderStatusText { get { return _spoolerHeaderStatusText; } set { _spoolerHeaderStatusText = value; OnPropertyChanged(); } }
+        private CheckStatus _spoolerHeaderHealth;
+        public CheckStatus SpoolerHeaderHealth { get { return _spoolerHeaderHealth; } set { _spoolerHeaderHealth = value; OnPropertyChanged(); } }
+        private string _spoolerHeaderTooltip;
+        public string SpoolerHeaderTooltip { get { return _spoolerHeaderTooltip; } set { _spoolerHeaderTooltip = value; OnPropertyChanged(); } }
         private PrintJobInfoModel _selectedPrintJob;
         public PrintJobInfoModel SelectedPrintJob { get { return _selectedPrintJob; } set { _selectedPrintJob = value; OnPropertyChanged(); } }
         private bool _clearDriverCacheOnReset;
@@ -685,11 +694,46 @@ namespace NKOnePrinter.App.ViewModels
             foreach (var w in _wsdService.DetectWsdPrinters()) WsdPrinters.Add(w);
         }
 
-        private void RefreshSpoolerAndHealth()
+        private void StartSpoolerMonitorTimer()
         {
-            var metrics = _spoolerService.GetSpoolerMetrics();
+            UpdateSpoolerHeaderMetrics();
+            _spoolerPollTimer = new DispatcherTimer
+            {
+                Interval = TimeSpan.FromSeconds(5)
+            };
+            _spoolerPollTimer.Tick += async (s, e) => await UpdateSpoolerHeaderMetricsAsync();
+            _spoolerPollTimer.Start();
+        }
+
+        private void UpdateSpoolerHeaderMetrics()
+        {
+            ApplySpoolerMetricsToHeader(_spoolerService.GetSpoolerMetrics());
+        }
+
+        private async Task UpdateSpoolerHeaderMetricsAsync()
+        {
+            var metrics = await Task.Run(() => _spoolerService.GetSpoolerMetrics());
+            ApplySpoolerMetricsToHeader(metrics);
+        }
+
+        private void ApplySpoolerMetricsToHeader(ServiceStatusModel metrics)
+        {
+            if (metrics == null) return;
+            bool running = metrics.Health == CheckStatus.Ok;
+            SpoolerHeaderHealth = metrics.Health;
+            SpoolerHeaderStatusText = running
+                ? "● Spooler: Running"
+                : "✕ Spooler: " + metrics.Status;
+            SpoolerHeaderTooltip = string.Format(
+                "Print Spooler: {0} ({1}) | PID: {2} | RAM: {3} MB\nBấm để Restart Print Spooler nhanh.",
+                metrics.Status, metrics.StartType, metrics.ProcessId, metrics.WorkingSetMb);
             SpoolerSummary = string.Format("Spooler: {0} ({1}) | PID: {2} | RAM: {3} MB",
                 metrics.Status, metrics.StartType, metrics.ProcessId, metrics.WorkingSetMb);
+        }
+
+        private void RefreshSpoolerAndHealth()
+        {
+            UpdateSpoolerHeaderMetrics();
 
             PrintJobs.Clear();
             foreach (var job in _spoolerService.ListAllPrintJobs()) PrintJobs.Add(job);
@@ -996,6 +1040,7 @@ namespace NKOnePrinter.App.ViewModels
 
         public void Dispose()
         {
+            if (_spoolerPollTimer != null) _spoolerPollTimer.Stop();
             AppLogBus.LogEmitted -= OnBusLogEmitted;
             AppLogBus.ActiveCommandChanged -= OnActiveCommandChanged;
             if (_lanScanCts != null) _lanScanCts.Cancel();
