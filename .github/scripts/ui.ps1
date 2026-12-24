@@ -26,7 +26,17 @@ icacls C:\Windows\System32\spool\PRINTERS | Write-Host
 'bao cao' | Out-Printer -Name 'HP Ke Toan'
 New-Item 'HKLM:\SYSTEM\CurrentControlSet\Control\Print\Printers\HP Ke Toan\CopyFiles\BIDI' -Force | Out-Null
 (New-Object -ComObject Shell.Application).MinimizeAll()
-$p = Start-Process $exe -PassThru; Wait-Window $p; Start-Sleep 4
+Add-Type -Path "$(Split-Path $exe)\NKOnePrinter.Core.dll"; $S = 'NKOnePrinter.Core.Services'
+$reg = New-Object NKOnePrinter.Core.Native.WindowsRegistryProvider; $audit = New-Object "$S.RegistryAuditService" $reg, $null; New-Item -ItemType Directory C:\nk | Out-Null
+[void](New-Object "$S.ShareAccountService" $reg).CreateShareUser('x', 'Kho-Giay-27x!')
+@"
+{"FormatVersion":1}
+"@ | Out-Null
+$cf = [Activator]::CreateInstance([NKOnePrinter.Core.Services.ConnectionFileService], @([NKOnePrinter.Core.Services.DriverService]::new(), [NKOnePrinter.Core.Services.PrinterProvisionService]::new($audit), [NKOnePrinter.Core.Services.CredentialService]::new(), [NKOnePrinter.Core.Services.DesktopUserService]::new(), [NKOnePrinter.Core.Services.HostIdentityService]::new([NKOnePrinter.Core.Services.AppDataStore]::new('C:\nk\data')), [NKOnePrinter.Core.Services.NetworkHostProbe]::new()))
+$r = $cf.ExportFolder('C:\nk', $cf.ListSharedPrinters(), 'guest', $exe, $false); Write-Host $r.Message
+$nk = (Get-ChildItem C:\nk\*\*.nkprinter | Select-Object -First 1).FullName
+net user guest /active:yes | Out-Null
+$p = Start-Process $exe -ArgumentList "`"$nk`"" -PassThru; Wait-Window $p; Start-Sleep 4
 $win = $AE::FromHandle($p.MainWindowHandle)
 $win.GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern).SetWindowVisualState('Maximized'); Start-Sleep 1
 $sel = [System.Windows.Automation.SelectionItemPattern]::Pattern; $vp = [System.Windows.Automation.ValuePattern]::Pattern
@@ -38,11 +48,7 @@ function Tab($name) { $t = Visible $CT::TabItem | Where-Object { $_.Current.Name
 function Pick($name) { $r = Visible $CT::RadioButton | Where-Object { $_.Current.Name -eq $name } | Select-Object -First 1; if (-not $r) { Write-Host "MISSING choice $name"; return }; $r.SetFocus(); [System.Windows.Forms.SendKeys]::SendWait(' '); Start-Sleep 1; Alive }
 function Target($text) { $box = Visible $CT::ComboBox | Select-Object -First 1; (Find-All $box $CT::Edit | Select-Object -First 1).GetCurrentPattern($vp).SetValue($text) }
 
-$win.GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern).SetWindowVisualState('Normal'); Start-Sleep 1
-Page 2; Tab 'Tài khoản share'; Shot '1_host'
-$e = Visible $CT::Edit | Select-Object -First 1; $e.GetCurrentPattern($vp).SetValue('mayin'); Click '^Tạo tài khoản'; Start-Sleep 2; Shot '2_confirm'
-[System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep 1
-Click '^Cho phép'; Start-Sleep 2; Shot '3_allow'; [System.Windows.Forms.SendKeys]::SendWait('{LEFT} '); Start-Sleep 2; Shot '4_allowed'
-Click '^Chặn lại'; Start-Sleep 2; Shot '5_blocked'
-Page 3; Tab 'Tài khoản đã lưu'; Shot '6_saved'
-Alive; Write-Host 'alive'; Stop-Process $p; exit 0
+Alive; Page 3; Shot '7_client'
+$e = Visible $CT::Edit; $e | ForEach-Object { Write-Host "edit '$($_.Current.Name)' $($_.Current.IsPassword)" }
+($e | Where-Object { -not $_.Current.IsPassword } | Select-Object -First 1).GetCurrentPattern($vp).SetValue('guest')
+Click '^Kết nối'; Start-Sleep 12; Shot '8_connect'; Alive; Write-Host 'alive'; Stop-Process $p; exit 0

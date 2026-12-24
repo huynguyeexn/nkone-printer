@@ -28,12 +28,6 @@ function Drop { cmd /c "net use * /delete /y >nul 2>&1"; [void]$cred.DisconnectH
 
 Write-Host '== Guest'
 Show 'guest on' ($lan.SetPasswordRequired($false))
-foreach ($limit in 1, 0) { foreach ($guest in 0, 1) { foreach ($sign in 1, 0) {
-    Set-ItemProperty $lsa LimitBlankPasswordUse $limit -Type DWord
-    Set-ItemProperty $wks AllowInsecureGuestAuth $guest -Type DWord; Set-ItemProperty $wks RequireSecuritySignature $sign -Type DWord
-    Start-Sleep 1
-    Show "guest: limit=$limit allowGuest=$guest signing=$sign" ($cred.TestSmbLogin($h, "$n\guest", '')); Drop
-} } }
 Write-Host '== Connect as Guest from the file'
 Set-ItemProperty $lsa LimitBlankPasswordUse 1 -Type DWord; Set-ItemProperty $wks AllowInsecureGuestAuth 0 -Type DWord; Remove-ItemProperty $wks RequireSecuritySignature
 $store = New-Object "$S.AppDataStore" "$tmp\data"
@@ -47,4 +41,16 @@ $sc = New-Object "$S.ShareConditionService" (New-Object "$S.SystemShareProbe" $r
 $presets = $sc.MissingGuestPresets(); Write-Host "  presets: $($presets -join ', ')"
 foreach ($x in $presets) { Show $x ($audit.ApplyPreset($x, $true)) }
 Show 'after' ($cf.ConnectAsync($data, $file.FullName, 'guest', '', [Sink]::Log).Result)
+function Try-Guest($name) {
+    Drop; [void]$cred.TestSmbLogin($n, "$n\guest", '')
+    Write-Host "-- $name"; Get-SmbSession | ForEach-Object { Write-Host "  session $($_.ClientUserName)" }
+    cmd /c "echo x > \\$n\NKSMOKE 2>&1" | Write-Host; Write-Host "  copy exit $LASTEXITCODE"
+    Show $name ($cf.ConnectAsync($data, $file.FullName, 'guest', '', [Sink]::Log).Result)
+}
+Write-Host "printer: $((Get-Printer 'NK Smoke' -Full).PermissionSDDL)"
+Get-WinEvent -FilterHashtable @{LogName='Security'; Id=4624,4625} -MaxEvents 12 | ForEach-Object { Write-Host "  $($_.Id) $($_.Properties[5].Value) type $($_.Properties[8].Value) $($_.Properties[10].Value)" }
+Try-Guest 'default'
+Set-ItemProperty HKLM:\SYSTEM\CurrentControlSet\Control\Print RpcAuthnLevelPrivacyEnabled 0 -Type DWord; Restart-Service Spooler -Force; Start-Sleep 2
+Try-Guest 'rpc privacy off'
+$sddl = (Get-Printer 'NK Smoke' -Full).PermissionSDDL; Set-Printer 'NK Smoke' -PermissionSDDL ($sddl + '(A;;SWRC;;;BG)(A;;SWRC;;;AN)'); Try-Guest 'guests may print'
 exit 0

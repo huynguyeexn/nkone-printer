@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [ functional ]
+        part: [ functional, ui ]
     runs-on: windows-2025
     timeout-minutes: 15
     steps:
