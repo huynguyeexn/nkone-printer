@@ -97,7 +97,7 @@ namespace NKOnePrinter.Core.Services
             var printers = _pc.ListSharedPrinters();
             if (printers.Count == 0)
             {
-                yield return Missing(title, "Chưa có máy in nào được share.", howTo, ShareFix.OpenPrinters);
+                yield return WithGuide(GuideId.SharePrinter, Missing(title, "Chưa có máy in nào được share.", howTo, ShareFix.OpenPrinters));
                 yield break;
             }
             yield return Met(title, "Đang share: " + string.Join(", ", printers.Select(p => p.Name)) + ".", "Tắt share máy in nào không còn dùng chung.");
@@ -105,8 +105,8 @@ namespace NKOnePrinter.Core.Services
             var closed = printers.Where(p => p.EveryoneCanPrint == false).Select(p => p.Name).ToList();
             yield return closed.Count == 0
                 ? Met("Quyền in", "Tài khoản thường được phép in.", "Mặc định Windows cho Everyone quyền Print.")
-                : Advised("Quyền in", "Chỉ một số tài khoản được in trên: " + string.Join(", ", closed) + ".",
-                    "Mở Printer properties, tab Security, cho Everyone hoặc tài khoản share quyền Print.", ShareFix.OpenPrinters);
+                : WithGuide(GuideId.SharePrinter, Advised("Quyền in", "Chỉ một số tài khoản được in trên: " + string.Join(", ", closed) + ".",
+                    "Mở Printer properties, tab Security, cho Everyone hoặc tài khoản share quyền Print.", ShareFix.OpenPrinters));
 
             var bidi = printers.Where(p => p.SendsBidiFile).Select(p => p.Name).ToList();
             if (bidi.Count > 0)
@@ -391,7 +391,7 @@ namespace NKOnePrinter.Core.Services
             const string key = RegistryAuditService.KeyPolicyPrinters + @"\WPP";
             const string advice = "Tắt Windows protected print mode trong Settings > Bluetooth & devices > Printers & scanners. Chế độ này không cho dùng driver của hãng máy in.";
             return _pc.ReadRegistry(key, "WindowsProtectedPrintMode") == 1 || _pc.ReadRegistry(key, "WindowsProtectedPrintGroupPolicyState") == 1
-                ? Missing(title, "Đang bật nên driver của hãng máy in bị chặn.", advice, ShareFix.OpenPrinterSettings)
+                ? WithGuide(GuideId.ProtectedPrint, Missing(title, "Đang bật nên driver của hãng máy in bị chặn.", advice, ShareFix.OpenPrinterSettings))
                 : Met(title, "Đang tắt.", advice);
         }
 
@@ -424,6 +424,12 @@ namespace NKOnePrinter.Core.Services
         private static IEnumerable<ShareCondition> One(ShareCondition condition)
         {
             return new[] { condition };
+        }
+
+        private static ShareCondition WithGuide(GuideId guide, ShareCondition condition)
+        {
+            condition.Guide = guide;
+            return condition;
         }
 
         private static ShareCondition Met(string title, string finding, string advice, ShareFix fix = ShareFix.None, ShareNeed need = ShareNeed.Required)

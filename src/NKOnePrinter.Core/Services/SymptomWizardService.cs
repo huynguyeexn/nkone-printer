@@ -189,8 +189,8 @@ namespace NKOnePrinter.Core.Services
             string found = "Bị sập " + crashes.Count + " lần trong " + SpoolerCrashService.Days + " ngày qua";
             var worst = crashes.Where(c => c.DriverName != null).GroupBy(c => c.DriverName).OrderByDescending(g => g.Count()).FirstOrDefault();
             return worst != null
-                ? Warning(title, found + ", " + worst.Count() + " lần do driver \"" + worst.Key + "\" (" + worst.First().Module + ").",
-                    "Gỡ driver này rồi cài bản mới từ trang của hãng máy in.", SymptomFix.OpenDriverPage)
+                ? WithGuide(GuideId.MakerDriver, Warning(title, found + ", " + worst.Count() + " lần do driver \"" + worst.Key + "\" (" + worst.First().Module + ").",
+                    "Gỡ driver này rồi cài bản mới từ trang của hãng máy in.", SymptomFix.OpenDriverPage))
                 : Warning(title, found + ", gần nhất ở file " + crashes[0].Module + ".",
                     "Chưa rõ driver nào gây lỗi. Vào \"Hàng đợi và driver\", xóa toàn bộ hàng đợi. Nếu vẫn sập, gỡ driver mới cài gần đây.", SymptomFix.OpenDriverPage);
         }
@@ -235,7 +235,7 @@ namespace NKOnePrinter.Core.Services
             }
             if (shares.Count == 0)
             {
-                yield return OnHost(Error(title, "Host chưa share máy in nào.", "Trên Host, mở Printer properties, tab Sharing, rồi chọn Share this printer."));
+                yield return WithGuide(GuideId.SharePrinter, OnHost(Error(title, "Host chưa share máy in nào.", "Trên Host, mở Printer properties, tab Sharing, rồi chọn Share this printer.")));
                 yield break;
             }
             if (share.Length > 0 && !shares.Contains(share, StringComparer.OrdinalIgnoreCase))
@@ -271,8 +271,8 @@ namespace NKOnePrinter.Core.Services
             if (code != 0)
             {
                 if ((code == 1326 || code == 86) && saved && _probe.CountDuplicateSidEvents() > 0)
-                    yield return OnHost(Warning("Trùng SID", "Nhật ký Windows có dấu hiệu hai máy trùng SID, thường do ghost Windows.",
-                        "Nếu mật khẩu chắc chắn đúng, mở \"Nâng cao\", tab \"So sánh hai máy\" để so SID của hai máy."));
+                    yield return WithGuide(GuideId.DuplicateSid, OnHost(Warning("Trùng SID", "Nhật ký Windows có dấu hiệu hai máy trùng SID, thường do ghost Windows.",
+                        "Nếu mật khẩu chắc chắn đúng, mở \"Nâng cao\", tab \"So sánh hai máy\" để so SID của hai máy.")));
                 yield return DescribeAccessError(title, code);
                 yield break;
             }
@@ -323,7 +323,7 @@ namespace NKOnePrinter.Core.Services
             // Class drivers of connected printers are not always listed locally, so a gap is only a hint there.
             yield return hasDriver || printer.IsNetwork
                 ? Ok("Driver", "Driver \"" + printer.DriverName + "\" đã cài.")
-                : Error("Driver", "Không tìm thấy driver \"" + printer.DriverName + "\".", "Cài lại driver ở \"Hàng đợi và driver\", tab \"Driver\".", SymptomFix.OpenDriverPage);
+                : WithGuide(GuideId.MakerDriver, Error("Driver", "Không tìm thấy driver \"" + printer.DriverName + "\".", "Cài lại driver ở \"Hàng đợi và driver\", tab \"Driver\".", SymptomFix.OpenDriverPage));
 
             yield return CheckDisk();
             yield return CheckJobs(printer);
@@ -334,8 +334,10 @@ namespace NKOnePrinter.Core.Services
         private IEnumerable<SymptomStep> WrongOutput(PrinterInfoModel printer)
         {
             yield return CheckDriverKind(printer);
-            yield return Warning("In thử", "In một trang thử để biết lỗi nằm ở đâu.",
-                "Trang thử in đúng thì lỗi ở file hoặc phần mềm đang in, hãy thử xuất ra PDF rồi in. Trang thử cũng sai thì cài lại đúng driver của máy in.", SymptomFix.PrintTestPage);
+            yield return WithGuide(GuideId.WrongCharacters, Warning("In thử", "In một trang thử để biết lỗi nằm ở đâu.",
+                "Trang thử in đúng thì lỗi ở file hoặc phần mềm đang in, hãy thử xuất ra PDF rồi in. Trang thử cũng sai thì cài lại đúng driver của máy in.", SymptomFix.PrintTestPage));
+            yield return Warning("Mực in trên giấy", "Vệt đen, chữ mờ, giấy trắng hoặc mực lem là lỗi ở máy in, không phải ở Windows.",
+                "Chọn đúng kiểu lỗi trong phần hướng dẫn rồi làm theo hình.", SymptomFix.OpenGuides);
         }
 
         private IEnumerable<SymptomStep> SlowPrinting(PrinterInfoModel printer)
@@ -363,10 +365,10 @@ namespace NKOnePrinter.Core.Services
             const string title = "Trạng thái máy in";
             // Paper jam, paper out, tray problem, output bin full, no toner, somebody needed, door open.
             if ((printer.StatusCode & (0x8 | 0x10 | 0x40 | 0x800 | 0x40000 | 0x100000 | 0x400000)) != 0)
-                return Error(title, "Máy in báo: " + printer.StatusText + ".", "Xử lý tại máy in. Lệnh đang chờ sẽ tự in tiếp, không cần xóa hàng đợi.");
+                return WithGuide((printer.StatusCode & 0x8) != 0 ? GuideId.PaperJam : GuideId.PrinterError, Error(title, "Máy in báo: " + printer.StatusText + ".", "Xử lý tại máy in. Lệnh đang chờ sẽ tự in tiếp, không cần xóa hàng đợi."));
             // Offline and a general error can also come from the network, which the next steps check. Low toner still prints.
             return (printer.StatusCode & (0x2 | 0x80 | 0x20000)) != 0
-                ? Warning(title, "Máy in báo: " + printer.StatusText + ".", "Kiểm tra nguồn, dây cáp và mực ở máy in.")
+                ? WithGuide(GuideId.PrinterError, Warning(title, "Máy in báo: " + printer.StatusText + ".", "Kiểm tra nguồn, dây cáp và mực ở máy in."))
                 : Ok(title, "Máy in \"" + printer.Name + "\" không báo lỗi.");
         }
 
@@ -387,9 +389,9 @@ namespace NKOnePrinter.Core.Services
             var disk = _probe.GetSpoolDisk();
             if (disk == null) return Ok(title, "Không đọc được dung lượng.");
             string left = "Ổ " + disk.Drive + " còn trống " + disk.FreeBytes / (1024 * 1024) + " MB";
-            if (disk.FreeBytes < DiskFull) return Error(title, left + " nên Windows không ghi được lệnh in.", "Dọn bớt file trên ổ này rồi in lại.", SymptomFix.CleanDisk);
+            if (disk.FreeBytes < DiskFull) return WithGuide(GuideId.DiskFull, Error(title, left + " nên Windows không ghi được lệnh in.", "Dọn bớt file trên ổ này rồi in lại.", SymptomFix.CleanDisk));
             return disk.FreeBytes < DiskLow
-                ? Warning(title, left + ", file in lớn có thể không in được.", "Nên dọn bớt file trên ổ này.", SymptomFix.CleanDisk)
+                ? WithGuide(GuideId.DiskFull, Warning(title, left + ", file in lớn có thể không in được.", "Nên dọn bớt file trên ổ này.", SymptomFix.CleanDisk))
                 : Ok(title, left + ".");
         }
 
@@ -399,8 +401,8 @@ namespace NKOnePrinter.Core.Services
             var jobs = _probe.ListJobs(printer.Name);
             var waiting = jobs.Where(j => j.IsWaitingForPrinter).ToList();
             if (waiting.Count > 0)
-                return Error(title, waiting.Count + " lệnh in đang chờ máy in, đầu tiên là \"" + waiting[0].DocumentName + "\" (" + waiting[0].StatusText + ").",
-                    "Kiểm tra máy in đã bật, có giấy và không báo lỗi. Lệnh sẽ tự in tiếp, không cần xóa hàng đợi.");
+                return WithGuide(GuideId.PrinterError, Error(title, waiting.Count + " lệnh in đang chờ máy in, đầu tiên là \"" + waiting[0].DocumentName + "\" (" + waiting[0].StatusText + ").",
+                    "Kiểm tra máy in đã bật, có giấy và không báo lỗi. Lệnh sẽ tự in tiếp, không cần xóa hàng đợi."));
             var stuck = jobs.Where(j => j.IsSuspectedStuck).ToList();
             return stuck.Count > 0
                 ? Error(title, stuck.Count + " lệnh in đang bị kẹt, đầu tiên là \"" + stuck[0].DocumentName + "\" (" + stuck[0].StatusText + ").",
@@ -419,11 +421,11 @@ namespace NKOnePrinter.Core.Services
                 ? "Đang dùng driver \"" + printer.DriverName + "\", chỉ in được chữ không dấu."
                 : "Đang dùng driver có sẵn của Windows (" + printer.DriverName + "), không phải driver của hãng. Có thể thiếu khay giấy, in 2 mặt hoặc in sai.";
             if (printer.IsNetwork)
-                return OnHost(Warning(title, finding, "Máy này lấy driver từ Host. Trên Host, cài driver của hãng cho máy in rồi thêm lại máy in ở máy này."));
+                return WithGuide(GuideId.MakerDriver, OnHost(Warning(title, finding, "Máy này lấy driver từ Host. Trên Host, cài driver của hãng cho máy in rồi thêm lại máy in ở máy này.")));
 
             string maker = PrinterDriverAdvisor.AcceptsAnyDriver(printer.PortName) ? PrinterDriverAdvisor.FindMakerDriver(printer.Name, _probe.ListDrivers()) : null;
             if (maker == null)
-                return Warning(title, finding, "Tải driver từ trang của hãng, cài ở \"Hàng đợi và driver\", tab \"Driver\", rồi thêm lại máy in với driver đó.", SymptomFix.OpenDriverPage);
+                return WithGuide(GuideId.MakerDriver, Warning(title, finding, "Tải driver từ trang của hãng, cài ở \"Hàng đợi và driver\", tab \"Driver\", rồi thêm lại máy in với driver đó.", SymptomFix.OpenDriverPage));
             var step = Warning(title, finding, "Máy này đã có driver \"" + maker + "\". Bấm để máy in dùng driver đó.", SymptomFix.SwitchDriver);
             step.DriverName = maker;
             return step;
@@ -435,14 +437,14 @@ namespace NKOnePrinter.Core.Services
             int code = _probe.OpenPrinter(path);
             if (code == 0) return Ok(title, "Mở được " + path + ".");
             if (code == 5)
-                return OnHost(Error(title, "Host từ chối tài khoản này dùng máy in.", "Trên Host, mở Printer properties, tab Security, rồi cho tài khoản share hoặc Everyone quyền Print."));
+                return WithGuide(GuideId.SharePrinter, OnHost(Error(title, "Host từ chối tài khoản này dùng máy in.", "Trên Host, mở Printer properties, tab Security, rồi cho tài khoản share hoặc Everyone quyền Print.")));
             return DescribeAccessError(title, code);
         }
 
         private static SymptomStep DescribeAccessError(string title, int code)
         {
             var info = ErrorCodeCatalog.Lookup(code);
-            var step = Error(title, info.SummaryVi + " (" + info.HexCode + ").", info.RootCauseVi);
+            var step = WithGuide(info.ManualGuide, Error(title, info.SummaryVi + " (" + info.HexCode + ").", info.RootCauseVi));
             switch (code)
             {
                 case 5:
@@ -501,6 +503,12 @@ namespace NKOnePrinter.Core.Services
         private static SymptomStep OnHost(SymptomStep step)
         {
             step.FixOnHost = true;
+            return step;
+        }
+
+        private static SymptomStep WithGuide(GuideId guide, SymptomStep step)
+        {
+            step.Guide = guide;
             return step;
         }
 

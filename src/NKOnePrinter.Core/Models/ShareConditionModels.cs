@@ -52,6 +52,10 @@ namespace NKOnePrinter.Core.Models
             }
         }
 
+        /// <summary>The guide for the part that a person has to do by hand.</summary>
+        public GuideId Guide { get; set; }
+        public bool HasGuide { get { return Guide != GuideId.None; } }
+
         public bool CanFix { get { return Fix != ShareFix.None; } }
 
         /// <summary>A setting that lowers security when it is turned on.</summary>

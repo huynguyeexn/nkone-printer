@@ -19,6 +19,9 @@ namespace NKOnePrinter.Core.Models
         public string RootCauseVi { get; set; }
         public FixPresetId RecommendedPreset { get; set; }
         public ErrorGuide Guide { get; set; }
+        /// <summary>The guide for the part that a person has to do by hand.</summary>
+        public GuideId ManualGuide { get; set; }
+        public bool HasManualGuide { get { return ManualGuide != GuideId.None; } }
 
         public string FixText
         {
@@ -39,6 +42,7 @@ namespace NKOnePrinter.Core.Models
                 126, new ErrorCodeInfo
                 {
                     Code = 126,
+                    ManualGuide = GuideId.MakerDriver,
                     HexCode = "0x0000007e",
                     Name = "ERROR_MOD_NOT_FOUND",
                     SummaryVi = "Máy trạm không tải được một file của driver máy in share (0x0000007e)",
@@ -50,6 +54,7 @@ namespace NKOnePrinter.Core.Models
                 124, new ErrorCodeInfo
                 {
                     Code = 124,
+                    ManualGuide = GuideId.WindowsUpdate,
                     HexCode = "0x0000007c",
                     Name = "ERROR_INVALID_LEVEL",
                     SummaryVi = "Host và máy trạm không khớp bản cập nhật hoặc driver (0x0000007c)",
@@ -61,6 +66,7 @@ namespace NKOnePrinter.Core.Models
                 1764, new ErrorCodeInfo
                 {
                     Code = 1764,
+                    ManualGuide = GuideId.WindowsUpdate,
                     HexCode = "0x000006e4",
                     Name = "RPC_S_CANNOT_SUPPORT",
                     SummaryVi = "Host không hỗ trợ yêu cầu của máy trạm (0x000006e4)",
@@ -215,6 +221,7 @@ namespace NKOnePrinter.Core.Models
                 1327, new ErrorCodeInfo
                 {
                     Code = 1327,
+                    ManualGuide = GuideId.HostAccount,
                     HexCode = "0x0000052f",
                     Name = "ERROR_ACCOUNT_RESTRICTION",
                     SummaryVi = "Tài khoản bị hạn chế, thường do mật khẩu trống",
@@ -226,6 +233,7 @@ namespace NKOnePrinter.Core.Models
                 1330, new ErrorCodeInfo
                 {
                     Code = 1330,
+                    ManualGuide = GuideId.HostAccount,
                     HexCode = "0x00000532",
                     Name = "ERROR_PASSWORD_EXPIRED",
                     SummaryVi = "Mật khẩu của tài khoản trên Host đã hết hạn",
@@ -237,6 +245,7 @@ namespace NKOnePrinter.Core.Models
                 1331, new ErrorCodeInfo
                 {
                     Code = 1331,
+                    ManualGuide = GuideId.HostAccount,
                     HexCode = "0x00000533",
                     Name = "ERROR_ACCOUNT_DISABLED",
                     SummaryVi = "Tài khoản trên Host đang bị vô hiệu hóa",
@@ -259,6 +268,7 @@ namespace NKOnePrinter.Core.Models
                 1398, new ErrorCodeInfo
                 {
                     Code = 1398,
+                    ManualGuide = GuideId.HostAccount,
                     HexCode = "0x00000576",
                     Name = "ERROR_TIME_SKEW",
                     SummaryVi = "Đồng hồ của hai máy lệch nhau quá nhiều",

@@ -356,6 +356,10 @@ namespace NKOnePrinter.App.ViewModels
                 case SymptomFix.OpenDriverPage:
                     Open(QueueTab.Driver);
                     return;
+                case SymptomFix.OpenGuides:
+                    SelectedGuide = null;
+                    Open(FixTab.Guides);
+                    return;
                 case SymptomFix.FindMovedHost:
                     Open(ClientTab.MovedHost);
                     await CheckMovedHostsAsync();

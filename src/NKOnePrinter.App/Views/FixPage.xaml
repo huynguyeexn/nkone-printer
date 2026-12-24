@@ -43,6 +43,8 @@
                                             <TextBlock Text="Sửa trên máy Host" Foreground="{StaticResource WarningTextBrush}" FontWeight="SemiBold" Visibility="{Binding FixOnHost, Converter={StaticResource BoolToVisibilityConverter}}" />
                                             <Button Content="{Binding FixText}" Style="{StaticResource SecondaryButton}" Command="{Binding DataContext.FixSymptomCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" Visibility="{Binding CanFix, Converter={StaticResource BoolToVisibilityConverter}}"
                                                     ToolTip="Sửa bước này rồi kiểm tra lại, hoặc mở đúng chỗ để sửa. App hỏi trước khi đổi cài đặt quan trọng." />
+                                            <Button Content="Xem hướng dẫn" Style="{StaticResource SecondaryButton}" Margin="0,6,0,0" Command="{Binding DataContext.ShowGuideCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding Guide}" Visibility="{Binding HasGuide, Converter={StaticResource BoolToVisibilityConverter}}"
+                                                    ToolTip="Mở hướng dẫn từng bước có hình cho phần phải tự làm." />
                                         </StackPanel>
                                     </c:InfoRow>
                                 </DataTemplate>
@@ -124,10 +126,111 @@
                                         ToolTip="Áp dụng bản sửa cho mã lỗi này trên máy này. App nói rõ thay đổi gì, hỏi trước và tự backup Registry." />
                                 <Button Content="{Binding ErrorFixText}" Style="{StaticResource DangerButton}" Command="{Binding FixErrorCodeCommand}" Visibility="{Binding IsErrorFixRisky, Converter={StaticResource BoolToVisibilityConverter}}"
                                         ToolTip="Áp dụng bản sửa cho mã lỗi này trên máy này. App nói rõ thay đổi gì, hỏi trước và tự backup Registry." />
+                                <Button Content="Xem hướng dẫn" Style="{StaticResource SecondaryButton}" Margin="0,6,0,0" Command="{Binding ShowGuideCommand}" CommandParameter="{Binding ErrorResult.ManualGuide}" Visibility="{Binding ErrorResult.HasManualGuide, Converter={StaticResource BoolToVisibilityConverter}}"
+                                        ToolTip="Mở hướng dẫn từng bước có hình cho phần phải tự làm." />
                             </StackPanel>
                         </c:InfoRow>
                     </StackPanel>
                 </ScrollViewer>
+            </TabItem>
+
+            <TabItem Header="Hướng dẫn tự làm">
+                <Grid Margin="0,14,0,0">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False" Visibility="{Binding IsGuideListShown, Converter={StaticResource BoolToVisibilityConverter}}">
+                        <StackPanel Margin="0,0,10,10">
+                            <TextBlock Text="Lỗi tại máy in" Style="{StaticResource SectionTitle}" />
+                            <TextBlock Text="App không sửa được các lỗi này. Chọn hình giống bản in của bạn để xem cách làm." Style="{StaticResource PageHint}" />
+                            <ItemsControl ItemsSource="{Binding PrinterGuides}" Focusable="False">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate><UniformGrid Columns="2" /></ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <DockPanel>
+                                            <Image Source="{Binding SamplePath}" Width="50" Height="64" Margin="0,0,10,10" VerticalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality" />
+                                            <Button Style="{StaticResource ChoiceButton}" Content="{Binding Title}" Tag="{Binding Symptom}" Command="{Binding DataContext.ShowGuideCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding Id}"
+                                                    ToolTip="Xem cách xử lý từng bước, có hình minh họa." />
+                                        </DockPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <TextBlock Text="Cài đặt trong Windows" Style="{StaticResource SectionTitle}" Margin="0,12,0,0" />
+                            <TextBlock Text="App tìm ra nguyên nhân, còn phần này bạn phải tự bấm." Style="{StaticResource PageHint}" />
+                            <ItemsControl ItemsSource="{Binding WindowsGuides}" Focusable="False">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate><UniformGrid Columns="2" /></ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Button Style="{StaticResource ChoiceButton}" Content="{Binding Title}" Tag="{Binding Symptom}" Command="{Binding DataContext.ShowGuideCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding Id}"
+                                                ToolTip="Xem cách xử lý từng bước, có hình minh họa." />
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </ScrollViewer>
+
+                    <DockPanel Visibility="{Binding SelectedGuide, Converter={StaticResource PresenceToVisibilityConverter}}">
+                        <DockPanel DockPanel.Dock="Top" Margin="0,0,10,10">
+                            <Button Content="‹ Quay lại" Style="{StaticResource SecondaryButton}" Command="{Binding CloseGuideCommand}" VerticalAlignment="Center" Margin="0,0,14,0"
+                                    ToolTip="Trở về chỗ bạn vừa mở hướng dẫn này." />
+                            <StackPanel>
+                                <TextBlock Text="{Binding SelectedGuide.Title}" Style="{StaticResource SectionTitle}" />
+                                <TextBlock Text="{Binding SelectedGuide.Place}" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,2,0,0" />
+                            </StackPanel>
+                        </DockPanel>
+                        <ScrollViewer x:Name="GuideScroll" VerticalScrollBarVisibility="Auto" Focusable="False">
+                            <StackPanel Margin="0,0,10,10">
+                                <TextBlock Text="{Binding SelectedGuide.Caution, StringFormat=Chú ý: {0}}" Foreground="{StaticResource DangerBrush}" FontWeight="SemiBold" TextWrapping="Wrap" MaxWidth="760" HorizontalAlignment="Left" Margin="0,0,0,12"
+                                           Visibility="{Binding SelectedGuide.Caution, Converter={StaticResource PresenceToVisibilityConverter}}" />
+                                <ItemsControl ItemsSource="{Binding SelectedGuide.AnimationPaths}" Focusable="False">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <c:GifImage Path="{Binding}" Width="420" Margin="0,0,12,12" RenderOptions.BitmapScalingMode="HighQuality" />
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <ItemsControl ItemsSource="{Binding SelectedGuide.Steps}" Focusable="False">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <DockPanel Margin="0,0,0,12">
+                                                <TextBlock Text="{Binding NumberText}" Width="28" FontSize="15" FontWeight="Bold" Foreground="{StaticResource PrimaryBrush}" />
+                                                <StackPanel>
+                                                    <TextBlock Text="{Binding Text}" FontSize="14" TextWrapping="Wrap" MaxWidth="730" HorizontalAlignment="Left" />
+                                                    <Button Content="{Binding ToolText}" Style="{StaticResource SecondaryButton}" HorizontalAlignment="Left" Margin="0,8,0,0" Command="{Binding DataContext.OpenGuideToolCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding Tool}" Visibility="{Binding HasTool, Converter={StaticResource BoolToVisibilityConverter}}"
+                                                            ToolTip="Mở đúng cửa sổ Windows của bước này. App chưa thay đổi gì." />
+                                                    <Border BorderBrush="{StaticResource BorderLightBrush}" BorderThickness="1" HorizontalAlignment="Left" Margin="0,8,0,0" Visibility="{Binding ImagePath, Converter={StaticResource PresenceToVisibilityConverter}}">
+                                                        <Image Source="{Binding ImagePath}" StretchDirection="DownOnly" MaxWidth="640" RenderOptions.BitmapScalingMode="HighQuality" />
+                                                    </Border>
+                                                </StackPanel>
+                                            </DockPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <StackPanel Visibility="{Binding SelectedGuide.IfNotFixed, Converter={StaticResource PresenceToVisibilityConverter}}" Margin="0,4,0,10">
+                                    <TextBlock Text="Nếu vẫn chưa được" Style="{StaticResource SectionTitle}" />
+                                    <TextBlock Text="{Binding SelectedGuide.IfNotFixed}" TextWrapping="Wrap" MaxWidth="760" HorizontalAlignment="Left" Margin="0,4,0,0" />
+                                </StackPanel>
+                                <StackPanel Visibility="{Binding SelectedGuide.Links.Length, Converter={StaticResource PresenceToVisibilityConverter}}">
+                                    <TextBlock Text="Xem thêm trên mạng" Style="{StaticResource SectionTitle}" />
+                                    <ItemsControl ItemsSource="{Binding SelectedGuide.Links}" Focusable="False">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <c:InfoRow State="{Binding KindText}" Title="{Binding Title}">
+                                                    <Button Content="{Binding ButtonText}" Style="{StaticResource SecondaryButton}" Command="{Binding DataContext.OpenGuideLinkCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"
+                                                            ToolTip="{Binding Url}" />
+                                                </c:InfoRow>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </DockPanel>
+                </Grid>
             </TabItem>
         </TabControl>
     </DockPanel>

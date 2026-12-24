@@ -202,11 +202,15 @@
                                 <DataTemplate>
                                     <c:InfoRow State="{Binding StatusText}" StateBrush="{Binding Status, Converter={StaticResource StatusToBrushConverter}}"
                                                Title="{Binding Title}" Detail="{Binding Finding}" Note="{Binding Advice}">
-                                        <StackPanel Visibility="{Binding CanFix, Converter={StaticResource BoolToVisibilityConverter}}">
-                                            <Button Content="{Binding FixText}" Style="{StaticResource SecondaryButton}" Command="{Binding DataContext.ClientRole.FixCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" Visibility="{Binding IsRisky, Converter={StaticResource BoolToVisibilityConverter}, ConverterParameter=Invert}"
-                                                    ToolTip="Sửa mục này hoặc mở đúng chỗ để sửa. App hỏi trước khi đổi cài đặt, rồi kiểm tra lại." />
-                                            <Button Content="{Binding FixText}" Style="{StaticResource DangerButton}" Command="{Binding DataContext.ClientRole.FixCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" Visibility="{Binding IsRisky, Converter={StaticResource BoolToVisibilityConverter}}"
-                                                    ToolTip="Cài đặt này làm máy kém an toàn hơn. App nói rõ ảnh hưởng và hỏi trước khi đổi." />
+                                        <StackPanel>
+                                            <StackPanel Visibility="{Binding CanFix, Converter={StaticResource BoolToVisibilityConverter}}">
+                                                <Button Content="{Binding FixText}" Style="{StaticResource SecondaryButton}" Command="{Binding DataContext.ClientRole.FixCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" Visibility="{Binding IsRisky, Converter={StaticResource BoolToVisibilityConverter}, ConverterParameter=Invert}"
+                                                        ToolTip="Sửa mục này hoặc mở đúng chỗ để sửa. App hỏi trước khi đổi cài đặt, rồi kiểm tra lại." />
+                                                <Button Content="{Binding FixText}" Style="{StaticResource DangerButton}" Command="{Binding DataContext.ClientRole.FixCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" Visibility="{Binding IsRisky, Converter={StaticResource BoolToVisibilityConverter}}"
+                                                        ToolTip="Cài đặt này làm máy kém an toàn hơn. App nói rõ ảnh hưởng và hỏi trước khi đổi." />
+                                            </StackPanel>
+                                            <Button Content="Xem hướng dẫn" Style="{StaticResource SecondaryButton}" Margin="0,6,0,0" Command="{Binding DataContext.ShowGuideCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding Guide}" Visibility="{Binding HasGuide, Converter={StaticResource BoolToVisibilityConverter}}"
+                                                    ToolTip="Mở hướng dẫn từng bước có hình cho phần phải tự làm." />
                                         </StackPanel>
                                     </c:InfoRow>
                                 </DataTemplate>

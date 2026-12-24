@@ -1,6 +1,6 @@
 # NKOne Printer Doctor
 
-Công cụ **True Single-File (1 file `.exe` duy nhất, ~600 KB, không cần DLL đi kèm)** giúp chẩn đoán, trace luồng giao tiếp Client ↔ Host và tự động sửa lỗi máy in share trong mạng LAN Windows (**Windows 7 SP1 / 8.1 / 10 / 11**), xây dựng bằng **C# / WPF (.NET Framework 4.8)**.
+Công cụ **True Single-File (1 file `.exe` duy nhất, ~1,7 MB, không cần DLL đi kèm)** giúp chẩn đoán, trace luồng giao tiếp Client ↔ Host và tự động sửa lỗi máy in share trong mạng LAN Windows (**Windows 7 SP1 / 8.1 / 10 / 11**), xây dựng bằng **C# / WPF (.NET Framework 4.8)**.
 
 ## Tính năng chính
 Menu có 6 mục, xếp theo việc cần làm:
@@ -8,13 +8,14 @@ Menu có 6 mục, xếp theo việc cần làm:
 | Mục | Dùng để |
 |---|---|
 | **Trang chủ** | Chọn việc cần làm, xem nhanh dịch vụ in và máy in đang share |
-| **Sửa lỗi in** | Tìm nguyên nhân theo triệu chứng, kiểm tra 7 tầng, tra mã lỗi |
+| **Sửa lỗi in** | Tìm nguyên nhân theo triệu chứng, kiểm tra 7 tầng, tra mã lỗi, hướng dẫn tự làm có hình |
 | **Máy này share máy in** | Điều kiện của máy Host, tài khoản share, gửi file kết nối, tự canh dịch vụ in |
 | **Máy này cần in** | Thêm máy in, điều kiện của máy trạm, tài khoản đã lưu, Host đổi địa chỉ |
 | **Hàng đợi và driver** | Lệnh in, dịch vụ in, Canon CAPT, cài và gỡ driver |
 | **Nâng cao** | Registry và backup, so sánh hai máy, hồ sơ công ty, mạng, công cụ Windows |
 
 - **Sửa theo triệu chứng**: chọn *Không thấy máy in*, *Bị hỏi mật khẩu*, *In không ra giấy*, *In ra sai* hoặc *In chậm hoặc treo*. App kiểm tra từng bước, dừng ở nguyên nhân đầu tiên, cho biết phải sửa ở máy này hay máy Host và có nút sửa.
+- **Hướng dẫn tự làm**: 16 hướng dẫn từng bước cho phần app không sửa được, gồm 7 lỗi tại máy in (kẹt giấy, không kéo giấy, vệt đen, bản in mờ, giấy trắng, lem mực, nháy đèn) và 9 việc trong Windows (bật share, tài khoản Host, driver của hãng, trùng SID...). Hình động và ảnh chụp nằm sẵn trong app nên xem được khi không có mạng; video và trang của hãng mở bằng trình duyệt. Dòng báo lỗi nào có hướng dẫn thì có nút "Xem hướng dẫn".
 - **Kiểm tra trên từng máy**: ổ đĩa chứa lệnh in bị đầy, in nhầm máy mặc định, hết giấy, hết mực, nắp máy mở, driver có sẵn của Windows thay cho driver của hãng, in nâng cao làm chậm, driver làm sập dịch vụ in, dịch vụ phụ thuộc bị hỏng. Lệnh in đang chờ máy in không bao giờ bị khuyên xóa.
 - **Điều kiện share máy in**: liệt kê mọi thứ máy Host và máy trạm cần có (dịch vụ, Firewall, loại mạng, quyền in, tài khoản, policy, nguồn USB, chế độ ngủ...), mục nào thiếu, cần bật hay tắt gì, và sửa một lượt các mục an toàn. Mục làm máy kém an toàn hơn (như `0x0000011b`) luôn tách riêng, chỉ bật khi cần.
 - **File kết nối (`.nkprinter`)**: máy Host xuất file (hoặc cả thư mục kèm app và driver). Máy trạm mở file, nhập mật khẩu rồi bấm một nút để thêm máy in. File không chứa mật khẩu.

@@ -13,7 +13,7 @@ namespace NKOnePrinter.App.ViewModels
         Advanced
     }
 
-    public enum FixTab { Symptom, Trace, ErrorCode }
+    public enum FixTab { Symptom, Trace, ErrorCode, Guides }
     public enum HostTab { Conditions, Account, Export, Watch }
     public enum ClientTab { AddPrinter, Conditions, Credentials, MovedHost }
     public enum QueueTab { Jobs, Driver }
@@ -64,6 +64,7 @@ namespace NKOnePrinter.App.ViewModels
         {
             OpenPageCommand = new RelayCommand(page => SelectedPage = (int)(AppPage)page);
             OpenErrorCodeCommand = new RelayCommand(() => Open(FixTab.ErrorCode));
+            InitGuides();
         }
 
         private void Open(FixTab tab)

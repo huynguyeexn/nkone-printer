@@ -91,7 +91,8 @@ namespace NKOnePrinter.Core.Models
         CleanDisk,
         DisableAdvancedPrinting,
         SwitchDriver,
-        RepairSpoolerDependencies
+        RepairSpoolerDependencies,
+        OpenGuides
     }
 
     /// <summary>One crash of the Print Spooler or of the process that runs drivers for it.</summary>
@@ -126,6 +127,10 @@ namespace NKOnePrinter.Core.Models
         /// <summary>For <see cref="SymptomFix.SwitchDriver"/>: the driver to use.</summary>
         public string DriverName { get; set; }
 
+        /// <summary>The guide for the part that a person has to do by hand.</summary>
+        public GuideId Guide { get; set; }
+        public bool HasGuide { get { return Guide != GuideId.None; } }
+
         public bool CanFix { get { return Fix != SymptomFix.None; } }
 
         public string FixText
@@ -151,6 +156,7 @@ namespace NKOnePrinter.Core.Models
                     case SymptomFix.DisableAdvancedPrinting: return "Tắt in nâng cao";
                     case SymptomFix.SwitchDriver: return "Dùng driver của hãng";
                     case SymptomFix.RepairSpoolerDependencies: return "Sửa và bật dịch vụ in";
+                    case SymptomFix.OpenGuides: return "Xem hướng dẫn";
                     default: return string.Empty;
                 }
             }

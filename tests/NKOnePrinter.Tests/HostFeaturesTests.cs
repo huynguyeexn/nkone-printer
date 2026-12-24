@@ -434,6 +434,7 @@ namespace NKOnePrinter.Tests
             Assert.True(driver().FixOnHost);
             printer.DriverName = "Canon LBP2900 CAPT";
             Assert.Equal(CheckStatus.Ok, driver().Status);
+            Assert.Contains(new SymptomWizardService(probe).Run(SymptomId.WrongOutput, "Canon LBP2900"), s => s.Fix == SymptomFix.OpenGuides);
         }
 
         [Fact]
