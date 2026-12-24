@@ -1,0 +1,17 @@
+name: Smoke run (Windows UI)
+
+on:
+  push:
+    branches: [ claude/project-thread-am3vb0 ]
+
+permissions:
+  contents: read
+
+jobs:
+  capture:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - shell: pwsh
+        run: .github/scripts/capture.ps1
