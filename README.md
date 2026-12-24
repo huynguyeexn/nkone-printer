@@ -18,7 +18,7 @@ Menu có 6 mục, xếp theo việc cần làm:
 - **Hướng dẫn tự làm**: 16 hướng dẫn từng bước cho phần app không sửa được, gồm 7 lỗi tại máy in (kẹt giấy, không kéo giấy, vệt đen, bản in mờ, giấy trắng, lem mực, nháy đèn) và 9 việc trong Windows (bật share, tài khoản Host, driver của hãng, trùng SID...). Hình động và ảnh chụp nằm sẵn trong app nên xem được khi không có mạng; video và trang của hãng mở bằng trình duyệt. Dòng báo lỗi nào có hướng dẫn thì có nút "Xem hướng dẫn".
 - **Kiểm tra trên từng máy**: ổ đĩa chứa lệnh in bị đầy, in nhầm máy mặc định, hết giấy, hết mực, nắp máy mở, driver có sẵn của Windows thay cho driver của hãng, in nâng cao làm chậm, driver làm sập dịch vụ in, dịch vụ phụ thuộc bị hỏng. Lệnh in đang chờ máy in không bao giờ bị khuyên xóa.
 - **Điều kiện share máy in**: liệt kê mọi thứ máy Host và máy trạm cần có (dịch vụ, Firewall, loại mạng, quyền in, tài khoản, policy, nguồn USB, chế độ ngủ...), mục nào thiếu, cần bật hay tắt gì, và sửa một lượt các mục an toàn. Mục làm máy kém an toàn hơn (như `0x0000011b`) luôn tách riêng, chỉ bật khi cần.
-- **File kết nối (`.nkprinter`)**: máy Host xuất file (hoặc cả thư mục kèm app và driver). Máy trạm mở file, nhập mật khẩu rồi bấm một nút để thêm máy in. File không chứa mật khẩu.
+- **File kết nối (`.nkprinter`)**: máy Host xuất file (hoặc cả thư mục kèm app và driver). Máy trạm mở file, nhập mật khẩu (nếu tài khoản có) rồi bấm một nút để thêm máy in. File không chứa mật khẩu.
 - **Host đổi IP**: phát hiện máy in đang trỏ sai địa chỉ, tìm lại đúng máy theo tên và địa chỉ MAC, rồi trỏ lại.
 - **Canh Spooler trên máy Host**: chạy nền dưới khay hệ thống, tự bật lại Spooler khi bị dừng, báo khi lệnh in kẹt quá 3 phút, có nút tắt để hoàn tác.
 - **Kiểm tra cập nhật Windows**: đánh dấu bản từng gây lỗi in và bản cài gần lúc bắt đầu lỗi.
@@ -41,7 +41,7 @@ Menu có 6 mục, xếp theo việc cần làm:
 - **Manual Add Printer (3 chế độ) & Chuyển đổi WSD Port → TCP/IP**: SMB Share, Local Port Fallback (`\\Host\Share` đặc trị Canon LBP2900), Standard TCP/IP, và chuyển máy in dùng cổng `WSD` sang TCP/IP cố định để trị lỗi *Printer Offline*.
 - **Mạng LAN & tài khoản share**:
   - Cảnh báo **trùng Machine SID** (ghost Windows không Sysprep) khi đối chiếu P2P.
-  - Tạo **tài khoản share** chỉ dùng qua mạng, không có quyền quản trị và không đăng nhập được tại máy.
+  - Tạo **tài khoản share** chỉ dùng qua mạng, không có quyền quản trị và không đăng nhập được tại máy. Mật khẩu là tuỳ chọn; tài khoản không mật khẩu cần bật mục cho phép vào qua mạng (`LimitBlankPasswordUse = 0`), app hỏi trước khi bật và chặn lại được.
   - **Tắt khóa tài khoản khi nhập sai mật khẩu** (Account Lockout Policy) có hoàn tác, và mở khóa tài khoản đang bị khóa.
   - Sửa lỗi không thấy máy trong WORKGROUP, bật/hoàn tác NetBIOS over TCP/IP, bật/tắt Password Protected Sharing.
 - **Fix dịch vụ Scan (WIA) & lối tắt Windows**: mở nhanh Devices and Printers, Print Management, Credential Manager, Services...

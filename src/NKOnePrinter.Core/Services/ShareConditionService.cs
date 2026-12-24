@@ -40,7 +40,7 @@ namespace NKOnePrinter.Core.Services
         private const string KeyNtlm = @"SYSTEM\CurrentControlSet\Control\Lsa\MSV1_0";
         private const int Windows11Version22H2 = 22621;
         private const int Windows11Version24H2 = 26100;
-        private const int GuestBlocked = 1272;
+        public const int GuestBlocked = 1272;
 
         private readonly IShareProbe _pc;
         private readonly ISymptomProbe _lan;
@@ -157,8 +157,8 @@ namespace NKOnePrinter.Core.Services
             bool? required = _pc.IsPasswordRequired();
             if (required == null) return Situational(title, "Không đọc được cấu hình yêu cầu mật khẩu.", "Xem Password protected sharing trong Advanced sharing settings.", ShareFix.OpenHostPage);
             if (required == true)
-                return Met(title, "Phải có tài khoản và mật khẩu (nên giữ như vậy).",
-                    "Tạo một tài khoản share có mật khẩu ở tab \"Tài khoản share\", rồi nhập tài khoản đó trên máy trạm. Windows không cho tài khoản có mật khẩu trống vào qua mạng.", ShareFix.OpenHostPage);
+                return Met(title, "Phải có tài khoản (nên giữ như vậy).",
+                    "Tạo một tài khoản share ở tab \"Tài khoản share\", rồi nhập tài khoản đó trên máy trạm. Tài khoản không mật khẩu chỉ vào được khi bật mục cho phép ở tab đó.", ShareFix.OpenHostPage);
             return SigningRequired(KeyLanmanServer, inbound: true)
                 ? Missing(title, "Đã tắt yêu cầu mật khẩu, nhưng Windows bắt buộc SMB Signing nên Guest vẫn không vào được.",
                     "Bật lại yêu cầu mật khẩu ở tab \"Tài khoản share\" và dùng tài khoản share.", ShareFix.OpenHostPage)
@@ -318,6 +318,12 @@ namespace NKOnePrinter.Core.Services
                 ? Met(title, "Đang cho phép.", "Kém an toàn hơn mặc định. Cài xong máy in nên hoàn tác ở \"Nâng cao\", tab \"Registry\".", ShareFix.None, ShareNeed.Situational)
                 : Preset(Situational(title, "Chỉ quản trị viên được cài driver (mặc định, an toàn).",
                     "Thêm máy in bằng app này thì không cần bật. Chỉ bật khi người dùng thường tự thêm và báo 0x00000bcb.", ShareFix.ApplyPreset), FixPresetId.Fix0x00000bcb);
+        }
+
+        /// <summary>The repairs this PC still needs before it can enter a host as Guest.</summary>
+        public List<FixPresetId> MissingGuestPresets()
+        {
+            return CheckGuest(GuestBlocked).Where(c => c.Status == CheckStatus.Error).Select(c => c.Preset).ToList();
         }
 
         private IEnumerable<ShareCondition> CheckGuest(int login)

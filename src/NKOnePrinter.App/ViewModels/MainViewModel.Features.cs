@@ -243,7 +243,7 @@ namespace NKOnePrinter.App.ViewModels
             string other = _desktopUser.OtherUserName;
             ConnectionFileText = "Host " + file.HostName + " (" + string.Join(", ", file.IpAddresses) + "), xuất lúc " + file.CreatedAt + "."
                 + (other == null ? string.Empty : " Máy in sẽ được thêm cho người dùng " + other + ".");
-            StatusBanner = "Đã đọc file kết nối. Kiểm tra tên Host, nhập mật khẩu rồi bấm \"Kết nối\".";
+            StatusBanner = "Đã đọc file kết nối. Kiểm tra tên Host, nhập mật khẩu nếu tài khoản có, rồi bấm \"Kết nối\".";
         }
 
         private async Task ConnectFromFileAsync()
@@ -254,18 +254,15 @@ namespace NKOnePrinter.App.ViewModels
                 StatusBanner = "Hãy mở file kết nối trước.";
                 return;
             }
-            if (!string.IsNullOrWhiteSpace(ConnectUser) && string.IsNullOrEmpty(ConnectPassword))
-            {
-                StatusBanner = "Hãy nhập mật khẩu của tài khoản " + ConnectUser + " trên Host.";
-                return;
-            }
 
             IsBusy = true;
             StatusBanner = "Đang kết nối tới Host " + _connectionFile.HostName + "...";
             try
             {
-                var res = await _connectionFiles.ConnectAsync(_connectionFile, _connectionFilePath, ConnectUser, ConnectPassword,
+                Func<Task<OperationResult>> connect = () => _connectionFiles.ConnectAsync(_connectionFile, _connectionFilePath, ConnectUser, ConnectPassword,
                     line => Dispatch(() => Log("[KẾT NỐI] " + line)));
+                var res = await connect();
+                if (OfferGuestAccess(res)) res = await connect();
                 NotifyResult(res);
                 RefreshCredentials();
                 RefreshAvailablePrinterPaths();

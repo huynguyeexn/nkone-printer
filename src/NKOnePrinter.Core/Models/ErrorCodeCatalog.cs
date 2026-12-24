@@ -225,7 +225,7 @@ namespace NKOnePrinter.Core.Models
                     HexCode = "0x0000052f",
                     Name = "ERROR_ACCOUNT_RESTRICTION",
                     SummaryVi = "Tài khoản bị hạn chế, thường do mật khẩu trống",
-                    RootCauseVi = "Windows không cho tài khoản không có mật khẩu đăng nhập qua mạng. Hãy đặt mật khẩu cho tài khoản trên Host.",
+                    RootCauseVi = "Windows trên Host đang chặn tài khoản không mật khẩu vào qua mạng. Trên Host, mở \"Máy này share máy in\", tab \"Tài khoản share\" và bấm \"Cho phép\" ở mục \"Tài khoản không mật khẩu\", hoặc đặt mật khẩu cho tài khoản.",
                     RecommendedPreset = FixPresetId.None
                 }
             },

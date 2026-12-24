@@ -91,7 +91,7 @@
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
                     <StackPanel Margin="0,14,10,10">
                         <TextBlock Text="Tạo tài khoản cho máy khác vào in" Style="{StaticResource SectionTitle}" />
-                        <TextBlock Text="Tài khoản này chỉ dùng qua mạng, không có quyền quản trị. Hãy ghi lại mật khẩu để nhập trên máy trạm." Style="{StaticResource PageHint}" />
+                        <TextBlock Text="Tài khoản này chỉ dùng qua mạng, không có quyền quản trị. Nếu đặt mật khẩu, hãy ghi lại để nhập trên máy trạm." Style="{StaticResource PageHint}" />
                         <Grid Margin="0,0,0,8">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
@@ -104,9 +104,9 @@
                                          ToolTip="Tên tài khoản mới, ví dụ mayin. Tối đa 20 ký tự." />
                             </StackPanel>
                             <StackPanel Grid.Column="1" Margin="0,0,10,0">
-                                <TextBlock Text="Mật khẩu (từ 8 ký tự)" Style="{StaticResource FieldLabel}" />
+                                <TextBlock Text="Mật khẩu (không bắt buộc)" Style="{StaticResource FieldLabel}" />
                                 <PasswordBox x:Name="NewSharePasswordBox" PasswordChanged="NewSharePasswordBox_PasswordChanged"
-                                             ToolTip="Ít nhất 8 ký tự, không chứa tên tài khoản." />
+                                             ToolTip="Ít nhất 8 ký tự, không chứa tên tài khoản. Để trống để tạo tài khoản không mật khẩu, app hỏi lại trước khi làm." />
                             </StackPanel>
                             <Button Content="Tạo tài khoản" Style="{StaticResource PrimaryButton}" Command="{Binding CreateShareUserCommand}" Grid.Column="2" VerticalAlignment="Bottom"
                                     ToolTip="Tạo tài khoản Windows chỉ dùng để vào share qua mạng, không đăng nhập được tại máy, mật khẩu không hết hạn." />
@@ -118,6 +118,14 @@
                                         ToolTip="Cho mọi người cùng mạng vào share mà không cần mật khẩu. Không an toàn. Máy trạm Windows 11 24H2 còn phải cho phép Guest và bỏ bắt buộc SMB Signing. App hỏi trước khi làm." />
                                 <Button Content="Bật lại" Style="{StaticResource SecondaryButton}" Command="{Binding EnablePasswordSharingCommand}" Visibility="{Binding IsPasswordSharingOff, Converter={StaticResource BoolToVisibilityConverter}}"
                                         ToolTip="Bắt buộc có tài khoản và mật khẩu mới vào được share: khóa Guest và chặn Guest qua mạng." />
+                            </StackPanel>
+                        </c:InfoRow>
+                        <c:InfoRow State="{Binding BlankPasswordText}" Title="Tài khoản không mật khẩu" Detail="Windows mặc định chặn tài khoản không mật khẩu vào qua mạng. Chỉ cho phép trong mạng tin cậy.">
+                            <StackPanel>
+                                <Button Content="Cho phép" Style="{StaticResource DangerButton}" Command="{Binding AllowBlankPasswordCommand}" Visibility="{Binding IsBlankPasswordAllowed, Converter={StaticResource BoolToVisibilityConverter}, ConverterParameter=Invert}"
+                                        ToolTip="Cho mọi tài khoản không mật khẩu trên máy này vào qua mạng. Kém an toàn hơn. App hỏi trước khi làm." />
+                                <Button Content="Chặn lại" Style="{StaticResource SecondaryButton}" Command="{Binding BlockBlankPasswordCommand}" Visibility="{Binding IsBlankPasswordAllowed, Converter={StaticResource BoolToVisibilityConverter}}"
+                                        ToolTip="Trả về mặc định của Windows: tài khoản không mật khẩu chỉ dùng được ngay tại máy này." />
                             </StackPanel>
                         </c:InfoRow>
                         <c:InfoRow State="Khóa tạm" Title="Khi nhập sai mật khẩu nhiều lần" Detail="{Binding LockoutPolicyText}" Note="Nếu máy trạm còn lưu mật khẩu cũ thì tài khoản sẽ bị khóa lại. Hãy sửa mật khẩu đã lưu trên máy trạm.">
@@ -144,7 +152,7 @@
                             </StackPanel>
                             <TextBlock Text="Chọn máy in muốn gửi" Style="{StaticResource SectionTitle}" />
                         </DockPanel>
-                        <TextBlock Text="App tạo file kết nối. Máy khác mở file, nhập mật khẩu và bấm một nút là có máy in. File không chứa mật khẩu." Style="{StaticResource PageHint}" />
+                        <TextBlock Text="App tạo file kết nối. Máy khác mở file, nhập mật khẩu nếu có và bấm một nút là có máy in. File không chứa mật khẩu." Style="{StaticResource PageHint}" />
                         <ItemsControl ItemsSource="{Binding SharedPrintersToExport}" Focusable="False">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>

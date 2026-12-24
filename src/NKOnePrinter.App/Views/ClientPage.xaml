@@ -59,9 +59,9 @@
                                                  ToolTip="Tài khoản share của máy Host. Để trống nếu máy này đã lưu tài khoản hoặc Host cho phép Guest." />
                                     </StackPanel>
                                     <StackPanel Grid.Column="1" Margin="0,0,10,0">
-                                        <TextBlock Text="Mật khẩu" Style="{StaticResource FieldLabel}" />
+                                        <TextBlock Text="Mật khẩu (không bắt buộc)" Style="{StaticResource FieldLabel}" />
                                         <PasswordBox x:Name="ConnectPasswordBox" PasswordChanged="ConnectPasswordBox_PasswordChanged"
-                                                     ToolTip="Mật khẩu của tài khoản bên trái. File kết nối không chứa mật khẩu, hãy hỏi người quản lý máy Host." />
+                                                     ToolTip="Mật khẩu của tài khoản bên trái. Để trống nếu tài khoản không có mật khẩu. File kết nối không chứa mật khẩu, hãy hỏi người quản lý máy Host." />
                                     </StackPanel>
                                     <Button Content="Kết nối" Style="{StaticResource PrimaryButton}" Command="{Binding ConnectFromFileCommand}" Grid.Column="2" VerticalAlignment="Bottom"
                                             ToolTip="Lưu tài khoản vào Windows, cài driver đi kèm nếu cần, rồi thêm các máy in đã tick. Chỉ dùng file từ máy Host bạn tin tưởng." />
@@ -283,9 +283,9 @@
                                          ToolTip="Tài khoản trên máy Host, ví dụ TENMAYHOST\mayin." />
                             </StackPanel>
                             <StackPanel Grid.Column="2" Margin="0,0,10,0">
-                                <TextBlock Text="Mật khẩu" Style="{StaticResource FieldLabel}" />
+                                <TextBlock Text="Mật khẩu (không bắt buộc)" Style="{StaticResource FieldLabel}" />
                                 <PasswordBox x:Name="CredPasswordBox" PasswordChanged="CredPasswordBox_PasswordChanged"
-                                             ToolTip="Mật khẩu của tài khoản trên máy Host." />
+                                             ToolTip="Mật khẩu của tài khoản trên máy Host. Để trống nếu tài khoản không có mật khẩu." />
                             </StackPanel>
                         </Grid>
                         <WrapPanel>

@@ -249,7 +249,7 @@ namespace NKOnePrinter.Core.Models
                     "Cách nhanh nhất: vào \"Máy này share máy in\", tab \"Tài khoản share\" và tạo một tài khoản riêng để in. Cách này dùng được cả trên Windows Home.",
                     Step("Muốn sửa tài khoản cũ: mở Local Users and Groups, chọn Users rồi bấm đúp vào tài khoản. Windows Home không có công cụ này.", null, new GuideTool { Text = "Mở Users and Groups", FileName = "mmc.exe", Arguments = "lusrmgr.msc" }),
                     Step("Bỏ tick Account is disabled nếu tài khoản đang bị tắt. Tick Password never expires để mật khẩu không hết hạn.", "user.png"),
-                    "Tài khoản chưa có mật khẩu: bấm chuột phải vào tài khoản, chọn Set Password. Windows không cho tài khoản trống mật khẩu vào qua mạng.",
+                    "Tài khoản chưa có mật khẩu: bấm chuột phải vào tài khoản, chọn Set Password. Muốn giữ tài khoản không mật khẩu thì vào \"Máy này share máy in\", tab \"Tài khoản share\" và bấm \"Cho phép\" ở mục \"Tài khoản không mật khẩu\".",
                     Step("Lệch giờ: trên cả hai máy, mở Date & time, chọn đúng múi giờ, bật Set time automatically rồi kéo xuống bấm Sync now.", "clock.png", Settings("Mở Date & time", "dateandtime")),
                     "Trên máy trạm, vào \"Máy này cần in\", tab \"Tài khoản đã lưu\" và lưu lại tài khoản vừa sửa.")
             },

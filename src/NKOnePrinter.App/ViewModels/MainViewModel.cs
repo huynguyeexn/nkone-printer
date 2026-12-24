@@ -65,7 +65,7 @@ namespace NKOnePrinter.App.ViewModels
             _lanService = new LanDiscoveryService();
             _profileService = new PrinterProfileService(_driverService, _printerProvision);
             _updateService = new UpdateService();
-            _shareAccountService = new ShareAccountService();
+            _shareAccountService = new ShareAccountService(_registryProvider);
             _lockoutService = new AccountLockoutService();
             _lanSharingService = new LanSharingService();
             _windowsToolsService = new WindowsToolsService();
@@ -276,6 +276,11 @@ namespace NKOnePrinter.App.ViewModels
         private string _passwordSharingText;
         public string PasswordSharingText { get { return _passwordSharingText; } set { _passwordSharingText = value; OnPropertyChanged(); } }
 
+        private bool _isBlankPasswordAllowed;
+        public bool IsBlankPasswordAllowed { get { return _isBlankPasswordAllowed; } set { _isBlankPasswordAllowed = value; OnPropertyChanged(); } }
+        private string _blankPasswordText;
+        public string BlankPasswordText { get { return _blankPasswordText; } set { _blankPasswordText = value; OnPropertyChanged(); } }
+
         // LAN Discovery & Office Profiles
         private string _lanSubnetPrefix;
         public string LanSubnetPrefix { get { return _lanSubnetPrefix; } set { _lanSubnetPrefix = value; OnPropertyChanged(); } }
@@ -345,6 +350,8 @@ namespace NKOnePrinter.App.ViewModels
         public ICommand UndoNetbiosCommand { get; private set; }
         public ICommand DisablePasswordSharingCommand { get; private set; }
         public ICommand EnablePasswordSharingCommand { get; private set; }
+        public ICommand AllowBlankPasswordCommand { get; private set; }
+        public ICommand BlockBlankPasswordCommand { get; private set; }
         #endregion
 
         private void InitCommands()
@@ -391,6 +398,7 @@ namespace NKOnePrinter.App.ViewModels
             SaveCredentialCommand = new RelayCommand(() =>
             {
                 var login = _credentialService.TestSmbLogin(CredHost, CredUser, CredPassword);
+                if (OfferGuestAccess(login)) login = _credentialService.TestSmbLogin(CredHost, CredUser, CredPassword);
                 NotifyResult(login);
                 if (!login.Success && !Confirm("Chưa đăng nhập được vào Host:\n" + login.Message + "\n\nVẫn lưu tài khoản này?", true)) return;
                 NotifyResult(_credentialService.SaveCredential(CredHost, CredUser, CredPassword));
@@ -520,6 +528,17 @@ namespace NKOnePrinter.App.ViewModels
                 await RunExclusiveAsync("Đang bật lại yêu cầu mật khẩu...", () => _lanSharingService.SetPasswordRequired(true));
                 RefreshPasswordSharingState();
             });
+            AllowBlankPasswordCommand = new RelayCommand(async () =>
+            {
+                if (!Confirm(BlankPasswordRisk + "\n\nBạn vẫn muốn cho phép?", true)) return;
+                await RunExclusiveAsync("Đang cho phép tài khoản không mật khẩu...", () => _shareAccountService.SetBlankPasswordAllowed(true));
+                RefreshBlankPasswordState();
+            });
+            BlockBlankPasswordCommand = new RelayCommand(async () =>
+            {
+                await RunExclusiveAsync("Đang chặn tài khoản không mật khẩu...", () => _shareAccountService.SetBlankPasswordAllowed(false));
+                RefreshBlankPasswordState();
+            });
         }
 
         private void RefreshInitialData()
@@ -532,6 +551,7 @@ namespace NKOnePrinter.App.ViewModels
             RefreshSpoolerAndHealth();
             RefreshWsdPrinters();
             RefreshPasswordSharingState();
+            RefreshBlankPasswordState();
             RefreshLockoutPolicy();
             LoadOfficeProfiles();
             RefreshAvailablePrinterPaths();
@@ -915,7 +935,10 @@ namespace NKOnePrinter.App.ViewModels
         {
             string user = NewShareUser;
             string password = NewSharePassword;
+            if (string.IsNullOrEmpty(password) && ShareAccountService.Validate(user, password, Environment.MachineName) == null &&
+                !Confirm("Tạo tài khoản " + user.Trim() + " không có mật khẩu?\n\n" + BlankPasswordRisk, true)) return;
             var res = await RunExclusiveAsync("Đang tạo tài khoản share...", () => _shareAccountService.CreateShareUser(user, password));
+            RefreshBlankPasswordState();
             if (res == null || !res.Success) return;
 
             NewShareUser = string.Empty;
@@ -966,6 +989,16 @@ namespace NKOnePrinter.App.ViewModels
             bool? required = _lanSharingService.IsPasswordRequired();
             IsPasswordSharingOff = required == false;
             PasswordSharingText = required == null ? "Không đọc được" : required.Value ? "Đang bật" : "Đang tắt";
+        }
+
+        private const string BlankPasswordRisk =
+            "KÉM AN TOÀN HƠN: ai cùng mạng biết tên tài khoản là vào được các share của tài khoản đó. Windows áp dụng cho mọi tài khoản không mật khẩu trên máy này, kể cả tài khoản quản trị và Remote Desktop.\n\n" +
+            "Chặn lại lúc nào cũng được ở tab \"Tài khoản share\".";
+
+        private void RefreshBlankPasswordState()
+        {
+            IsBlankPasswordAllowed = _shareAccountService.IsBlankPasswordAllowed();
+            BlankPasswordText = IsBlankPasswordAllowed ? "Cho phép" : "Đang chặn";
         }
 
         /// <summary>Fills in every place that needs the chosen device, and opens the form that adds it.</summary>

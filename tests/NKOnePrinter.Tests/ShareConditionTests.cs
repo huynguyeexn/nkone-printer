@@ -147,6 +147,15 @@ namespace NKOnePrinter.Tests
         }
 
         [Fact]
+        public void Client_OffersOnlyTheGuestRepairsItStillNeeds()
+        {
+            Func<FakePc, List<FixPresetId>> missing = pc => new ShareConditionService(pc, new FakeLan()).MissingGuestPresets();
+            Assert.Equal(new[] { FixPresetId.FixAllowInsecureGuestAuth, FixPresetId.FixSmbSigningWin11 }, missing(new FakePc()));
+            Assert.Equal(new[] { FixPresetId.FixAllowInsecureGuestAuth }, missing(new FakePc { WindowsBuild = 19045 }));
+            Assert.Empty(missing(new FakePc { Registry = { { "AllowInsecureGuestAuth", 1 }, { "RequireSecuritySignature", 0 } } }));
+        }
+
+        [Fact]
         public void Client_WithoutTargetOrHost()
         {
             Assert.Empty(Broken(Client(new FakePc(), new FakeLan(), "")));
