@@ -22,7 +22,9 @@ namespace NKOnePrinter.Core.Models
         Fix0x00000709RestoreDefault,
         Fix0x00000bcb,
         FixAllowInsecureGuestAuth,
-        FixSmbSigningWin11
+        FixSmbSigningWin11,
+        AllowSpoolerClients,
+        ListenRpcNamedPipes
     }
 
     public class TraceStepResult

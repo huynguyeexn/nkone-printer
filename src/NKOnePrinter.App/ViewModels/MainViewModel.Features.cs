@@ -50,7 +50,9 @@ namespace NKOnePrinter.App.ViewModels
             _desktopUser = new DesktopUserService();
             _connectionFiles = new ConnectionFileService(_driverService, _printerProvision, _credentialService, _desktopUser, identity, probe);
             _relocation = new HostRelocationService(probe, identity, _credentialService, _desktopUser);
-            _symptoms = new SymptomWizardService(new SystemSymptomProbe(probe, _credentialService, _spoolerService, _driverService));
+            var symptomProbe = new SystemSymptomProbe(probe, _credentialService, _spoolerService, _driverService);
+            _symptoms = new SymptomWizardService(symptomProbe);
+            InitShareConditions(symptomProbe);
             _updates = new WindowsUpdateService();
             _hostWatch = new HostWatchService(store, _spoolerService);
             _hostWatch.Alert += (title, text) =>
@@ -401,13 +403,7 @@ namespace NKOnePrinter.App.ViewModels
                     res = await RunExclusiveAsync("Đang ngắt phiên cũ...", () => _credentialService.DisconnectHost(host));
                     break;
                 case SymptomFix.ConnectPrinter:
-                    res = await RunExclusiveAsync("Đang thêm máy in...", () =>
-                    {
-                        var added = _printerProvision.AddSmbSharePrinter(target);
-                        if (!added.Success) return added;
-                        var handOver = _desktopUser.HandOverConnection(target);
-                        return handOver.Success ? added : handOver;
-                    });
+                    res = await RunExclusiveAsync("Đang thêm máy in...", () => AddSharedPrinter(target));
                     break;
                 case SymptomFix.ResumePrinter:
                     res = await RunExclusiveAsync("Đang cho in tiếp...", () => _spoolerService.ResumePrinter(step.PrinterName));

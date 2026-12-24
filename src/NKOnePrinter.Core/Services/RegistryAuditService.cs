@@ -13,6 +13,7 @@ namespace NKOnePrinter.Core.Services
         public const string KeyEnvX64DriversV3 = @"SYSTEM\CurrentControlSet\Control\Print\Environments\Windows x64\Drivers\Version-3";
         public const string KeyEnvX64WinPrint = @"SYSTEM\CurrentControlSet\Control\Print\Environments\Windows x64\Print Processors\winprint";
         public const string KeyControlPrint = @"SYSTEM\CurrentControlSet\Control\Print";
+        public const string KeyPolicyPrinters = @"SOFTWARE\Policies\Microsoft\Windows NT\Printers";
         public const string KeyPolicyRpc = @"SOFTWARE\Policies\Microsoft\Windows NT\Printers\RPC";
         public const string KeyPolicyPointAndPrint = @"SOFTWARE\Policies\Microsoft\Windows NT\Printers\PointAndPrint";
         public const string KeyLanmanParams = @"SYSTEM\CurrentControlSet\Services\LanmanWorkstation\Parameters";
@@ -28,6 +29,8 @@ namespace NKOnePrinter.Core.Services
             new KeyValuePair<string, string>(KeyControlPrint, "RpcAuthnLevelPrivacyEnabled"),
             new KeyValuePair<string, string>(KeyPolicyRpc, "RpcUseNamedPipeProtocol"),
             new KeyValuePair<string, string>(KeyPolicyRpc, "RpcAuthentication"),
+            new KeyValuePair<string, string>(KeyPolicyRpc, "RpcProtocols"),
+            new KeyValuePair<string, string>(KeyPolicyPrinters, "RegisterSpoolerRemoteRpcEndPoint"),
             new KeyValuePair<string, string>(KeyPolicyPointAndPrint, "RestrictDriverInstallationToAdministrators"),
             new KeyValuePair<string, string>(KeyLanmanParams, "AllowInsecureGuestAuth"),
             new KeyValuePair<string, string>(KeyLanmanParams, "RequireSecuritySignature")
@@ -255,6 +258,15 @@ namespace NKOnePrinter.Core.Services
                         _registry.EnsureKey(KeyLanmanParams);
                         _registry.SetDwordValue(KeyLanmanParams, "RequireSecuritySignature", 0);
                         return OperationResult.Ok("Đã tắt bắt buộc SMB Signing (RequireSecuritySignature = 0) cho Win11 24H2." + backupNote);
+
+                    case FixPresetId.AllowSpoolerClients:
+                        _registry.DeleteValueIfExists(KeyPolicyPrinters, "RegisterSpoolerRemoteRpcEndPoint");
+                        return OperationResult.Ok("Đã cho Print Spooler nhận kết nối từ máy khác." + backupNote);
+
+                    case FixPresetId.ListenRpcNamedPipes:
+                        _registry.EnsureKey(KeyPolicyRpc);
+                        _registry.SetDwordValue(KeyPolicyRpc, "RpcProtocols", 7);
+                        return OperationResult.Ok("Đã cho Print Spooler nhận lệnh in qua cả TCP và Named Pipes (RpcProtocols = 7)." + backupNote);
 
                     default:
                         return OperationResult.Fail("Preset không được hỗ trợ: " + preset);

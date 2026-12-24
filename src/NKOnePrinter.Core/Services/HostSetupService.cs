@@ -50,6 +50,9 @@ namespace NKOnePrinter.Core.Services
             await ProcessRunner.RunAsync("netsh.exe", "advfirewall firewall add rule name=\"NKOne_Allow_SMB_445\" dir=in action=allow protocol=TCP localport=445", 10000);
             await ProcessRunner.RunAsync("netsh.exe", "advfirewall firewall add rule name=\"NKOne_Allow_RPC_135\" dir=in action=allow protocol=TCP localport=135", 10000);
             sb.AppendLine("- Firewall 445 & 135: Đã thêm rule cho phép kết nối LAN.");
+            // Windows 11 22H2 and later also reach the Spooler on dynamic RPC ports, which only this group covers.
+            var sharing = await Task.Run(() => ShareFixService.OpenFirewall());
+            sb.AppendLine("- File and Printer Sharing: " + sharing.Message);
 
             // 3. Repair NTFS Permissions on C:\Windows\System32\spool\PRINTERS
             if (onLog != null) onLog("[3/5] Kiểm tra & sửa quyền NTFS thư mục spool\\PRINTERS...");

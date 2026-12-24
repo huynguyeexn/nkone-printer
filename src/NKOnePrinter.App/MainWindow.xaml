@@ -77,6 +77,9 @@
                         <RadioButton GroupName="MainNav" Style="{StaticResource SidebarNavItem}" Content="Sửa theo triệu chứng"
                                      IsChecked="{Binding SelectedTabIndex, Converter={StaticResource IntEqualsConverter}, ConverterParameter=8}"
                                      ToolTip="Chọn điều bạn đang gặp. App tìm nguyên nhân và chỉ cách sửa từng bước." />
+                        <RadioButton GroupName="MainNav" Style="{StaticResource SidebarNavItem}" Content="Điều kiện share máy in"
+                                     IsChecked="{Binding SelectedTabIndex, Converter={StaticResource IntEqualsConverter}, ConverterParameter=10}"
+                                     ToolTip="Xem máy Host và máy trạm cần gì để share máy in, mục nào đang thiếu và cần bật hay tắt gì." />
                         <TextBlock Text="CHẨN ĐOÁN &amp; MẠNG" Foreground="{StaticResource SidebarGroupTextBrush}"
                                    FontSize="11" FontWeight="Bold" Margin="16,14,12,6" />
                         <RadioButton GroupName="MainNav" Style="{StaticResource SidebarNavItem}" Content="1. Trace &amp; Chẩn đoán"
@@ -1104,6 +1107,77 @@
                                 </Border>
                             </StackPanel>
                         </ScrollViewer>
+                    </TabItem>
+
+                    <!-- INDEX 10: ĐIỀU KIỆN SHARE MÁY IN -->
+                    <TabItem Header="ShareConditions">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+
+                            <Border Grid.Row="0" Style="{StaticResource CardBorder}">
+                                <StackPanel>
+                                    <DockPanel Margin="0,0,0,10">
+                                        <TextBlock Text="Máy in share (cho máy trạm):" VerticalAlignment="Center" Margin="0,0,10,0" FontWeight="SemiBold" />
+                                        <ComboBox IsEditable="True" IsTextSearchEnabled="True"
+                                                  ItemsSource="{Binding AvailablePrinterPaths}"
+                                                  Text="{Binding TargetUncPath, UpdateSourceTrigger=PropertyChanged}"
+                                                  ToolTip="Dùng khi kiểm tra máy trạm. Chọn máy in hoặc nhập dạng \\TenMayHost\TenMayIn. Kiểm tra máy Host thì không cần ô này." />
+                                    </DockPanel>
+                                    <WrapPanel>
+                                        <Button Content="Máy này là Host" Style="{StaticResource PrimaryButton}" Margin="0,0,8,0" Padding="16,9" Command="{Binding CheckShareHostCommand}"
+                                                ToolTip="Chạy trên máy cắm máy in và share cho máy khác. Kiểm tra dịch vụ, Firewall, loại mạng, quyền in, chế độ ngủ... Chỉ đọc, chưa sửa gì." />
+                                        <Button Content="Máy này là máy trạm" Style="{StaticResource PrimaryButton}" Margin="0,0,8,0" Padding="16,9" Command="{Binding CheckShareClientCommand}"
+                                                ToolTip="Chạy trên máy cần in. Kiểm tra máy này và thử vào Host, đăng nhập một lần bằng tài khoản đã lưu. Chưa sửa gì." />
+                                        <Button Content="Sửa các mục chưa đạt" Style="{StaticResource SecondaryButton}" Padding="16,9" Command="{Binding FixAllShareCommand}"
+                                                IsEnabled="{Binding CanFixAllShare}" ToolTipService.ShowOnDisabled="True"
+                                                ToolTip="Sửa một lượt các mục Bắt buộc và Nên có mà app tự sửa được. App liệt kê và hỏi trước khi làm. Không đụng tới mục Tùy trường hợp." />
+                                    </WrapPanel>
+                                </StackPanel>
+                            </Border>
+
+                            <DataGrid Grid.Row="1" ItemsSource="{Binding ShareConditions}" SelectedItem="{Binding SelectedShareCondition}">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="Điều kiện" Binding="{Binding Title}" Width="250" />
+                                    <DataGridTextColumn Header="Mức cần" Binding="{Binding NeedText}" Width="110" />
+                                    <DataGridTemplateColumn Header="Trạng thái" Width="110">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <Border CornerRadius="4" Padding="6,2" HorizontalAlignment="Center"
+                                                        Background="{Binding Status, Converter={StaticResource StatusToBrushConverter}}">
+                                                    <TextBlock Text="{Binding StatusText}" Foreground="{StaticResource TextOnDarkBrush}" FontWeight="Bold" FontSize="11" />
+                                                </Border>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                    <DataGridTemplateColumn Header="Hiện tại" Width="*">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Text="{Binding Finding}" ToolTip="{Binding Finding}" TextTrimming="CharacterEllipsis" />
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                </DataGrid.Columns>
+                            </DataGrid>
+
+                            <Border Grid.Row="2" Style="{StaticResource CardBorder}" Margin="0,8,0,0">
+                                <DockPanel>
+                                    <Button Content="{Binding ShareFixText}" DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Margin="12,0,0,0" VerticalAlignment="Center"
+                                            Command="{Binding FixShareConditionCommand}" IsEnabled="{Binding CanFixShare}" ToolTipService.ShowOnDisabled="True"
+                                            ToolTip="Sửa mục đang chọn hoặc mở đúng chỗ để sửa, rồi kiểm tra lại. App hỏi trước khi đổi cài đặt. Nút mờ đi khi không cần sửa hoặc phải tự làm theo hướng dẫn." />
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding ShareSummary}" FontWeight="Bold" TextWrapping="Wrap" />
+                                        <TextBlock TextWrapping="Wrap" Margin="0,4,0,0">
+                                            <Run Text="{Binding SelectedShareCondition.Title, Mode=OneWay}" FontWeight="SemiBold" /><Run Text=": " /><Run Text="{Binding SelectedShareCondition.Finding, Mode=OneWay}" />
+                                        </TextBlock>
+                                        <TextBlock Text="{Binding SelectedShareCondition.Advice}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
+                        </Grid>
                     </TabItem>
                 </TabControl>
 
