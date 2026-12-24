@@ -32,7 +32,7 @@ New-Item 'HKLM:\SOFTWARE\Policies\Microsoft\Windows NT\Printers' -Force | Out-Nu
 Set-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Windows NT\Printers' RegisterSpoolerRemoteRpcEndPoint 2 -Type DWord
 Stop-Service LanmanServer -Force; Stop-Service Spooler -Force; Set-Service Spooler -StartupType Disabled
 $sw.Restart(); $rules = [NKOnePrinter.Core.Services.FirewallService]::ReadInboundRules(); Write-Host "  $($rules.Count) rules in $($sw.ElapsedMilliseconds) ms"
-foreach ($port in '445', 'RPC-EPMap', 'RPC') { $rules | Where-Object { [NKOnePrinter.Core.Services.FirewallService]::IsOpen([NKOnePrinter.Core.Models.FirewallRuleInfo[]]@($_), 4, $port) } | ForEach-Object { Write-Host "  opens ${port}: ports=$($_.LocalPorts) app=$($_.Application) profiles=$($_.Profiles)" } }
+(New-Object -ComObject HNetCfg.FwPolicy2).Rules | Where-Object { $_.Enabled -and $_.Direction -eq 1 -and $_.Protocol -in 6, 256 -and $_.LocalPorts -in $null, '', '*' -and $_.ApplicationName -in $null, '', 'System' } | ForEach-Object { Write-Host "  any: $($_.Name) | $($_.Grouping) | proto=$($_.Protocol) svc=$($_.ServiceName) remote=$($_.RemoteAddresses) pkg=$($_.LocalAppPackageId) owner=$($_.LocalUserOwner) users=$($_.LocalUserAuthorizedList) secure=$($_.SecureFlags) iface=$($_.InterfaceTypes) desc=$($_.Description)" }
 $broken = $svc.CheckHost(); Dump $broken
 Set-Service Spooler -StartupType Automatic; Start-Service Spooler
 $broken = $svc.CheckHost()
