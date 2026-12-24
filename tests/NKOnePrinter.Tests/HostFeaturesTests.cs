@@ -501,5 +501,14 @@ namespace NKOnePrinter.Tests
             Assert.Null(WindowsUpdateService.ParseHotfixDate(""));
         }
         #endregion
+
+        [Theory]
+        [InlineData(@"C:\Windows\System32\hp.dll", "hp.dll")]
+        [InlineData("hp.dll", "hp.dll")]
+        [InlineData("<none>|", "<none>|")]
+        public void FileName_AcceptsNamesThatWindowsPathsRefuse(string path, string expected)
+        {
+            Assert.Equal(expected, SpoolerCrashService.FileName(path));
+        }
     }
 }

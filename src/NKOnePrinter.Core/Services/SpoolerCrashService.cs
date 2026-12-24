@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics.Eventing.Reader;
-using System.IO;
 using System.Linq;
 using Microsoft.Win32;
 using NKOnePrinter.Core.Models;
@@ -85,13 +84,19 @@ namespace NKOnePrinter.Core.Services
                             {
                                 var files = new List<string>(driver.GetValue("Dependent Files") as string[] ?? new string[0]);
                                 files.AddRange(new[] { "Driver", "Configuration File", "Data File" }.Select(v => driver.GetValue(v) as string));
-                                result[name] = files.Where(f => !string.IsNullOrEmpty(f)).Select(Path.GetFileName).Where(f => !IsShared(f)).ToList();
+                                result[name] = files.Where(f => !string.IsNullOrEmpty(f)).Select(FileName).Where(f => !IsShared(f)).ToList();
                             }
                         }
                     }
                 }
             }
             return result;
+        }
+
+        /// <summary>Drivers can store names with characters that Path.GetFileName refuses.</summary>
+        public static string FileName(string path)
+        {
+            return path.Substring(path.LastIndexOf('\\') + 1).Trim();
         }
 
         private static bool IsShared(string file)
