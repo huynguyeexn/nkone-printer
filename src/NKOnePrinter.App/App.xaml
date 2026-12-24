@@ -372,6 +372,8 @@
 
             <!-- Tabs inside a page -->
             <Style x:Key="PageTabs" TargetType="TabControl">
+                <!-- Focus lands here when the focused button disappears; do not frame the whole page then -->
+                <Setter Property="FocusVisualStyle" Value="{x:Null}" />
                 <Setter Property="Background" Value="Transparent" />
                 <Setter Property="BorderThickness" Value="0" />
                 <Setter Property="Padding" Value="0" />

@@ -113,8 +113,12 @@
                         <TextBlock Text="{Binding ErrorSearchText}" TextWrapping="Wrap" />
                         <c:InfoRow State="{Binding ErrorResult.HexCode}" Title="{Binding ErrorResult.SummaryVi}" Detail="{Binding ErrorResult.RootCauseVi}" Note="{Binding ErrorResult.Name}"
                                    Visibility="{Binding ErrorResult, Converter={StaticResource PresenceToVisibilityConverter}}">
-                            <Button Content="{Binding ErrorFixText}" Style="{StaticResource SecondaryButton}" Command="{Binding FixErrorCodeCommand}" Visibility="{Binding CanFixError, Converter={StaticResource BoolToVisibilityConverter}}"
-                                    ToolTip="Áp dụng bản sửa cho mã lỗi này trên máy này. App nói rõ thay đổi gì, hỏi trước và tự backup Registry." />
+                            <StackPanel>
+                                <Button Content="{Binding ErrorFixText}" Style="{StaticResource SecondaryButton}" Command="{Binding FixErrorCodeCommand}" Visibility="{Binding IsErrorFixSafe, Converter={StaticResource BoolToVisibilityConverter}}"
+                                        ToolTip="Áp dụng bản sửa cho mã lỗi này trên máy này. App nói rõ thay đổi gì, hỏi trước và tự backup Registry." />
+                                <Button Content="{Binding ErrorFixText}" Style="{StaticResource DangerButton}" Command="{Binding FixErrorCodeCommand}" Visibility="{Binding IsErrorFixRisky, Converter={StaticResource BoolToVisibilityConverter}}"
+                                        ToolTip="Áp dụng bản sửa cho mã lỗi này trên máy này. App nói rõ thay đổi gì, hỏi trước và tự backup Registry." />
+                            </StackPanel>
                         </c:InfoRow>
                     </StackPanel>
                 </ScrollViewer>

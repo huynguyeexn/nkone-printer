@@ -3,8 +3,19 @@
 Công cụ **True Single-File (1 file `.exe` duy nhất, ~600 KB, không cần DLL đi kèm)** giúp chẩn đoán, trace luồng giao tiếp Client ↔ Host và tự động sửa lỗi máy in share trong mạng LAN Windows (**Windows 7 SP1 / 8.1 / 10 / 11**), xây dựng bằng **C# / WPF (.NET Framework 4.8)**.
 
 ## Tính năng chính
+Menu có 6 mục, xếp theo việc cần làm:
+
+| Mục | Dùng để |
+|---|---|
+| **Trang chủ** | Chọn việc cần làm, xem nhanh dịch vụ in và máy in đang share |
+| **Sửa lỗi in** | Tìm nguyên nhân theo triệu chứng, kiểm tra 7 tầng, tra mã lỗi |
+| **Máy này share máy in** | Điều kiện của máy Host, tài khoản share, gửi file kết nối, tự canh dịch vụ in |
+| **Máy này cần in** | Thêm máy in, điều kiện của máy trạm, tài khoản đã lưu, Host đổi địa chỉ |
+| **Hàng đợi và driver** | Lệnh in, dịch vụ in, Canon CAPT, cài và gỡ driver |
+| **Nâng cao** | Registry và backup, so sánh hai máy, hồ sơ công ty, mạng, công cụ Windows |
+
 - **Sửa theo triệu chứng**: chọn *Không thấy máy in*, *Bị hỏi mật khẩu liên tục* hoặc *In không ra giấy*. App kiểm tra từng bước, dừng ở nguyên nhân đầu tiên, cho biết phải sửa ở máy này hay máy Host và có nút sửa.
-- **Điều kiện share máy in**: liệt kê mọi thứ máy Host và máy trạm cần có (dịch vụ, Firewall, loại mạng, quyền in, tài khoản, policy, chế độ ngủ...), mục nào thiếu, cần bật hay tắt gì, và sửa một lượt các mục an toàn.
+- **Điều kiện share máy in**: liệt kê mọi thứ máy Host và máy trạm cần có (dịch vụ, Firewall, loại mạng, quyền in, tài khoản, policy, nguồn USB, chế độ ngủ...), mục nào thiếu, cần bật hay tắt gì, và sửa một lượt các mục an toàn. Mục làm máy kém an toàn hơn (như `0x0000011b`) luôn tách riêng, chỉ bật khi cần.
 - **File kết nối (`.nkprinter`)**: máy Host xuất file (hoặc cả thư mục kèm app và driver). Máy trạm mở file, nhập mật khẩu rồi bấm một nút để thêm máy in. File không chứa mật khẩu.
 - **Host đổi IP**: phát hiện máy in đang trỏ sai địa chỉ, tìm lại đúng máy theo tên và địa chỉ MAC, rồi trỏ lại.
 - **Canh Spooler trên máy Host**: chạy nền dưới khay hệ thống, tự bật lại Spooler khi bị dừng, báo khi lệnh in kẹt quá 3 phút, có nút tắt để hoàn tác.
@@ -12,7 +23,7 @@ Công cụ **True Single-File (1 file `.exe` duy nhất, ~600 KB, không cần D
 - **Trace 7 tầng (Client Mode), Test Print Live Job Tracer & P2P Live Trace (Host Mode)**:
   - Kiểm tra Registry cục bộ, Spooler, DNS/NetBIOS/Ping, TCP Port 445 (SMB) & 135 (RPC), Credential & SMB Session (`IPC$` / `print$`), Win32 `OpenPrinter` & Driver Compatibility.
   - Gửi trang in thử & theo dõi vòng đời job từ Client sang Host P2P để bắt lỗi kẹt `Size = 0`.
-  - Hỗ trợ bật **Host Listener (`TCP 19100` + PIN 6 số)** và **Host Auto-Setup Wizard** (tự fix `0x0000011b`, mở Firewall 445/135, sửa quyền NTFS `spool\PRINTERS`, tắt **USB Selective Suspend** chống máy in USB bị ngủ).
+  - Hỗ trợ bật **Host Listener (`TCP 19100` + PIN 6 số)** để so sánh cấu hình hai máy.
 - **Registry Audit, Ô Tra Cứu Mã Lỗi & One-Click Fix (tự động Backup `.reg` + Rollback 1 chạm)**:
   - Sửa lỗi `0x0000070d` (khôi phục `Environments\Windows x64`, `Drivers\Version-3`, `Print Processors\winprint`, `Monitors\Local Port`).
   - Sửa lỗi `0x0000011b` (`RpcAuthnLevelPrivacyEnabled = 0`).

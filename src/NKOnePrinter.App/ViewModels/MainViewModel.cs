@@ -96,7 +96,7 @@ namespace NKOnePrinter.App.ViewModels
             HostPinDisplay = "(chưa bật)";
             LanSubnetPrefix = LanDiscoveryService.DetectLocalSubnetPrefix();
             ProfileFilePath = PrinterProfileService.DefaultProfilePath;
-            ActiveCommandText = "Nhàn rỗi (Idle)";
+            ActiveCommandText = "Không có lệnh nào đang chạy";
             MinimizeToTrayOnClose = true;
             StatusBanner = "Sẵn sàng — NKOne Printer Doctor " + UpdateService.DisplayVersion;
 
@@ -181,9 +181,11 @@ namespace NKOnePrinter.App.ViewModels
         public string TargetUncPath { get { return _targetUncPath; } set { _targetUncPath = value; OnPropertyChanged(); } }
 
         private ErrorCodeInfo _errorResult;
-        public ErrorCodeInfo ErrorResult { get { return _errorResult; } set { _errorResult = value; OnPropertyChanged(); OnPropertyChanged("CanFixError"); OnPropertyChanged("ErrorFixText"); } }
+        public ErrorCodeInfo ErrorResult { get { return _errorResult; } set { _errorResult = value; OnPropertyChanged(); OnPropertyChanged("CanFixError"); OnPropertyChanged("ErrorFixText"); OnPropertyChanged("IsErrorFixRisky"); OnPropertyChanged("IsErrorFixSafe"); } }
         public bool CanFixError { get { return ErrorResult != null && ErrorResult.RecommendedPreset != FixPresetId.None; } }
         public string ErrorFixText { get { return CanFixError ? FixPresetCatalog.Get(ErrorResult.RecommendedPreset).ButtonText : string.Empty; } }
+        public bool IsErrorFixRisky { get { return CanFixError && FixPresetCatalog.Get(ErrorResult.RecommendedPreset).WeakensSecurity; } }
+        public bool IsErrorFixSafe { get { return CanFixError && !IsErrorFixRisky; } }
         private string _errorSearchText;
         public string ErrorSearchText { get { return _errorSearchText; } set { _errorSearchText = value; OnPropertyChanged(); } }
 
@@ -592,8 +594,8 @@ namespace NKOnePrinter.App.ViewModels
                 await _networkTrace.RunFullClientTraceAsync(TargetUncPath, step => Dispatch(() => TraceSteps.Add(step)));
                 int errCount = TraceSteps.Count(s => s.Status == CheckStatus.Error);
                 StatusBanner = errCount > 0
-                    ? string.Format("Trace hoàn tất: Phát hiện {0} lỗi cần xử lý!", errCount)
-                    : "Trace hoàn tất: Tất cả các tầng kiểm tra đều ổn định.";
+                    ? string.Format("Đã kiểm tra xong: có {0} tầng bị lỗi.", errCount)
+                    : "Đã kiểm tra xong: không có tầng nào bị lỗi.";
                 Log(StatusBanner);
             }
             finally
@@ -842,7 +844,7 @@ namespace NKOnePrinter.App.ViewModels
                 _p2pHost.Stop();
                 IsHostListenerRunning = false;
                 HostPinDisplay = "(chưa bật)";
-                StatusBanner = "Đã tắt Host Mode P2P Listener.";
+                StatusBanner = "Đã đóng cổng so sánh.";
                 Log(StatusBanner);
             }
             else
@@ -1148,7 +1150,7 @@ namespace NKOnePrinter.App.ViewModels
                 if (string.IsNullOrWhiteSpace(cmd))
                 {
                     IsCommandRunning = false;
-                    ActiveCommandText = "Nhàn rỗi (Idle)";
+                    ActiveCommandText = "Không có lệnh nào đang chạy";
                 }
                 else
                 {

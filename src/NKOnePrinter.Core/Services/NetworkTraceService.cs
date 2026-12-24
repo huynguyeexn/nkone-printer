@@ -109,8 +109,8 @@ namespace NKOnePrinter.Core.Services
         {
             var sw = Stopwatch.StartNew();
             var audit = _registryAudit.AuditAll();
-            var errors = audit.Where(a => a.Status == CheckStatus.Error).ToList();
-            var warnings = audit.Where(a => a.Status == CheckStatus.Warning).ToList();
+            var errors = audit.Where(a => a.DisplayStatus == CheckStatus.Error).ToList();
+            var warnings = audit.Where(a => a.DisplayStatus == CheckStatus.Warning).ToList();
             sw.Stop();
 
             if (errors.Count > 0)
@@ -125,7 +125,7 @@ namespace NKOnePrinter.Core.Services
                     Details = string.Join(Environment.NewLine, errors.Select(e => "- " + e.KeyPath + " (" + e.ValueName + "): " + e.ActualValue)),
                     Win32ErrorCode = 1805,
                     RecommendedFix = errors[0].RelatedPreset,
-                    RecommendationText = "Bấm Fix 0x0000070d để khôi phục Environments\\Windows x64, Print Processors\\winprint và Local Port.",
+                    RecommendationText = "Khôi phục Environments\\Windows x64, Print Processors\\winprint và Local Port.",
                     ElapsedMs = sw.ElapsedMilliseconds
                 };
             }
@@ -137,7 +137,7 @@ namespace NKOnePrinter.Core.Services
                 Title = "Kiểm tra nhánh Registry môi trường in 64-bit & Local Port",
                 Status = warnings.Count > 0 ? CheckStatus.Warning : CheckStatus.Ok,
                 Summary = warnings.Count > 0
-                    ? string.Format("Các khóa cốt lõi OK, có {0} chính sách khuyến nghị cần lưu ý.", warnings.Count)
+                    ? string.Format("Các khóa bắt buộc đều đúng. Có {0} cài đặt khác mặc định của Windows.", warnings.Count)
                     : "Tất cả khóa Registry cốt lõi (Local Port, Environments\\x64, winprint) đều hợp lệ.",
                 Details = warnings.Count > 0
                     ? string.Join(Environment.NewLine, warnings.Select(w => "- " + w.Category + ": " + w.ActualValue))

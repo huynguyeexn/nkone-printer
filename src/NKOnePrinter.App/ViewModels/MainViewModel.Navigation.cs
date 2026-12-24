@@ -32,6 +32,8 @@ namespace NKOnePrinter.App.ViewModels
             get { return _selectedPage; }
             set
             {
+                // A result belongs to the page that produced it.
+                if (value != _selectedPage && !IsBusy) StatusBanner = "Sẵn sàng";
                 _selectedPage = value;
                 OnPropertyChanged();
                 // This check only reads settings of this PC, so the page can open with its answer.

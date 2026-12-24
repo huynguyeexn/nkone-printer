@@ -182,6 +182,8 @@ namespace NKOnePrinter.Tests
         }
 
         [Theory]
+        // What Windows ships with: SYSTEM has no execute right.
+        [InlineData("D:(A;CI;0x10008e;;;BU)(A;;0x1f01df;;;SY)(A;OICIIO;0x1f01df;;;CO)(A;OICI;0x1f01df;;;BA)", true)]
         [InlineData("D:(A;OICI;FA;;;SY)(A;;0x2;;;BU)", true)]
         [InlineData("D:(A;OICI;FA;;;SY)", false)]
         [InlineData("D:(A;;0x2;;;BU)", false)]

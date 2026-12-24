@@ -27,7 +27,7 @@ namespace NKOnePrinter.Core.Services
         {
             var rules = security.GetAccessRules(true, true, typeof(SecurityIdentifier)).Cast<FileSystemAccessRule>()
                 .Where(r => r.AccessControlType == AccessControlType.Allow).ToList();
-            return Allows(rules, FileSystemRights.Modify, WellKnownSidType.LocalSystemSid)
+            return Allows(rules, FileSystemRights.Read | FileSystemRights.Write | FileSystemRights.Delete, WellKnownSidType.LocalSystemSid)
                 && Allows(rules, FileSystemRights.CreateFiles, WellKnownSidType.WorldSid, WellKnownSidType.BuiltinUsersSid, WellKnownSidType.AuthenticatedUserSid);
         }
 
