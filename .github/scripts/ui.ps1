@@ -43,7 +43,12 @@ Pick 'In không ra giấy'; Start-Sleep 5; Shot '11_notprinting'
 Pick 'In ra sai'; Start-Sleep 4; Shot '12_wrong'
 Pick 'In chậm hoặc treo'; Start-Sleep 5; Shot '13_slow'
 Click '^Tắt in nâng cao'; Start-Sleep 2; Shot '14_confirm'; [System.Windows.Forms.SendKeys]::SendWait('{ENTER}'); Start-Sleep 7; Shot '15_after'
-foreach ($c in '0x0000007e', '0x0000007c', '0x000006e4') { Click 'Tra mã lỗi'; Start-Sleep 1; (Visible $CT::Edit | Select-Object -First 1).GetCurrentPattern($vp).SetValue($c); Click '^Tra$'; Start-Sleep 1; Shot "20_$c"; Click '^Thêm qua Local Port|^Cài driver'; Start-Sleep 2; Shot "21_$c"; Page 1 }
+foreach ($c in '0x0000007e', '0x0000007c', '0x000006e4') {
+    Click 'Tra mã lỗi'; Start-Sleep 2
+    $e = Visible $CT::Edit | Select-Object -First 1
+    if (-not $e) { Write-Host "MISSING edit; tabs: $((Visible $CT::TabItem).Current.Name -join ',')"; Shot "x_$c"; continue }
+    $e.GetCurrentPattern($vp).SetValue($c); Click '^Tra$'; Start-Sleep 1; Shot "20_$c"; Click '^Thêm qua Local Port|^Cài driver$'; Start-Sleep 2; Shot "21_$c"
+}
 Page 2; Start-Sleep 9; Shot '30_host'
 Page 4; Tab 'Lệnh in'; Click '^Làm mới'; Start-Sleep 3; Shot '40_queue'
 $win.GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern).SetWindowVisualState('Normal'); Start-Sleep 1

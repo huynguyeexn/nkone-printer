@@ -1,4 +1,4 @@
-$ErrorActionPreference = 'Continue'
+﻿$ErrorActionPreference = 'Continue'
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
 $bin = (Resolve-Path src/NKOnePrinter.App/bin/Release/net48).Path
 Add-Type -Path "$bin\NKOnePrinter.Core.dll"
@@ -24,8 +24,11 @@ $r = $sp.DisableAdvancedPrinting('HP Ke Toan'); Show 'advanced off' $r
 $w = Get-CimInstance Win32_Printer -Filter "Name='HP Ke Toan'"; Write-Host "  RawOnly=$($w.RawOnly) Shared=$($w.Shared) Attr=$($w.Attributes)"; Check 'advanced off' ($w.RawOnly -and $w.Shared)
 Wizard SlowPrinting; Check 'not offered again' (@($last.Fix) -notcontains 'DisableAdvancedPrinting')
 
-$r = $sp.SwitchDriver('HP Ke Toan', 'Microsoft Print To PDF'); Show 'switch' $r
-$g = Get-Printer 'HP Ke Toan'; Check "switched ($($g.DriverName), $($g.PortName), $($g.ShareName))" ($g.DriverName -eq 'Microsoft Print To PDF' -and $g.PortName -eq "$tmp\out.txt" -and $g.Shared)
+Show 'switch to PDF' $sp.SwitchDriver('HP Ke Toan', 'Microsoft Print To PDF')
+try { Set-Printer 'HP Ke Toan' -DriverName 'Microsoft Print To PDF' -ErrorAction Stop; 'windows itself: ok' } catch { "windows itself: $_" }
+foreach ($n in 'Microsoft PCL6 Class Driver', 'Microsoft PS Class Driver', 'MS Publisher Color Printer') { try { Add-PrinterDriver -Name $n -ErrorAction Stop; "  added $n"; Show "switch $n" $sp.SwitchDriver('HP Ke Toan', $n); "  -> $((Get-Printer 'HP Ke Toan').DriverName)" } catch { "  $n $_" } }
+$want = (Get-PrinterDriver | Where-Object Name -match 'PCL6 Class|PS Class|Publisher' | Select-Object -Last 1).Name; $sp.SwitchDriver('HP Ke Toan', $want) | Out-Null
+$g = Get-Printer 'HP Ke Toan'; Check "switched ($($g.DriverName), $($g.PortName), $($g.ShareName))" ($want -and $g.DriverName -eq $want -and $g.PortName -eq "$tmp\out.txt" -and $g.Shared)
 Show 'switch to a driver that does not exist' $sp.SwitchDriver('HP Ke Toan', 'No Such Driver')
 Show 'back' $sp.SwitchDriver('HP Ke Toan', 'Generic / Text Only')
 

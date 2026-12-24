@@ -21,6 +21,9 @@ jobs:
         run: dotnet test tests/NKOnePrinter.Tests/NKOnePrinter.Tests.csproj -c Release
       - if: matrix.part != 'tests'
         run: dotnet build src/NKOnePrinter.App/NKOnePrinter.App.csproj -c Release
-      - if: matrix.part != 'tests'
+      - if: matrix.part == 'ui'
         shell: pwsh
-        run: '& ".github/scripts/${{ matrix.part }}.ps1"'
+        run: .github/scripts/ui.ps1
+      - if: matrix.part == 'functional'
+        shell: powershell
+        run: .github/scripts/functional.ps1
