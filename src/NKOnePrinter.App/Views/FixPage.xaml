@@ -23,9 +23,15 @@
                             <RadioButton GroupName="Symptom" Style="{StaticResource ChoiceOption}" Content="Bị hỏi mật khẩu" Tag="Windows hỏi tài khoản mãi hoặc báo từ chối"
                                          IsChecked="{Binding SelectedSymptom, Converter={StaticResource IntEqualsConverter}, ConverterParameter=1, Mode=OneWay}" Command="{Binding CheckSymptomCommand}" CommandParameter="PasswordLoop"
                                          ToolTip="Bấm để kiểm tra. Dùng khi Windows cứ hỏi tài khoản hoặc báo từ chối truy cập." />
-                            <RadioButton GroupName="Symptom" Style="{StaticResource ChoiceOption}" Content="In không ra giấy" Tag="Đã có máy in, bấm in mà không ra"
+                            <RadioButton GroupName="Symptom" Style="{StaticResource ChoiceOption}" Content="In không ra giấy" Tag="Bấm in mà không ra, hoặc ra máy khác"
                                          IsChecked="{Binding SelectedSymptom, Converter={StaticResource IntEqualsConverter}, ConverterParameter=2, Mode=OneWay}" Command="{Binding CheckSymptomCommand}" CommandParameter="NotPrinting"
                                          ToolTip="Bấm để kiểm tra. Dùng khi đã có máy in nhưng bấm in mà không ra." />
+                            <RadioButton GroupName="Symptom" Style="{StaticResource ChoiceOption}" Content="In ra sai" Tag="Chữ lạ, thiếu nội dung, mất in 2 mặt"
+                                         IsChecked="{Binding SelectedSymptom, Converter={StaticResource IntEqualsConverter}, ConverterParameter=3, Mode=OneWay}" Command="{Binding CheckSymptomCommand}" CommandParameter="WrongOutput"
+                                         ToolTip="Bấm để kiểm tra. Dùng khi bản in có ký tự lạ, thiếu nội dung, hoặc mất khay giấy và in 2 mặt." />
+                            <RadioButton GroupName="Symptom" Style="{StaticResource ChoiceOption}" Content="In chậm hoặc treo" Tag="Chờ lâu mới in, phần mềm đứng khi in"
+                                         IsChecked="{Binding SelectedSymptom, Converter={StaticResource IntEqualsConverter}, ConverterParameter=4, Mode=OneWay}" Command="{Binding CheckSymptomCommand}" CommandParameter="SlowPrinting"
+                                         ToolTip="Bấm để kiểm tra. Dùng khi chờ lâu mới in, hoặc phần mềm bị đứng lúc in." />
                         </UniformGrid>
                         <TextBlock Text="{Binding SymptomSummary}" Style="{StaticResource SectionTitle}" Margin="0,4,0,2" />
                         <ItemsControl ItemsSource="{Binding SymptomCauses}" Focusable="False">
@@ -36,7 +42,7 @@
                                         <StackPanel>
                                             <TextBlock Text="Sửa trên máy Host" Foreground="{StaticResource WarningTextBrush}" FontWeight="SemiBold" Visibility="{Binding FixOnHost, Converter={StaticResource BoolToVisibilityConverter}}" />
                                             <Button Content="{Binding FixText}" Style="{StaticResource SecondaryButton}" Command="{Binding DataContext.FixSymptomCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" Visibility="{Binding CanFix, Converter={StaticResource BoolToVisibilityConverter}}"
-                                                    ToolTip="Sửa bước này rồi kiểm tra lại, hoặc mở đúng chỗ để sửa. App hỏi trước khi đổi cài đặt." />
+                                                    ToolTip="Sửa bước này rồi kiểm tra lại, hoặc mở đúng chỗ để sửa. App hỏi trước khi đổi cài đặt quan trọng." />
                                         </StackPanel>
                                     </c:InfoRow>
                                 </DataTemplate>

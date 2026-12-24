@@ -67,7 +67,9 @@ namespace NKOnePrinter.Core.Models
     {
         PrinterNotFound,
         PasswordLoop,
-        NotPrinting
+        NotPrinting,
+        WrongOutput,
+        SlowPrinting
     }
 
     public enum SymptomFix
@@ -84,7 +86,29 @@ namespace NKOnePrinter.Core.Models
         ClearPrinterJobs,
         FindMovedHost,
         PrintTestPage,
-        OpenDriverPage
+        OpenDriverPage,
+        SetDefaultPrinter,
+        CleanDisk,
+        DisableAdvancedPrinting,
+        SwitchDriver,
+        RepairSpoolerDependencies
+    }
+
+    /// <summary>One crash of the Print Spooler or of the process that runs drivers for it.</summary>
+    public class SpoolerCrash
+    {
+        public System.DateTime Time { get; set; }
+        /// <summary>File that crashed, such as "hpcdmc64.dll".</summary>
+        public string Module { get; set; }
+        /// <summary>Installed driver that owns the file, or null.</summary>
+        public string DriverName { get; set; }
+    }
+
+    /// <summary>The drive that holds waiting print jobs.</summary>
+    public class SpoolDisk
+    {
+        public string Drive { get; set; }
+        public long FreeBytes { get; set; }
     }
 
     public class SymptomStep
@@ -99,6 +123,8 @@ namespace NKOnePrinter.Core.Models
         public SymptomFix Fix { get; set; }
         public FixPresetId Preset { get; set; }
         public string PrinterName { get; set; }
+        /// <summary>For <see cref="SymptomFix.SwitchDriver"/>: the driver to use.</summary>
+        public string DriverName { get; set; }
 
         public bool CanFix { get { return Fix != SymptomFix.None; } }
 
@@ -120,6 +146,11 @@ namespace NKOnePrinter.Core.Models
                     case SymptomFix.FindMovedHost: return "Tìm lại Host";
                     case SymptomFix.PrintTestPage: return "In trang thử";
                     case SymptomFix.OpenDriverPage: return "Mở phần Driver";
+                    case SymptomFix.SetDefaultPrinter: return "Đặt làm mặc định";
+                    case SymptomFix.CleanDisk: return "Dọn ổ đĩa";
+                    case SymptomFix.DisableAdvancedPrinting: return "Tắt in nâng cao";
+                    case SymptomFix.SwitchDriver: return "Dùng driver của hãng";
+                    case SymptomFix.RepairSpoolerDependencies: return "Sửa và bật dịch vụ in";
                     default: return string.Empty;
                 }
             }

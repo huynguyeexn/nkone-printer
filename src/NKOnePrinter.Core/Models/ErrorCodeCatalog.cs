@@ -2,6 +2,14 @@ using System.Collections.Generic;
 
 namespace NKOnePrinter.Core.Models
 {
+    /// <summary>Where the app leads for an error that no registry change repairs.</summary>
+    public enum ErrorGuide
+    {
+        None,
+        AddViaLocalPort,
+        InstallDriver
+    }
+
     public class ErrorCodeInfo
     {
         public int Code { get; set; }
@@ -10,12 +18,56 @@ namespace NKOnePrinter.Core.Models
         public string SummaryVi { get; set; }
         public string RootCauseVi { get; set; }
         public FixPresetId RecommendedPreset { get; set; }
+        public ErrorGuide Guide { get; set; }
+
+        public string FixText
+        {
+            get
+            {
+                return Guide == ErrorGuide.AddViaLocalPort ? "Thêm qua Local Port"
+                    : Guide == ErrorGuide.InstallDriver ? "Cài driver"
+                    : FixPresetCatalog.Get(RecommendedPreset).ButtonText;
+            }
+        }
     }
 
     public static class ErrorCodeCatalog
     {
         private static readonly Dictionary<int, ErrorCodeInfo> Map = new Dictionary<int, ErrorCodeInfo>
         {
+            {
+                126, new ErrorCodeInfo
+                {
+                    Code = 126,
+                    HexCode = "0x0000007e",
+                    Name = "ERROR_MOD_NOT_FOUND",
+                    SummaryVi = "Máy trạm không tải được một file của driver máy in share (0x0000007e)",
+                    RootCauseVi = "Hay gặp với driver HP, hoặc khi Host và máy trạm khác 32-bit và 64-bit. Trên máy trạm, cài driver rồi thêm máy in qua Local Port. Nếu vẫn lỗi, trên Host mở \"Máy này share máy in\", tab \"Điều kiện\" và bấm \"Bỏ file BIDI\" nếu có.",
+                    Guide = ErrorGuide.AddViaLocalPort
+                }
+            },
+            {
+                124, new ErrorCodeInfo
+                {
+                    Code = 124,
+                    HexCode = "0x0000007c",
+                    Name = "ERROR_INVALID_LEVEL",
+                    SummaryVi = "Host và máy trạm không khớp bản cập nhật hoặc driver (0x0000007c)",
+                    RootCauseVi = "Xuất hiện sau bản cập nhật Windows tháng 10/2021. Cập nhật Windows trên cả hai máy. Nếu vẫn lỗi, cài driver trên máy trạm trước, cùng phiên bản với Host, rồi thêm lại máy in.",
+                    Guide = ErrorGuide.InstallDriver
+                }
+            },
+            {
+                1764, new ErrorCodeInfo
+                {
+                    Code = 1764,
+                    HexCode = "0x000006e4",
+                    Name = "RPC_S_CANNOT_SUPPORT",
+                    SummaryVi = "Host không hỗ trợ yêu cầu của máy trạm (0x000006e4)",
+                    RootCauseVi = "Xuất hiện sau bản cập nhật Windows tháng 10/2021 khi hai máy lệch bản vá. Cập nhật Windows trên cả hai máy. Nếu vẫn lỗi, cài driver trên máy trạm trước rồi thêm lại máy in.",
+                    Guide = ErrorGuide.InstallDriver
+                }
+            },
             {
                 1805, new ErrorCodeInfo
                 {

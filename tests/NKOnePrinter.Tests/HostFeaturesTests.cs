@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Xml.Linq;
 using NKOnePrinter.Core.Models;
+using NKOnePrinter.Core.Native;
 using NKOnePrinter.Core.Services;
 using Xunit;
 
@@ -310,7 +311,17 @@ namespace NKOnePrinter.Tests
             public List<PrintJobInfoModel> ListJobs(string printerName) { return Jobs; }
             public bool HasDriver(string driverName, out int error) { error = 0; return true; }
             public PrinterAddress GetAddress(PrinterInfoModel printer) { return null; }
+            public string Default;
+            public long FreeMb = 50000;
+            public List<string> Drivers = new List<string>();
+            public List<SpoolerCrash> Crashes = new List<SpoolerCrash>();
+            public List<string> Broken = new List<string>();
             public int CountDuplicateSidEvents() { return 0; }
+            public string GetDefaultPrinter() { return Default; }
+            public List<string> ListDrivers() { return Drivers; }
+            public SpoolDisk GetSpoolDisk() { return new SpoolDisk { Drive = "C:", FreeBytes = FreeMb * 1024 * 1024 }; }
+            public List<SpoolerCrash> ListSpoolerCrashes() { return Crashes; }
+            public List<string> ListBrokenSpoolerDependencies() { return Broken; }
         }
 
         private static SymptomStep Last(FakeSymptoms probe, SymptomId symptom, string target = @"\\HOST\HP")
@@ -359,6 +370,101 @@ namespace NKOnePrinter.Tests
             Assert.Equal(SymptomFix.ResumePrinter, Last(probe, SymptomId.NotPrinting).Fix);
             printer.IsWorkOffline = true;
             Assert.Equal(SymptomFix.SetPrinterOnline, Last(probe, SymptomId.NotPrinting).Fix);
+        }
+
+        [Theory]
+        [InlineData(0x40u, 100u, true, false)] // Out of paper
+        [InlineData(0x42u, 100u, true, false)] // Error because it is out of paper
+        [InlineData(0x20u, 100u, true, false)] // Printer off
+        [InlineData(0x28u, 0u, true, false)] // Still spooling to a printer that is off
+        [InlineData(0x2u, 100u, false, true)]
+        [InlineData(0x8u, 0u, false, true)]
+        [InlineData(0x8u, 100u, false, false)]
+        [InlineData(0x0u, 100u, false, false)]
+        public void Jobs_WaitingForThePrinter_AreNotStuck(uint status, uint size, bool waiting, bool stuck)
+        {
+            Assert.Equal(waiting, WinSpoolNative.IsWaitingForPrinter(status));
+            Assert.Equal(stuck, WinSpoolNative.IsStuck(status, size));
+        }
+
+        [Fact]
+        public void Symptoms_NeverSuggestDeletingJobsThatWaitForThePrinter()
+        {
+            var printer = new PrinterInfoModel { Name = "HP", DriverName = "HP" };
+            var probe = new FakeSymptoms { Printers = { printer } };
+            probe.Jobs.Add(new PrintJobInfoModel { JobId = 1, DocumentName = "a", IsWaitingForPrinter = true });
+            probe.Jobs.Add(new PrintJobInfoModel { JobId = 2, DocumentName = "b", IsSuspectedStuck = true });
+            var step = Last(probe, SymptomId.NotPrinting, "HP");
+            Assert.Equal(CheckStatus.Error, step.Status);
+            Assert.Equal(SymptomFix.None, step.Fix);
+            foreach (uint status in new uint[] { 0x8, 0x10, 0x40000, 0x400000 })
+            {
+                printer.StatusCode = status;
+                Assert.Equal(SymptomFix.None, Last(probe, SymptomId.NotPrinting, "HP").Fix);
+            }
+        }
+
+        [Fact]
+        public void Symptoms_DiskAndDefaultPrinter()
+        {
+            var probe = new FakeSymptoms { Printers = { new PrinterInfoModel { Name = "HP", DriverName = "HP" } }, Default = "PDF", FreeMb = 500 };
+            var fixes = new SymptomWizardService(probe).Run(SymptomId.NotPrinting, "HP").Select(s => s.Fix).ToList();
+            Assert.Contains(SymptomFix.SetDefaultPrinter, fixes);
+            Assert.Contains(SymptomFix.CleanDisk, fixes);
+            Assert.Contains(SymptomFix.PrintTestPage, fixes);
+            probe.FreeMb = 10;
+            probe.Default = "hp";
+            Assert.Equal(SymptomFix.CleanDisk, Last(probe, SymptomId.NotPrinting, "HP").Fix);
+            Assert.DoesNotContain(new SymptomWizardService(probe).Run(SymptomId.NotPrinting, "HP"), s => s.Fix == SymptomFix.SetDefaultPrinter);
+        }
+
+        [Fact]
+        public void Symptoms_WrongOutput()
+        {
+            var printer = new PrinterInfoModel { Name = "Canon LBP2900", DriverName = "Microsoft IPP Class Driver", PortName = "USB001" };
+            var probe = new FakeSymptoms { Printers = { printer } };
+            Func<SymptomStep> driver = () => new SymptomWizardService(probe).Run(SymptomId.WrongOutput, "Canon LBP2900").Single(s => s.Title == "Loại driver");
+            Assert.Equal(SymptomFix.OpenDriverPage, driver().Fix);
+            probe.Drivers.AddRange(new[] { "Microsoft IPP Class Driver", "Canon LBP29000", "Canon LBP2900 CAPT" });
+            Assert.Equal(SymptomFix.SwitchDriver, driver().Fix);
+            Assert.Equal("Canon LBP2900 CAPT", driver().DriverName);
+            printer.PortName = "WSD-1234"; // Takes only the driver Windows chose.
+            Assert.Equal(SymptomFix.OpenDriverPage, driver().Fix);
+            printer.IsNetwork = true;
+            Assert.True(driver().FixOnHost);
+            printer.DriverName = "Canon LBP2900 CAPT";
+            Assert.Equal(CheckStatus.Ok, driver().Status);
+        }
+
+        [Fact]
+        public void Symptoms_SlowPrinting()
+        {
+            var printer = new PrinterInfoModel { Name = "HP", DriverName = "HP", UsesAdvancedPrinting = true };
+            var probe = new FakeSymptoms { Printers = { printer } };
+            Assert.Contains(new SymptomWizardService(probe).Run(SymptomId.SlowPrinting, "HP"), s => s.Fix == SymptomFix.DisableAdvancedPrinting);
+            printer.IsNetwork = true; // The setting belongs to the host.
+            Assert.DoesNotContain(new SymptomWizardService(probe).Run(SymptomId.SlowPrinting, "HP"), s => s.Fix == SymptomFix.DisableAdvancedPrinting);
+        }
+
+        [Fact]
+        public void SpoolerCrashes_NameTheDriver()
+        {
+            var time = new DateTime(2026, 12, 24);
+            var crash = SpoolerCrashService.Parse(time, new[] { "spoolsv.exe", "10.0", "x", "hpcdmc64.dll", "1" });
+            Assert.Equal("hpcdmc64.dll", crash.Module);
+            Assert.Null(SpoolerCrashService.Parse(time, new[] { "winword.exe", "10.0", "x", "hpcdmc64.dll" }));
+            var files = new Dictionary<string, List<string>> { { "Canon", new List<string> { "a.dll" } }, { "HP Universal", new List<string> { "HPCDMC64.DLL" } } };
+            Assert.Equal("HP Universal", SpoolerCrashService.FindDriver(crash.Module, files));
+            Assert.Null(SpoolerCrashService.FindDriver("ntdll.dll", files));
+
+            var probe = new FakeSymptoms { Spooler = false, Crashes = { crash } };
+            Assert.Single(new SymptomWizardService(probe).Run(SymptomId.NotPrinting, "HP")); // One crash can be chance.
+            probe.Crashes.Add(crash);
+            crash.DriverName = "HP Universal";
+            probe.Broken.Add("LexBceS");
+            var steps = new SymptomWizardService(probe).Run(SymptomId.NotPrinting, "HP");
+            Assert.Contains("HP Universal", steps[0].Finding);
+            Assert.Equal(SymptomFix.RepairSpoolerDependencies, steps[1].Fix);
         }
         #endregion
 

@@ -11,12 +11,14 @@ namespace NKOnePrinter.Core.Services
         private readonly RegistryAuditService _audit;
         private readonly LanSharingService _lanSharing;
         private readonly SpoolerService _spooler;
+        private readonly RegistryBackupService _backups;
 
-        public ShareFixService(RegistryAuditService audit, LanSharingService lanSharing, SpoolerService spooler)
+        public ShareFixService(RegistryAuditService audit, LanSharingService lanSharing, SpoolerService spooler, RegistryBackupService backups)
         {
             _audit = audit;
             _lanSharing = lanSharing;
             _spooler = spooler;
+            _backups = backups;
         }
 
         public OperationResult Apply(IEnumerable<ShareCondition> conditions)
@@ -30,7 +32,7 @@ namespace NKOnePrinter.Core.Services
                 var res = ApplyOne(group.Key.Fix, group.Key.Preset);
                 (res.Success ? done : failed).Add(res.Message);
             }
-            if (fixes.Any(c => c.Fix == ShareFix.ApplyPreset))
+            if (fixes.Any(c => c.Fix == ShareFix.ApplyPreset || c.Fix == ShareFix.RemoveBidiFiles))
             {
                 var restart = _spooler.RestartSpooler(); // The Spooler reads these values only when it starts.
                 if (!restart.Success) failed.Add(restart.Message);
@@ -52,6 +54,7 @@ namespace NKOnePrinter.Core.Services
                 case ShareFix.OpenFirewall: return OpenFirewall();
                 case ShareFix.DisableUsbSuspend: return HostSetupService.DisableUsbSelectiveSuspend();
                 case ShareFix.RepairSpoolFolder: return SpoolFolderService.Repair();
+                case ShareFix.RemoveBidiFiles: return PrinterBidiService.RemoveFromSharedPrinters(_backups);
                 case ShareFix.ApplyPreset: return _audit.ApplyPreset(preset);
                 case ShareFix.DisableSleep:
                     var run = ProcessRunner.RunSync("powercfg.exe", "/change standby-timeout-ac 0", 10000);

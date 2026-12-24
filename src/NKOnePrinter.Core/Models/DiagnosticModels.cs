@@ -129,6 +129,8 @@ namespace NKOnePrinter.Core.Models
         public bool IsShared { get; set; }
         public bool IsNetwork { get; set; }
         public bool IsWorkOffline { get; set; }
+        /// <summary>"Enable advanced printing features" in Printer properties.</summary>
+        public bool UsesAdvancedPrinting { get; set; }
     }
 
     public class DriverInfoModel
@@ -152,9 +154,12 @@ namespace NKOnePrinter.Core.Models
         public uint TotalPages { get; set; }
         public uint PagesPrinted { get; set; }
         public uint SizeBytes { get; set; }
+        /// <summary>The job will not move until it is removed.</summary>
         public bool IsSuspectedStuck { get; set; }
-        public string StateText { get { return IsSuspectedStuck ? "✕ Bị kẹt" : "● Đang chờ"; } }
-        public CheckStatus State { get { return IsSuspectedStuck ? CheckStatus.Error : CheckStatus.Skipped; } }
+        /// <summary>The printer is off, out of paper or needs somebody. The job prints by itself after that, so it must not be deleted.</summary>
+        public bool IsWaitingForPrinter { get; set; }
+        public string StateText { get { return IsWaitingForPrinter ? "⚠ Chờ máy in" : IsSuspectedStuck ? "✕ Bị kẹt" : "● Đang chờ"; } }
+        public CheckStatus State { get { return IsWaitingForPrinter ? CheckStatus.Warning : IsSuspectedStuck ? CheckStatus.Error : CheckStatus.Skipped; } }
     }
 
     public class InfDriverModelEntry

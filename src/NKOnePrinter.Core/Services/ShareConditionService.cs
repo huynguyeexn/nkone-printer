@@ -107,6 +107,11 @@ namespace NKOnePrinter.Core.Services
                 ? Met("Quyền in", "Tài khoản thường được phép in.", "Mặc định Windows cho Everyone quyền Print.")
                 : Advised("Quyền in", "Chỉ một số tài khoản được in trên: " + string.Join(", ", closed) + ".",
                     "Mở Printer properties, tab Security, cho Everyone hoặc tài khoản share quyền Print.", ShareFix.OpenPrinters);
+
+            var bidi = printers.Where(p => p.SendsBidiFile).Select(p => p.Name).ToList();
+            if (bidi.Count > 0)
+                yield return Situational("Không gửi file BIDI (0x0000007e)", "Đang gửi kèm file BIDI cho máy trạm: " + string.Join(", ", bidi) + ".",
+                    "Chỉ bỏ khi máy trạm báo 0x0000007e hoặc 0x0000007c lúc thêm máy in, hay gặp với driver HP. App backup Registry trước và khởi động lại dịch vụ in.", ShareFix.RemoveBidiFiles);
         }
 
         private IEnumerable<ShareCondition> CheckFirewall()

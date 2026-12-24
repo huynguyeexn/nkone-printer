@@ -18,6 +18,17 @@ namespace NKOnePrinter.Tests
         }
 
         [Theory]
+        [InlineData("0x0000007e", ErrorGuide.AddViaLocalPort)]
+        [InlineData("7c", ErrorGuide.InstallDriver)]
+        [InlineData("0x000006e4", ErrorGuide.InstallDriver)]
+        public void DriverErrors_LeadToTheRightPlace(string query, ErrorGuide expected)
+        {
+            var info = ErrorCodeCatalog.Search(query);
+            Assert.Equal(expected, info.Guide);
+            Assert.NotEmpty(info.FixText);
+        }
+
+        [Theory]
         [InlineData(0x0000011b, FixPresetId.Fix0x0000011b)]
         [InlineData(0x00000709, FixPresetId.Fix0x00000709EnableNamedPipe)]
         [InlineData(0x00000bcb, FixPresetId.Fix0x00000bcb)]

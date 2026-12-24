@@ -145,7 +145,7 @@ namespace NKOnePrinter.Core.Services
             _nextJobCheck = now.AddSeconds(30);
             foreach (var job in _jobs.Update(now, _spooler.ListLocalPrintJobs()))
             {
-                RaiseAlert("Lệnh in bị kẹt trên " + job.PrinterName,
+                RaiseAlert((job.IsWaitingForPrinter ? "Lệnh in đang chờ trên " : "Lệnh in bị kẹt trên ") + job.PrinterName,
                     "\"" + job.DocumentName + "\" của " + job.UserName + " không tiến triển hơn 3 phút (" + job.StatusText + ").");
             }
         }

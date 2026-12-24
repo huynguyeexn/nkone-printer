@@ -3,6 +3,7 @@ using System.IO;
 using System.Linq;
 using System.Security.AccessControl;
 using System.Security.Principal;
+using Microsoft.Win32;
 using NKOnePrinter.Core.Models;
 
 namespace NKOnePrinter.Core.Services
@@ -13,6 +14,22 @@ namespace NKOnePrinter.Core.Services
         private static string Folder
         {
             get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), @"spool\PRINTERS"); }
+        }
+
+        /// <summary>The drive with waiting jobs, which an administrator can move away from the system drive. Null when it cannot be read.</summary>
+        public static SpoolDisk ReadDisk()
+        {
+            try
+            {
+                using (var root = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64))
+                using (var key = root.OpenSubKey(RegistryAuditService.KeyControlPrint + @"\Printers"))
+                {
+                    string folder = key == null ? null : key.GetValue("DefaultSpoolDirectory") as string;
+                    var drive = new DriveInfo(Path.GetPathRoot(string.IsNullOrEmpty(folder) ? Folder : folder));
+                    return new SpoolDisk { Drive = drive.Name.TrimEnd('\\'), FreeBytes = drive.AvailableFreeSpace };
+                }
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is ArgumentException) { return null; }
         }
 
         /// <summary>Returns null when the permissions cannot be read.</summary>

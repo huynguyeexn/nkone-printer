@@ -60,6 +60,11 @@ namespace NKOnePrinter.Tests
             public bool HasDriver(string driverName, out int error) { error = 0; return true; }
             public PrinterAddress GetAddress(PrinterInfoModel printer) { return null; }
             public int CountDuplicateSidEvents() { return 0; }
+            public string GetDefaultPrinter() { return null; }
+            public List<string> ListDrivers() { return new List<string>(); }
+            public SpoolDisk GetSpoolDisk() { return null; }
+            public List<SpoolerCrash> ListSpoolerCrashes() { return new List<SpoolerCrash>(); }
+            public List<string> ListBrokenSpoolerDependencies() { return new List<string>(); }
         }
 
         private static FirewallRuleInfo Rule(string ports, string app, int profiles = FirewallService.PrivateProfile, bool allow = true)
@@ -159,6 +164,15 @@ namespace NKOnePrinter.Tests
             Assert.False(open(new[] { Rule("445", null, FirewallService.PublicProfile) }, "445"));
             Assert.False(open(new[] { Rule("445", null), Rule("*", "System", allow: false) }, "445"));
             Assert.False(open(new FirewallRuleInfo[0], "445"));
+        }
+
+        [Fact]
+        public void Host_BidiFile_IsOfferedButNeverInBulk()
+        {
+            var pc = new FakePc();
+            Assert.DoesNotContain(Host(pc), c => c.Fix == ShareFix.RemoveBidiFiles);
+            pc.Printers[0].SendsBidiFile = true;
+            Assert.False(Host(pc).Single(c => c.Fix == ShareFix.RemoveBidiFiles).CanFixInBulk);
         }
 
         [Fact]

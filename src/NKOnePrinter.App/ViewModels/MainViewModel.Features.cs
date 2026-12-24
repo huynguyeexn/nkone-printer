@@ -45,7 +45,7 @@ namespace NKOnePrinter.App.ViewModels
             _desktopUser = new DesktopUserService();
             _connectionFiles = new ConnectionFileService(_driverService, _printerProvision, _credentialService, _desktopUser, identity, probe);
             _relocation = new HostRelocationService(probe, identity, _credentialService, _desktopUser);
-            var symptomProbe = new SystemSymptomProbe(probe, _credentialService, _spoolerService, _driverService);
+            var symptomProbe = new SystemSymptomProbe(probe, _credentialService, _spoolerService, _driverService, _desktopUser);
             _symptoms = new SymptomWizardService(symptomProbe);
             InitShareConditions(symptomProbe);
             _updates = new WindowsUpdateService();
@@ -324,9 +324,11 @@ namespace NKOnePrinter.App.ViewModels
                     (step.Status == CheckStatus.Ok ? SymptomPassed : SymptomCauses).Add(step);
                     OnPropertyChanged("SymptomPassedText");
                 }));
-                var cause = steps.FirstOrDefault(s => s.Status == CheckStatus.Error) ?? steps.LastOrDefault(s => s.Status == CheckStatus.Warning);
-                SymptomSummary = cause == null ? "Không tìm thấy lỗi nào."
-                    : cause.Status == CheckStatus.Error ? "Nguyên nhân: " + cause.Finding : cause.Finding;
+                var error = steps.FirstOrDefault(s => s.Status == CheckStatus.Error);
+                var hints = steps.Where(s => s.Status == CheckStatus.Warning).ToList();
+                SymptomSummary = error != null ? "Nguyên nhân: " + error.Finding
+                    : hints.Count == 0 ? "Không tìm thấy lỗi nào."
+                    : hints.Count == 1 ? hints[0].Finding : "Có " + hints.Count + " điểm nên thử, làm lần lượt từ trên xuống.";
                 Log("[TRIỆU CHỨNG] " + SymptomSummary);
             }
             catch (Exception ex)
@@ -388,6 +390,25 @@ namespace NKOnePrinter.App.ViewModels
                     break;
                 case SymptomFix.ResumePrinter:
                     res = await RunExclusiveAsync("Đang cho in tiếp...", () => _spoolerService.ResumePrinter(step.PrinterName));
+                    break;
+                case SymptomFix.CleanDisk:
+                    try { Process.Start("cleanmgr.exe"); }
+                    catch (System.ComponentModel.Win32Exception) { Process.Start("explorer.exe", "shell:MyComputerFolder"); } // Windows Server has no Disk Cleanup.
+                    return;
+                case SymptomFix.SetDefaultPrinter:
+                    res = await RunExclusiveAsync("Đang đổi máy in mặc định...", () => _desktopUser.SetDefaultPrinter(step.PrinterName));
+                    break;
+                case SymptomFix.DisableAdvancedPrinting:
+                    if (!Confirm("Tắt in nâng cao cho \"" + step.PrinterName + "\"?\n\nIn kiểu sách, đổi thứ tự trang có thể không dùng được. Muốn bật lại: Printer properties, tab Advanced, Enable advanced printing features.")) return;
+                    res = await RunExclusiveAsync("Đang tắt in nâng cao...", () => _spoolerService.DisableAdvancedPrinting(step.PrinterName));
+                    break;
+                case SymptomFix.SwitchDriver:
+                    if (!Confirm("Đổi driver của \"" + step.PrinterName + "\" sang \"" + step.DriverName + "\"?\n\nCài đặt in như khổ giấy, khay giấy của máy in này sẽ về mặc định.")) return;
+                    res = await RunExclusiveAsync("Đang đổi driver...", () => _spoolerService.SwitchDriver(step.PrinterName, step.DriverName));
+                    break;
+                case SymptomFix.RepairSpoolerDependencies:
+                    if (!Confirm(step.Finding + "\n\nApp sẽ bỏ dịch vụ đó khỏi danh sách phụ thuộc của Print Spooler rồi bật lại. Tiếp tục?")) return;
+                    res = await RunExclusiveAsync("Đang sửa Print Spooler...", SpoolerCrashService.RemoveBrokenDependencies);
                     break;
                 case SymptomFix.SetPrinterOnline:
                     res = await RunExclusiveAsync("Đang tắt chế độ Offline...", () => _spoolerService.SetPrinterOnline(step.PrinterName));

@@ -14,7 +14,8 @@ Menu có 6 mục, xếp theo việc cần làm:
 | **Hàng đợi và driver** | Lệnh in, dịch vụ in, Canon CAPT, cài và gỡ driver |
 | **Nâng cao** | Registry và backup, so sánh hai máy, hồ sơ công ty, mạng, công cụ Windows |
 
-- **Sửa theo triệu chứng**: chọn *Không thấy máy in*, *Bị hỏi mật khẩu liên tục* hoặc *In không ra giấy*. App kiểm tra từng bước, dừng ở nguyên nhân đầu tiên, cho biết phải sửa ở máy này hay máy Host và có nút sửa.
+- **Sửa theo triệu chứng**: chọn *Không thấy máy in*, *Bị hỏi mật khẩu*, *In không ra giấy*, *In ra sai* hoặc *In chậm hoặc treo*. App kiểm tra từng bước, dừng ở nguyên nhân đầu tiên, cho biết phải sửa ở máy này hay máy Host và có nút sửa.
+- **Kiểm tra trên từng máy**: ổ đĩa chứa lệnh in bị đầy, in nhầm máy mặc định, hết giấy, hết mực, nắp máy mở, driver có sẵn của Windows thay cho driver của hãng, in nâng cao làm chậm, driver làm sập dịch vụ in, dịch vụ phụ thuộc bị hỏng. Lệnh in đang chờ máy in không bao giờ bị khuyên xóa.
 - **Điều kiện share máy in**: liệt kê mọi thứ máy Host và máy trạm cần có (dịch vụ, Firewall, loại mạng, quyền in, tài khoản, policy, nguồn USB, chế độ ngủ...), mục nào thiếu, cần bật hay tắt gì, và sửa một lượt các mục an toàn. Mục làm máy kém an toàn hơn (như `0x0000011b`) luôn tách riêng, chỉ bật khi cần.
 - **File kết nối (`.nkprinter`)**: máy Host xuất file (hoặc cả thư mục kèm app và driver). Máy trạm mở file, nhập mật khẩu rồi bấm một nút để thêm máy in. File không chứa mật khẩu.
 - **Host đổi IP**: phát hiện máy in đang trỏ sai địa chỉ, tìm lại đúng máy theo tên và địa chỉ MAC, rồi trỏ lại.
@@ -29,6 +30,7 @@ Menu có 6 mục, xếp theo việc cần làm:
   - Sửa lỗi `0x0000011b` (`RpcAuthnLevelPrivacyEnabled = 0`).
   - Sửa lỗi **SMB Signing Windows 11 24H2** (`RequireSecuritySignature = 0` / mã lỗi `0x00000040`, `0x00000032`).
   - Sửa lỗi `0x00000709` (Win11 22H2+ RPC over Named Pipes + nút khôi phục mặc định).
+  - Hướng dẫn `0x0000007e`, `0x0000007c`, `0x000006e4`: dẫn tới đúng chỗ thêm máy in hoặc cài driver. Trên Host có nút bỏ file BIDI khi máy trạm báo `0x0000007e`.
   - Sửa lỗi `0x00000bcb` (`RestrictDriverInstallationToAdministrators = 0`).
   - Sửa lỗi `Access Denied` / Guest SMB (`AllowInsecureGuestAuth = 1`).
 - **Quét mạng LAN (LAN Discovery) & Hồ sơ máy in công ty (`printers.json`)**:

@@ -86,7 +86,7 @@ namespace NKOnePrinter.Core.Services
             int err;
             return WinSpoolNative.EnumeratePrinters(WinSpoolNative.PRINTER_ENUM_LOCAL, null, out err)
                 .Where(p => p.IsShared)
-                .Select(p => new SharedPrinterInfo { Name = p.Name, EveryoneCanPrint = PrinterPermissionService.EveryoneCanPrint(p.Name) })
+                .Select(p => new SharedPrinterInfo { Name = p.Name, EveryoneCanPrint = PrinterPermissionService.EveryoneCanPrint(p.Name), SendsBidiFile = PrinterBidiService.SendsBidiFile(p.Name) })
                 .ToList();
         }
 

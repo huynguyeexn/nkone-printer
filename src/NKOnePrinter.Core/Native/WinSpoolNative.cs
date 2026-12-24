@@ -16,6 +16,8 @@ namespace NKOnePrinter.Core.Native
         public const uint PRINTER_ATTRIBUTE_SHARED = 0x00000008;
         public const uint PRINTER_ATTRIBUTE_NETWORK = 0x00000010;
         public const uint PRINTER_ATTRIBUTE_WORK_OFFLINE = 0x00000400;
+        /// <summary>Set when "Enable advanced printing features" is off.</summary>
+        public const uint PRINTER_ATTRIBUTE_RAW_ONLY = 0x00001000;
         public const uint PRINTER_CONTROL_RESUME = 2;
 
         public const uint JOB_CONTROL_CANCEL = 3;
@@ -256,7 +258,8 @@ namespace NKOnePrinter.Core.Native
                         JobCount = info.cJobs,
                         IsShared = (info.Attributes & PRINTER_ATTRIBUTE_SHARED) != 0,
                         IsNetwork = (info.Attributes & PRINTER_ATTRIBUTE_NETWORK) != 0,
-                        IsWorkOffline = (info.Attributes & PRINTER_ATTRIBUTE_WORK_OFFLINE) != 0
+                        IsWorkOffline = (info.Attributes & PRINTER_ATTRIBUTE_WORK_OFFLINE) != 0,
+                        UsesAdvancedPrinting = (info.Attributes & PRINTER_ATTRIBUTE_RAW_ONLY) == 0
                     });
                     current = IntPtr.Add(current, structSize);
                 }
@@ -356,9 +359,6 @@ namespace NKOnePrinter.Core.Native
                     for (int i = 0; i < cReturned; i++)
                     {
                         var job = (JOB_INFO_2)Marshal.PtrToStructure(current, typeof(JOB_INFO_2));
-                        bool isSpooling = (job.Status & 0x00000008) != 0;
-                        // Error, offline, paper out, blocked by the driver, or waiting for somebody at the printer.
-                        bool isError = (job.Status & (0x00000002 | 0x00000020 | 0x00000040 | 0x00000200 | 0x00000400)) != 0;
                         result.Add(new PrintJobInfoModel
                         {
                             JobId = job.JobId,
@@ -370,7 +370,8 @@ namespace NKOnePrinter.Core.Native
                             TotalPages = job.TotalPages,
                             PagesPrinted = job.PagesPrinted,
                             SizeBytes = job.Size,
-                            IsSuspectedStuck = (isSpooling && job.Size == 0) || isError
+                            IsSuspectedStuck = IsStuck(job.Status, job.Size),
+                            IsWaitingForPrinter = IsWaitingForPrinter(job.Status)
                         });
                         current = IntPtr.Add(current, structSize);
                     }
@@ -438,34 +439,53 @@ namespace NKOnePrinter.Core.Native
             }
         }
 
+        /// <summary>Offline, out of paper, or waiting for somebody at the printer.</summary>
+        public static bool IsWaitingForPrinter(uint jobStatus)
+        {
+            return (jobStatus & (0x00000020 | 0x00000040 | 0x00000400)) != 0;
+        }
+
+        /// <summary>An error, blocked by the driver, or spooling without any data.</summary>
+        public static bool IsStuck(uint jobStatus, uint size)
+        {
+            return !IsWaitingForPrinter(jobStatus)
+                && ((jobStatus & (0x00000002 | 0x00000200)) != 0 || ((jobStatus & 0x00000008) != 0 && size == 0));
+        }
+
         public static string FormatPrinterStatus(uint status)
         {
-            if (status == 0) return "Ready";
+            if (status == 0) return "Sẵn sàng";
             var parts = new List<string>();
-            if ((status & 0x00000001) != 0) parts.Add("Paused");
-            if ((status & 0x00000002) != 0) parts.Add("Error");
+            if ((status & 0x00000001) != 0) parts.Add("tạm dừng");
+            if ((status & 0x00000008) != 0) parts.Add("kẹt giấy");
+            if ((status & 0x00000010) != 0) parts.Add("hết giấy");
+            if ((status & 0x00000040) != 0) parts.Add("lỗi khay giấy");
+            if ((status & 0x00000800) != 0) parts.Add("khay ra đầy");
+            if ((status & 0x00020000) != 0) parts.Add("sắp hết mực");
+            if ((status & 0x00040000) != 0) parts.Add("hết mực");
+            if ((status & 0x00100000) != 0) parts.Add("cần người xử lý tại máy");
+            if ((status & 0x00400000) != 0) parts.Add("nắp máy đang mở");
             if ((status & 0x00000080) != 0) parts.Add("Offline");
-            if ((status & 0x00000400) != 0) parts.Add("Printing");
-            if ((status & 0x00000010) != 0) parts.Add("PaperOut");
-            if ((status & 0x00000008) != 0) parts.Add("PaperJam");
-            return parts.Count > 0 ? string.Join(", ", parts) : string.Format("Status(0x{0:X})", status);
+            if ((status & 0x00000400) != 0) parts.Add("đang in");
+            if ((status & 0x00000002) != 0) parts.Add("báo lỗi");
+            return parts.Count > 0 ? string.Join(", ", parts) : string.Format("mã 0x{0:X}", status);
         }
 
         public static string FormatJobStatus(uint status, string customStatus)
         {
             if (!string.IsNullOrWhiteSpace(customStatus)) return customStatus;
-            if (status == 0) return "Queued";
+            if (status == 0) return "Đang xếp hàng";
             var parts = new List<string>();
-            if ((status & 0x00000001) != 0) parts.Add("Paused");
-            if ((status & 0x00000002) != 0) parts.Add("Error");
-            if ((status & 0x00000004) != 0) parts.Add("Deleting");
-            if ((status & 0x00000008) != 0) parts.Add("Spooling");
-            if ((status & 0x00000010) != 0) parts.Add("Printing");
+            if ((status & 0x00000001) != 0) parts.Add("Tạm dừng");
+            if ((status & 0x00000002) != 0) parts.Add("Lỗi");
+            if ((status & 0x00000004) != 0) parts.Add("Đang xóa");
+            if ((status & 0x00000008) != 0) parts.Add("Đang ghi vào hàng đợi");
+            if ((status & 0x00000010) != 0) parts.Add("Đang in");
             if ((status & 0x00000020) != 0) parts.Add("Offline");
-            if ((status & 0x00000040) != 0) parts.Add("PaperOut");
-            if ((status & 0x00000080) != 0) parts.Add("Printed");
-            if ((status & 0x00000200) != 0) parts.Add("Blocked");
-            if ((status & 0x00000400) != 0) parts.Add("UserIntervention");
+            if ((status & 0x00000040) != 0) parts.Add("Hết giấy");
+            if ((status & 0x00000080) != 0) parts.Add("Đã in");
+            if ((status & 0x00000200) != 0) parts.Add("Bị driver chặn");
+            if ((status & 0x00000400) != 0) parts.Add("Cần người xử lý tại máy in");
             return parts.Count > 0 ? string.Join(", ", parts) : string.Format("Status(0x{0:X})", status);
         }
     }

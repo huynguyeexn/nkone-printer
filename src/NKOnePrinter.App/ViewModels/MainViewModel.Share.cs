@@ -18,7 +18,7 @@ namespace NKOnePrinter.App.ViewModels
         private void InitShareConditions(ISymptomProbe lan)
         {
             _shareConditions = new ShareConditionService(new SystemShareProbe(_registryProvider, _registryAudit, _lanSharingService), lan);
-            _shareFixes = new ShareFixService(_registryAudit, _lanSharingService, _spoolerService);
+            _shareFixes = new ShareFixService(_registryAudit, _lanSharingService, _spoolerService, _backupService);
             HostRole = new ShareRoleViewModel(true, () => CheckShareAsync(HostRole), () => FixAllShareAsync(HostRole), c => FixShareConditionAsync(HostRole, c));
             ClientRole = new ShareRoleViewModel(false, () => CheckShareAsync(ClientRole), () => FixAllShareAsync(ClientRole), c => FixShareConditionAsync(ClientRole, c));
         }
@@ -87,6 +87,7 @@ namespace NKOnePrinter.App.ViewModels
                 default:
                     if (!Confirm(condition.Title + "\n\n" + condition.Finding + "\n" + condition.Advice + "\n\n\"" + condition.FixText + "\" ngay bây giờ?")) return;
                     res = await RunExclusiveAsync("Đang sửa: " + condition.Title + "...", () => _shareFixes.Apply(new[] { condition }));
+                    if (condition.Fix == ShareFix.RemoveBidiFiles) RefreshBackups();
                     break;
             }
             if (res != null && res.Success) await CheckShareAsync(role);

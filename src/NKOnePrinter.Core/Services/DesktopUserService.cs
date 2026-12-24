@@ -105,6 +105,40 @@ namespace NKOnePrinter.Core.Services
                 : OperationResult.Fail("Không xóa được kết nối cũ " + uncPath + ".", System.Runtime.InteropServices.Marshal.GetLastWin32Error());
         }
 
+        /// <summary>Default printer of the person at the keyboard, or null when there is none.</summary>
+        public string GetDefaultPrinter()
+        {
+            if (OtherUserName == null) return WinSpoolNative.GetDefaultPrinterName();
+            using (var key = OpenUserPrintSettings(false))
+            {
+                // Written as "name,winspool,port".
+                string device = key == null ? null : key.GetValue("Device") as string;
+                return string.IsNullOrEmpty(device) ? null : device.Split(',')[0];
+            }
+        }
+
+        /// <summary>Sets the default printer, and stops Windows from replacing it with the last one used.</summary>
+        public OperationResult SetDefaultPrinter(string printerName)
+        {
+            using (var key = OpenUserPrintSettings(true))
+            {
+                if (key != null) key.SetValue("LegacyDefaultPrinterMode", 1, RegistryValueKind.DWord);
+            }
+            string other = OtherUserName;
+            if (other != null) RunPrintUi("/y /q /n \"" + printerName + "\"", other);
+            else WinSpoolNative.SetDefaultPrinter(printerName);
+            return printerName.Equals(GetDefaultPrinter(), StringComparison.OrdinalIgnoreCase)
+                ? OperationResult.Ok("\"" + printerName + "\" đã là máy in mặc định, Windows sẽ không tự đổi nữa.")
+                : OperationResult.Fail("Windows không đổi được máy in mặc định.");
+        }
+
+        private RegistryKey OpenUserPrintSettings(bool writable)
+        {
+            const string path = @"Software\Microsoft\Windows NT\CurrentVersion\Windows";
+            string other = OtherUserName;
+            return other == null ? Registry.CurrentUser.OpenSubKey(path, writable) : Registry.Users.OpenSubKey(SidOf(other).Value + @"\" + path, writable);
+        }
+
         /// <summary>Reads Windows' own notation for a connection: \\host\share is the registry key ",,host,share".</summary>
         public static string ParseConnectionKey(string keyName)
         {

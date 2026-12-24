@@ -20,6 +20,7 @@ namespace NKOnePrinter.Core.Models
         DisableSleep,
         DisableUsbSuspend,
         RepairSpoolFolder,
+        RemoveBidiFiles,
         ApplyPreset,
         OpenPrinters,
         OpenPrinterSettings,
@@ -71,6 +72,7 @@ namespace NKOnePrinter.Core.Models
                     case ShareFix.DisableSleep: return "Tắt tự ngủ";
                     case ShareFix.DisableUsbSuspend: return "Giữ nguồn USB";
                     case ShareFix.RepairSpoolFolder: return "Sửa quyền";
+                    case ShareFix.RemoveBidiFiles: return "Bỏ file BIDI";
                     case ShareFix.ApplyPreset: return FixPresetCatalog.Get(Preset).ButtonText;
                     case ShareFix.OpenPrinters: return "Mở danh sách máy in";
                     case ShareFix.OpenPrinterSettings: return "Mở Settings";
@@ -122,5 +124,7 @@ namespace NKOnePrinter.Core.Models
         public string Name { get; set; }
         /// <summary>Null when the permissions could not be read.</summary>
         public bool? EveryoneCanPrint { get; set; }
+        /// <summary>Clients are told to copy a two-way communication file, which can fail with 0x0000007e.</summary>
+        public bool SendsBidiFile { get; set; }
     }
 }

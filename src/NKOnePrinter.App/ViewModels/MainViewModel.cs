@@ -182,8 +182,8 @@ namespace NKOnePrinter.App.ViewModels
 
         private ErrorCodeInfo _errorResult;
         public ErrorCodeInfo ErrorResult { get { return _errorResult; } set { _errorResult = value; OnPropertyChanged(); OnPropertyChanged("CanFixError"); OnPropertyChanged("ErrorFixText"); OnPropertyChanged("IsErrorFixRisky"); OnPropertyChanged("IsErrorFixSafe"); } }
-        public bool CanFixError { get { return ErrorResult != null && ErrorResult.RecommendedPreset != FixPresetId.None; } }
-        public string ErrorFixText { get { return CanFixError ? FixPresetCatalog.Get(ErrorResult.RecommendedPreset).ButtonText : string.Empty; } }
+        public bool CanFixError { get { return ErrorResult != null && ErrorResult.FixText.Length > 0; } }
+        public string ErrorFixText { get { return CanFixError ? ErrorResult.FixText : string.Empty; } }
         public bool IsErrorFixRisky { get { return CanFixError && FixPresetCatalog.Get(ErrorResult.RecommendedPreset).WeakensSecurity; } }
         public bool IsErrorFixSafe { get { return CanFixError && !IsErrorFixRisky; } }
         private string _errorSearchText;
@@ -354,7 +354,21 @@ namespace NKOnePrinter.App.ViewModels
             SendTestPrintTraceCommand = new RelayCommand(async () => await SendTestPrintAndTraceAsync());
             FixErrorCodeCommand = new RelayCommand(() =>
             {
-                if (CanFixError) ConfirmAndApplyPreset(ErrorResult.RecommendedPreset);
+                if (!CanFixError) return;
+                switch (ErrorResult.Guide)
+                {
+                    case ErrorGuide.AddViaLocalPort:
+                        SelectedAddMode = (int)AddMode.Manual;
+                        SelectedManualKind = (int)ManualKind.LocalPort;
+                        Open(ClientTab.AddPrinter);
+                        break;
+                    case ErrorGuide.InstallDriver:
+                        Open(QueueTab.Driver);
+                        break;
+                    default:
+                        ConfirmAndApplyPreset(ErrorResult.RecommendedPreset);
+                        break;
+                }
             });
 
             RefreshRegistryCommand = new RelayCommand(RefreshRegistry);
