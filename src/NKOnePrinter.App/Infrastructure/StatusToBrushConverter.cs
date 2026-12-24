@@ -62,37 +62,6 @@ namespace NKOnePrinter.App.Infrastructure
         }
     }
 
-    public class StuckBoolToLabelConverter : IValueConverter
-    {
-        public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
-        {
-            if (value is bool && (bool)value)
-                return "TREO (Size=0)";
-            return "Bình thường";
-        }
-
-        public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
-        {
-            throw new NotSupportedException();
-        }
-    }
-
-    public class StuckBoolToBrushConverter : IValueConverter
-    {
-        private static readonly Brush StuckBrush = new SolidColorBrush(Color.FromRgb(220, 38, 38));
-        private static readonly Brush NormalBrush = new SolidColorBrush(Color.FromRgb(22, 163, 74));
-
-        public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
-        {
-            return (value is bool && (bool)value) ? StuckBrush : NormalBrush;
-        }
-
-        public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
-        {
-            throw new NotSupportedException();
-        }
-    }
-
     public class BoolToVisibilityConverter : IValueConverter
     {
         public object Convert(object value, Type targetType, object parameter, CultureInfo culture)

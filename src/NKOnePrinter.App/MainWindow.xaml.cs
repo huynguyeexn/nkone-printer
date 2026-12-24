@@ -20,8 +20,6 @@ namespace NKOnePrinter.App
             _viewModel = new MainViewModel();
             _viewModel.RequestShutdownForUpdate += ForceExitApplication;
             _viewModel.TrayAlert += ShowTrayAlert;
-            _viewModel.ConnectionFinished += () => ConnectPasswordBox.Clear();
-            _viewModel.ShareUserCreated += () => NewSharePasswordBox.Clear();
             DataContext = _viewModel;
             InitializeSystemTray();
 
@@ -54,7 +52,7 @@ namespace NKOnePrinter.App
             openItem.Click += (s, e) => RestoreFromTray();
             menu.Items.Add(openItem);
 
-            var restartSpoolerItem = new Forms.ToolStripMenuItem("Restart Print Spooler")
+            var restartSpoolerItem = new Forms.ToolStripMenuItem("Khởi động lại dịch vụ in")
             {
                 ToolTipText = "Khởi động lại dịch vụ in của Windows. Lệnh đang in có thể bị gián đoạn."
             };
@@ -146,30 +144,6 @@ namespace NKOnePrinter.App
             if (_viewModel != null)
             {
                 _viewModel.Dispose();
-            }
-        }
-
-        private void CredPasswordBox_PasswordChanged(object sender, RoutedEventArgs e)
-        {
-            if (_viewModel != null)
-            {
-                _viewModel.CredPassword = CredPasswordBox.Password;
-            }
-        }
-
-        private void ConnectPasswordBox_PasswordChanged(object sender, RoutedEventArgs e)
-        {
-            if (_viewModel != null)
-            {
-                _viewModel.ConnectPassword = ConnectPasswordBox.Password;
-            }
-        }
-
-        private void NewSharePasswordBox_PasswordChanged(object sender, RoutedEventArgs e)
-        {
-            if (_viewModel != null)
-            {
-                _viewModel.NewSharePassword = NewSharePasswordBox.Password;
             }
         }
 

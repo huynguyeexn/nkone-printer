@@ -50,6 +50,8 @@ namespace NKOnePrinter.Core.Services
                 case ShareFix.SetNetworkPrivate: return NetworkCategoryService.SetPrivate();
                 case ShareFix.EnableDiscovery: return _lanSharing.FixWorkgroupVisibility();
                 case ShareFix.OpenFirewall: return OpenFirewall();
+                case ShareFix.DisableUsbSuspend: return HostSetupService.DisableUsbSelectiveSuspend();
+                case ShareFix.RepairSpoolFolder: return SpoolFolderService.Repair();
                 case ShareFix.ApplyPreset: return _audit.ApplyPreset(preset);
                 case ShareFix.DisableSleep:
                     var run = ProcessRunner.RunSync("powercfg.exe", "/change standby-timeout-ac 0", 10000);

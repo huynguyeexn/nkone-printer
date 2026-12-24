@@ -34,6 +34,10 @@ namespace NKOnePrinter.Tests
             public List<SharedPrinterInfo> ListSharedPrinters() { return Printers; }
             public bool? IsPasswordRequired() { return PasswordRequired; }
             public uint? GetSleepTimeout() { return Sleep; }
+            public bool? UsbSuspend = false;
+            public bool? SpoolWritable = true;
+            public bool? IsUsbSuspendOn() { return UsbSuspend; }
+            public bool? IsSpoolFolderWritable() { return SpoolWritable; }
             public bool IsPrintEnvironmentIntact() { return true; }
         }
 
@@ -84,6 +88,8 @@ namespace NKOnePrinter.Tests
             Assert.Equal(new[] { ShareFix.OpenPrinters }, Broken(Host(new FakePc { Printers = new List<SharedPrinterInfo>() })));
             Assert.Equal(new[] { ShareFix.OpenFirewall }, Broken(Host(new FakePc { Rules = { Rule("445", null, allow: false) } })));
             Assert.Equal(new[] { ShareFix.ApplyPreset }, Broken(Host(new FakePc { Registry = { { "RegisterSpoolerRemoteRpcEndPoint", 2 } } })));
+            Assert.Equal(new[] { ShareFix.RepairSpoolFolder }, Broken(Host(new FakePc { SpoolWritable = false })));
+            Assert.Contains(Host(new FakePc { UsbSuspend = true }), c => c.Fix == ShareFix.DisableUsbSuspend && c.CanFixInBulk);
             Assert.Contains(Host(new FakePc { Sleep = 1800 }), c => c.Fix == ShareFix.DisableSleep && c.Finding.Contains("30 phút"));
 
             // The rules above only cover private networks.
@@ -153,6 +159,37 @@ namespace NKOnePrinter.Tests
             Assert.False(open(new[] { Rule("445", null, FirewallService.PublicProfile) }, "445"));
             Assert.False(open(new[] { Rule("445", null), Rule("*", "System", allow: false) }, "445"));
             Assert.False(open(new FirewallRuleInfo[0], "445"));
+        }
+
+        [Fact]
+        public void EveryOfferedRepair_HasAButtonText()
+        {
+            foreach (ShareFix fix in Enum.GetValues(typeof(ShareFix)))
+            {
+                var condition = new ShareCondition { Fix = fix, Preset = FixPresetId.Fix0x0000070d };
+                Assert.Equal(condition.CanFix, condition.FixText.Length > 0);
+            }
+            foreach (SymptomFix fix in Enum.GetValues(typeof(SymptomFix)))
+            {
+                var step = new SymptomStep { Fix = fix, Preset = FixPresetId.Fix0x0000070d };
+                Assert.Equal(step.CanFix, step.FixText.Length > 0);
+            }
+            foreach (FixPresetId preset in Enum.GetValues(typeof(FixPresetId)))
+            {
+                var info = FixPresetCatalog.Get(preset);
+                Assert.Equal(preset != FixPresetId.None, info.ButtonText.Length > 0 && info.Effect.Length > 0);
+            }
+        }
+
+        [Theory]
+        [InlineData("D:(A;OICI;FA;;;SY)(A;;0x2;;;BU)", true)]
+        [InlineData("D:(A;OICI;FA;;;SY)", false)]
+        [InlineData("D:(A;;0x2;;;BU)", false)]
+        public void SpoolFolder_NeedsWindowsAndOrdinaryAccounts(string sddl, bool expected)
+        {
+            var security = new DirectorySecurity();
+            security.SetSecurityDescriptorSddlForm(sddl);
+            Assert.Equal(expected, SpoolFolderService.AllowsPrinting(security));
         }
 
         [Theory]

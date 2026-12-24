@@ -18,6 +18,8 @@ namespace NKOnePrinter.Core.Models
         OpenFirewall,
         EnableDiscovery,
         DisableSleep,
+        DisableUsbSuspend,
+        RepairSpoolFolder,
         ApplyPreset,
         OpenPrinters,
         OpenPrinterSettings,
@@ -49,6 +51,38 @@ namespace NKOnePrinter.Core.Models
             }
         }
 
+        public bool CanFix { get { return Fix != ShareFix.None; } }
+
+        /// <summary>A setting that lowers security when it is turned on.</summary>
+        public bool IsRisky { get { return Need == ShareNeed.Situational && FixPresetCatalog.Get(Preset).WeakensSecurity; } }
+
+        public string FixText
+        {
+            get
+            {
+                switch (Fix)
+                {
+                    case ShareFix.StartSpooler:
+                    case ShareFix.StartServer:
+                    case ShareFix.StartWorkstation: return "Bật dịch vụ";
+                    case ShareFix.SetNetworkPrivate: return "Đổi sang Private";
+                    case ShareFix.OpenFirewall: return "Mở Firewall";
+                    case ShareFix.EnableDiscovery: return "Bật tìm máy";
+                    case ShareFix.DisableSleep: return "Tắt tự ngủ";
+                    case ShareFix.DisableUsbSuspend: return "Giữ nguồn USB";
+                    case ShareFix.RepairSpoolFolder: return "Sửa quyền";
+                    case ShareFix.ApplyPreset: return FixPresetCatalog.Get(Preset).ButtonText;
+                    case ShareFix.OpenPrinters: return "Mở danh sách máy in";
+                    case ShareFix.OpenPrinterSettings: return "Mở Settings";
+                    case ShareFix.OpenHostPage: return "Xem cài đặt";
+                    case ShareFix.OpenCredentialPage: return "Nhập tài khoản";
+                    case ShareFix.FindMovedHost: return "Tìm lại Host";
+                    case ShareFix.AddPrinter: return "Thêm máy in";
+                    default: return string.Empty;
+                }
+            }
+        }
+
         public string NeedText
         {
             get { return Need == ShareNeed.Required ? "Bắt buộc" : Need == ShareNeed.Recommended ? "Nên có" : "Tùy trường hợp"; }
@@ -59,7 +93,7 @@ namespace NKOnePrinter.Core.Models
             get
             {
                 return Status == CheckStatus.Ok ? "✓ Đạt" : Status == CheckStatus.Error ? "✕ Chưa đạt"
-                    : Status == CheckStatus.Warning ? "⚠ Nên sửa" : "– Đang tắt";
+                    : Status == CheckStatus.Warning ? "⚠ Nên sửa" : "– Tùy chọn";
             }
         }
     }

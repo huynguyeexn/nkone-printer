@@ -48,7 +48,7 @@ namespace NKOnePrinter.Core.Services
                 case LocalAccountNative.NERR_Success:
                     string warning = DenySignInAtPc(name);
                     return OperationResult.Ok(
-                        string.Format("Đã tạo tài khoản {0}. Trên máy trạm, mở mục 5 và lưu Credential: máy chủ {1}, tài khoản {1}\\{0}.", name, machine),
+                        string.Format("Đã tạo tài khoản {0}. Trên máy trạm, mở \"Máy này cần in\", tab \"Tài khoản đã lưu\" và nhập: máy chủ {1}, tài khoản {1}\\{0}.", name, machine),
                         warning ?? "Tài khoản chỉ dùng qua mạng: không đăng nhập được tại máy này và không có quyền quản trị.");
                 case LocalAccountNative.NERR_UserExists:
                     return OperationResult.Fail("Tài khoản " + name + " đã tồn tại. App không đổi tài khoản có sẵn, hãy chọn tên khác.", rc);

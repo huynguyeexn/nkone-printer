@@ -73,6 +73,14 @@ namespace NKOnePrinter.Core.Services
         public bool? IsPasswordRequired() { return _lanSharing.IsPasswordRequired(); }
         public uint? GetSleepTimeout() { return PowerNative.GetSleepTimeout(); }
 
+        public bool? IsUsbSuspendOn()
+        {
+            uint? value = PowerNative.GetUsbSuspend();
+            return value == null ? (bool?)null : value != 0;
+        }
+
+        public bool? IsSpoolFolderWritable() { return SpoolFolderService.IsWritable(); }
+
         public List<SharedPrinterInfo> ListSharedPrinters()
         {
             int err;

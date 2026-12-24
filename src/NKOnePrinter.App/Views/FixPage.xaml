@@ -1,0 +1,124 @@
+<UserControl x:Class="NKOnePrinter.App.Views.FixPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:NKOnePrinter.App.Controls"
+             xmlns:vm="clr-namespace:NKOnePrinter.App.ViewModels">
+    <DockPanel>
+        <TextBlock DockPanel.Dock="Top" Text="Sửa lỗi in" Style="{StaticResource PageTitle}" />
+        <TextBlock DockPanel.Dock="Top" Text="Tìm nguyên nhân vì sao không in được. Các bước kiểm tra chỉ đọc, chưa sửa gì." Style="{StaticResource PageHint}" />
+        <TabControl Style="{StaticResource PageTabs}" SelectedIndex="{Binding SelectedFixTab}">
+            <TabItem Header="Theo triệu chứng">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+                    <StackPanel Margin="0,14,10,10">
+                        <DockPanel Margin="0,0,0,12">
+                            <TextBlock Text="Máy in đang lỗi:" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,10,0" />
+                            <ComboBox IsEditable="True" IsTextSearchEnabled="True" ItemsSource="{Binding AvailablePrinterPaths}"
+                                      Text="{Binding TargetUncPath, UpdateSourceTrigger=PropertyChanged}"
+                                      ToolTip="Chọn máy in từ danh sách hoặc nhập dạng \\TenMayHost\TenMayIn." />
+                        </DockPanel>
+                        <UniformGrid Columns="3" Margin="0,0,-10,4">
+                            <RadioButton GroupName="Symptom" Style="{StaticResource ChoiceOption}" Content="Không thấy máy in" Tag="Không tìm ra máy Host hoặc máy in share"
+                                         IsChecked="{Binding SelectedSymptom, Converter={StaticResource IntEqualsConverter}, ConverterParameter=0, Mode=OneWay}" Command="{Binding CheckSymptomCommand}" CommandParameter="PrinterNotFound"
+                                         ToolTip="Bấm để kiểm tra. Dùng khi không tìm thấy máy Host hoặc máy in share trong mạng." />
+                            <RadioButton GroupName="Symptom" Style="{StaticResource ChoiceOption}" Content="Bị hỏi mật khẩu" Tag="Windows hỏi tài khoản mãi hoặc báo từ chối"
+                                         IsChecked="{Binding SelectedSymptom, Converter={StaticResource IntEqualsConverter}, ConverterParameter=1, Mode=OneWay}" Command="{Binding CheckSymptomCommand}" CommandParameter="PasswordLoop"
+                                         ToolTip="Bấm để kiểm tra. Dùng khi Windows cứ hỏi tài khoản hoặc báo từ chối truy cập." />
+                            <RadioButton GroupName="Symptom" Style="{StaticResource ChoiceOption}" Content="In không ra giấy" Tag="Đã có máy in, bấm in mà không ra"
+                                         IsChecked="{Binding SelectedSymptom, Converter={StaticResource IntEqualsConverter}, ConverterParameter=2, Mode=OneWay}" Command="{Binding CheckSymptomCommand}" CommandParameter="NotPrinting"
+                                         ToolTip="Bấm để kiểm tra. Dùng khi đã có máy in nhưng bấm in mà không ra." />
+                        </UniformGrid>
+                        <TextBlock Text="{Binding SymptomSummary}" Style="{StaticResource SectionTitle}" Margin="0,4,0,2" />
+                        <ItemsControl ItemsSource="{Binding SymptomCauses}" Focusable="False">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <c:InfoRow State="{Binding Status, Converter={StaticResource StatusToLabelConverter}}" StateBrush="{Binding Status, Converter={StaticResource StatusToBrushConverter}}"
+                                               Title="{Binding Title}" Detail="{Binding Finding}" Note="{Binding Advice}">
+                                        <StackPanel>
+                                            <TextBlock Text="Sửa trên máy Host" Foreground="{StaticResource WarningTextBrush}" FontWeight="SemiBold" Visibility="{Binding FixOnHost, Converter={StaticResource BoolToVisibilityConverter}}" />
+                                            <Button Content="{Binding FixText}" Style="{StaticResource SecondaryButton}" Command="{Binding DataContext.FixSymptomCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" Visibility="{Binding CanFix, Converter={StaticResource BoolToVisibilityConverter}}"
+                                                    ToolTip="Sửa bước này rồi kiểm tra lại, hoặc mở đúng chỗ để sửa. App hỏi trước khi đổi cài đặt." />
+                                        </StackPanel>
+                                    </c:InfoRow>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <Expander Visibility="{Binding SymptomPassed.Count, Converter={StaticResource PresenceToVisibilityConverter}}">
+                            <Expander.Header>
+                                <TextBlock Text="{Binding SymptomPassedText}" ToolTip="Xem các bước đã kiểm tra và không có lỗi." />
+                            </Expander.Header>
+                            <StackPanel Style="{StaticResource ExpanderBody}">
+                                <ItemsControl ItemsSource="{Binding SymptomPassed}" Focusable="False">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <c:InfoRow State="{Binding Status, Converter={StaticResource StatusToLabelConverter}}" StateBrush="{Binding Status, Converter={StaticResource StatusToBrushConverter}}" Title="{Binding Title}" Detail="{Binding Finding}" />
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Expander>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <TabItem Header="Kiểm tra 7 tầng">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+                    <StackPanel Margin="0,14,10,10">
+                        <DockPanel Margin="0,0,0,12">
+                            <TextBlock Text="Máy in cần kiểm tra:" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,10,0" />
+                            <ComboBox IsEditable="True" IsTextSearchEnabled="True" ItemsSource="{Binding AvailablePrinterPaths}"
+                                      Text="{Binding TargetUncPath, UpdateSourceTrigger=PropertyChanged}"
+                                      ToolTip="Chọn máy in từ danh sách hoặc nhập dạng \\TenMayHost\TenMayIn." />
+                        </DockPanel>
+                        <DockPanel Margin="0,0,0,6">
+                            <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="12,0,0,0">
+                                <Button Content="In trang thử" Style="{StaticResource SecondaryButton}" Command="{Binding SendTestPrintTraceCommand}" Margin="0,0,8,0"
+                                        ToolTip="In một trang thử tới máy in ở ô phía trên, rồi theo dõi lệnh in vài giây để phát hiện lệnh bị kẹt (Size = 0)." />
+                                <Button Content="Chạy kiểm tra" Style="{StaticResource PrimaryButton}" Command="{Binding RunFullTraceCommand}"
+                                        ToolTip="Kiểm tra lần lượt 7 tầng. Chỉ đọc, không thay đổi gì." />
+                            </StackPanel>
+                            <TextBlock Text="Dành cho kỹ thuật. Kiểm tra lần lượt Registry, dịch vụ in, tên máy, cổng mạng, đăng nhập, kết nối máy in và driver." Style="{StaticResource PageHint}" />
+                        </DockPanel>
+                        <ItemsControl ItemsSource="{Binding TraceSteps}" Focusable="False">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <c:InfoRow State="{Binding Status, Converter={StaticResource StatusToLabelConverter}}" StateBrush="{Binding Status, Converter={StaticResource StatusToBrushConverter}}"
+                                               Title="{Binding LayerName}" Detail="{Binding Summary}" Note="{Binding Details}">
+                                        <StackPanel MaxWidth="260">
+                                            <TextBlock Text="{Binding ErrorCodeHex}" FontWeight="SemiBold" HorizontalAlignment="Right" />
+                                            <TextBlock Text="{Binding RecommendationText}" TextWrapping="Wrap" FontSize="12" Margin="0,2,0,4" Visibility="{Binding RecommendationText, Converter={StaticResource PresenceToVisibilityConverter}}" />
+                                            <Button Content="{Binding FixText}" Style="{StaticResource SecondaryButton}" Command="{Binding DataContext.ApplyPresetCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding RecommendedFix}" HorizontalAlignment="Right" Visibility="{Binding CanFix, Converter={StaticResource BoolToVisibilityConverter}}"
+                                                    ToolTip="Áp dụng bản sửa được đề xuất cho lỗi này. App nói rõ thay đổi gì, hỏi trước và tự backup Registry." />
+                                        </StackPanel>
+                                    </c:InfoRow>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <TabItem Header="Tra mã lỗi">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+                    <StackPanel Margin="0,14,10,10">
+                        <TextBlock Text="Nhập mã lỗi Windows báo, ví dụ 0x0000011b, 0x00000709 hoặc 24H2." Style="{StaticResource PageHint}" />
+                        <DockPanel Margin="0,0,0,10">
+                            <Button Content="Tra" Style="{StaticResource PrimaryButton}" Command="{Binding SearchErrorCodeCommand}" DockPanel.Dock="Right" Margin="8,0,0,0"
+                                    ToolTip="Tra mã lỗi vừa nhập: xem nguyên nhân và cách sửa." />
+                            <TextBox Text="{Binding ErrorSearchQuery, UpdateSourceTrigger=PropertyChanged}" ToolTip="Nhập mã lỗi rồi nhấn Enter.">
+                                <TextBox.InputBindings>
+                                    <KeyBinding Key="Return" Command="{Binding SearchErrorCodeCommand}" />
+                                </TextBox.InputBindings>
+                            </TextBox>
+                        </DockPanel>
+                        <TextBlock Text="{Binding ErrorSearchText}" TextWrapping="Wrap" />
+                        <c:InfoRow State="{Binding ErrorResult.HexCode}" Title="{Binding ErrorResult.SummaryVi}" Detail="{Binding ErrorResult.RootCauseVi}" Note="{Binding ErrorResult.Name}"
+                                   Visibility="{Binding ErrorResult, Converter={StaticResource PresenceToVisibilityConverter}}">
+                            <Button Content="{Binding ErrorFixText}" Style="{StaticResource SecondaryButton}" Command="{Binding FixErrorCodeCommand}" Visibility="{Binding CanFixError, Converter={StaticResource BoolToVisibilityConverter}}"
+                                    ToolTip="Áp dụng bản sửa cho mã lỗi này trên máy này. App nói rõ thay đổi gì, hỏi trước và tự backup Registry." />
+                        </c:InfoRow>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+        </TabControl>
+    </DockPanel>
+</UserControl>

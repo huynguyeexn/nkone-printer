@@ -100,6 +100,31 @@ namespace NKOnePrinter.Core.Models
         public FixPresetId Preset { get; set; }
         public string PrinterName { get; set; }
 
+        public bool CanFix { get { return Fix != SymptomFix.None; } }
+
+        public string FixText
+        {
+            get
+            {
+                switch (Fix)
+                {
+                    case SymptomFix.StartSpooler: return "Bật dịch vụ in";
+                    case SymptomFix.FixWorkgroup: return "Bật dịch vụ tìm máy";
+                    case SymptomFix.EnterCredential: return "Nhập tài khoản";
+                    case SymptomFix.DisconnectSession: return "Ngắt phiên cũ";
+                    case SymptomFix.ApplyPreset: return FixPresetCatalog.Get(Preset).ButtonText;
+                    case SymptomFix.ConnectPrinter: return "Thêm máy in";
+                    case SymptomFix.ResumePrinter: return "Cho in tiếp";
+                    case SymptomFix.SetPrinterOnline: return "Tắt chế độ Offline";
+                    case SymptomFix.ClearPrinterJobs: return "Xóa hàng đợi";
+                    case SymptomFix.FindMovedHost: return "Tìm lại Host";
+                    case SymptomFix.PrintTestPage: return "In trang thử";
+                    case SymptomFix.OpenDriverPage: return "Mở phần Driver";
+                    default: return string.Empty;
+                }
+            }
+        }
+
         public string FixLocation
         {
             get

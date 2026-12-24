@@ -199,7 +199,7 @@ namespace NKOnePrinter.Core.Models
                     HexCode = "0x00000569",
                     Name = "ERROR_LOGON_TYPE_NOT_GRANTED",
                     SummaryVi = "Tài khoản không được phép đăng nhập qua mạng",
-                    RootCauseVi = "Chính sách trên Host chặn tài khoản này vào từ mạng. Hãy dùng tài khoản share tạo ở mục 3 trên Host.",
+                    RootCauseVi = "Chính sách trên Host chặn tài khoản này vào từ mạng. Trên Host, mở \"Máy này share máy in\", tab \"Tài khoản share\" và tạo một tài khoản để dùng.",
                     RecommendedPreset = FixPresetId.None
                 }
             },
@@ -221,7 +221,7 @@ namespace NKOnePrinter.Core.Models
                     HexCode = "0x00000775",
                     Name = "ERROR_ACCOUNT_LOCKED_OUT",
                     SummaryVi = "Tài khoản trên Host đang bị khóa do nhập sai mật khẩu nhiều lần",
-                    RootCauseVi = "Hãy bấm \"Mở khóa\" ở mục 3 trên Host, rồi lưu lại mật khẩu đúng ở máy này.",
+                    RootCauseVi = "Trên Host, mở \"Máy này share máy in\", tab \"Tài khoản share\" và bấm \"Mở khóa ngay\", rồi lưu lại mật khẩu đúng ở máy này.",
                     RecommendedPreset = FixPresetId.None
                 }
             }
@@ -255,7 +255,7 @@ namespace NKOnePrinter.Core.Models
                 HexCode = string.Format("0x{0:X8}", normalized),
                 Name = "WIN32_ERROR",
                 SummaryVi = string.Format("Mã lỗi hệ thống Windows 0x{0:X8} ({1})", normalized, normalized),
-                RootCauseVi = "Kiểm tra chi tiết trong Event Log (Microsoft-Windows-PrintService/Operational) hoặc chạy Trace toàn diện.",
+                RootCauseVi = "Kiểm tra chi tiết trong Event Log (Microsoft-Windows-PrintService/Operational) hoặc chạy \"Kiểm tra 7 tầng\".",
                 RecommendedPreset = FixPresetId.None
             };
         }

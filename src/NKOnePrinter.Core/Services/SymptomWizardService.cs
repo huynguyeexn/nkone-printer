@@ -169,14 +169,14 @@ namespace NKOnePrinter.Core.Services
             {
                 bool isIp = HostRelocationService.IsIpv4(host);
                 var step = Error(title, "Host không trả lời ở cổng 445 (chia sẻ máy in).",
-                    "Kiểm tra Host đang bật. Nếu Host đang bật, chạy Host Auto-Setup ở mục 3 trên Host để mở firewall."
+                    "Kiểm tra Host đang bật. Nếu Host đang bật, mở app trên máy đó, vào \"Máy này share máy in\", tab \"Điều kiện\" và mở Firewall."
                     + (isIp ? " Nếu Host đã đổi IP, dùng \"Tìm lại Host\"." : string.Empty),
                     isIp ? SymptomFix.FindMovedHost : SymptomFix.None);
                 step.FixOnHost = !isIp;
                 return step;
             }
             if (!_probe.IsPortOpen(host, 135))
-                return OnHost(Warning(title, "Vào được cổng 445 nhưng cổng 135 (RPC) bị chặn.", "Nếu các bước sau báo lỗi, chạy Host Auto-Setup ở mục 3 trên Host."));
+                return OnHost(Warning(title, "Vào được cổng 445 nhưng cổng 135 (RPC) bị chặn.", "Nếu các bước sau báo lỗi, mở app trên Host, vào \"Máy này share máy in\", tab \"Điều kiện\" và mở Firewall."));
             return Ok(title, "Host đang bật và mở các cổng cần thiết.");
         }
 
@@ -212,7 +212,7 @@ namespace NKOnePrinter.Core.Services
 
             bool installed = _probe.ListPrinters().Any(p => target.Equals(p.Name, StringComparison.OrdinalIgnoreCase) || target.Equals(p.PortName, StringComparison.OrdinalIgnoreCase));
             yield return installed
-                ? Ok("Máy in trên máy này", "Máy in đã được thêm và mở được. Nếu vẫn không in ra, chọn \"In không ra\".")
+                ? Ok("Máy in trên máy này", "Máy in đã được thêm và mở được. Nếu vẫn không in ra, chọn \"In không ra giấy\".")
                 : Error("Máy in trên máy này", "Mọi thứ ổn nhưng máy in chưa được thêm vào máy này.", "Thêm máy in vào máy này.", SymptomFix.ConnectPrinter);
         }
 
@@ -229,7 +229,7 @@ namespace NKOnePrinter.Core.Services
             {
                 if ((code == 1326 || code == 86) && saved && _probe.CountDuplicateSidEvents() > 0)
                     yield return OnHost(Warning("Trùng SID", "Nhật ký Windows có dấu hiệu hai máy trùng SID, thường do ghost Windows.",
-                        "Nếu mật khẩu chắc chắn đúng, dùng \"Đối chiếu P2P\" ở mục 3 để so SID của hai máy."));
+                        "Nếu mật khẩu chắc chắn đúng, mở \"Nâng cao\", tab \"So sánh hai máy\" để so SID của hai máy."));
                 yield return DescribeAccessError(title, code);
                 yield break;
             }
@@ -282,7 +282,7 @@ namespace NKOnePrinter.Core.Services
             // Class drivers of connected printers are not always listed locally, so a gap is only a hint there.
             yield return hasDriver || printer.IsNetwork
                 ? Ok("Driver", "Driver \"" + printer.DriverName + "\" đã cài.")
-                : Error("Driver", "Không tìm thấy driver \"" + printer.DriverName + "\".", "Cài lại driver ở mục 6.", SymptomFix.OpenDriverPage);
+                : Error("Driver", "Không tìm thấy driver \"" + printer.DriverName + "\".", "Cài lại driver ở \"Hàng đợi và driver\", tab \"Driver\".", SymptomFix.OpenDriverPage);
 
             var stuck = _probe.ListJobs(printer.Name).Where(j => j.IsSuspectedStuck).ToList();
             if (stuck.Count > 0)
@@ -341,7 +341,7 @@ namespace NKOnePrinter.Core.Services
                         {
                             step.Fix = SymptomFix.None;
                             step.FixOnHost = true;
-                            step.Advice = "Bấm \"Fix 0x0000011b\" ở mục 4 trên máy Host.";
+                            step.Advice = "Trên Host, mở \"Máy này share máy in\", tab \"Điều kiện\" và bật \"Cho phép máy trạm cũ (0x0000011b)\".";
                         }
                     }
                     break;

@@ -23,6 +23,10 @@ namespace NKOnePrinter.Core.Services
         /// <summary>False when Guest may connect, null when unknown.</summary>
         bool? IsPasswordRequired();
         uint? GetSleepTimeout();
+        /// <summary>Null when the power plan could not be read.</summary>
+        bool? IsUsbSuspendOn();
+        /// <summary>False when Windows or ordinary accounts cannot write print jobs, null when unknown.</summary>
+        bool? IsSpoolFolderWritable();
         /// <summary>True when the Local Port monitor and the x64 print environment are registered.</summary>
         bool IsPrintEnvironmentIntact();
     }
@@ -65,6 +69,7 @@ namespace NKOnePrinter.Core.Services
                 () => One(Service("Dịch vụ in (Print Spooler)", "Spooler", ShareFix.StartSpooler)),
                 () => One(Service("Dịch vụ chia sẻ (Server)", "LanmanServer", ShareFix.StartServer)),
                 () => One(CheckPrintEnvironment()),
+                () => One(CheckSpoolFolder()),
                 CheckSharedPrinters,
                 () => One(CheckNetworkCategory()),
                 CheckFirewall,
@@ -74,6 +79,7 @@ namespace NKOnePrinter.Core.Services
                 () => One(CheckProtectedPrint()),
                 () => One(CheckDiscovery()),
                 () => One(CheckSleep()),
+                () => One(CheckUsbSuspend()),
                 CheckRpcListener,
                 () => One(CheckRpcPrivacy())
             });
@@ -147,12 +153,12 @@ namespace NKOnePrinter.Core.Services
             if (required == null) return Situational(title, "Không đọc được cấu hình yêu cầu mật khẩu.", "Xem Password protected sharing trong Advanced sharing settings.", ShareFix.OpenHostPage);
             if (required == true)
                 return Met(title, "Phải có tài khoản và mật khẩu (nên giữ như vậy).",
-                    "Tạo một tài khoản share có mật khẩu ở mục 3, rồi nhập tài khoản đó trên máy trạm. Windows không cho tài khoản có mật khẩu trống vào qua mạng.", ShareFix.OpenHostPage);
+                    "Tạo một tài khoản share có mật khẩu ở tab \"Tài khoản share\", rồi nhập tài khoản đó trên máy trạm. Windows không cho tài khoản có mật khẩu trống vào qua mạng.", ShareFix.OpenHostPage);
             return SigningRequired(KeyLanmanServer, inbound: true)
                 ? Missing(title, "Đã tắt yêu cầu mật khẩu, nhưng Windows bắt buộc SMB Signing nên Guest vẫn không vào được.",
-                    "Bật lại yêu cầu mật khẩu ở mục 3 và dùng tài khoản share.", ShareFix.OpenHostPage)
+                    "Bật lại yêu cầu mật khẩu ở tab \"Tài khoản share\" và dùng tài khoản share.", ShareFix.OpenHostPage)
                 : Advised(title, "Ai cùng mạng cũng vào được mà không cần mật khẩu.",
-                    "Nên bật lại yêu cầu mật khẩu ở mục 3 và dùng tài khoản share. Windows 11 mặc định chặn kiểu vào không mật khẩu.", ShareFix.OpenHostPage);
+                    "Nên bật lại yêu cầu mật khẩu ở tab \"Tài khoản share\" và dùng tài khoản share. Windows 11 mặc định chặn kiểu vào không mật khẩu.", ShareFix.OpenHostPage);
         }
 
         private ShareCondition CheckSleep()
@@ -164,6 +170,26 @@ namespace NKOnePrinter.Core.Services
                 : Met(title, seconds == 0 ? "Máy không tự ngủ khi cắm điện." : "Máy không có chế độ tự ngủ.", "Host phải bật thì máy trạm mới in được.");
         }
 
+        private ShareCondition CheckUsbSuspend()
+        {
+            const string title = "Cổng USB không tự tắt nguồn";
+            const string advice = "Tắt USB Selective Suspend để máy in cắm USB không mất kết nối khi máy để lâu.";
+            bool? on = _pc.IsUsbSuspendOn();
+            return on == true
+                ? Advised(title, "Windows được phép tắt nguồn cổng USB khi máy để lâu.", advice, ShareFix.DisableUsbSuspend)
+                : Met(title, on == false ? "Cổng USB luôn có nguồn." : "Máy không có cài đặt này.", advice, ShareFix.None, ShareNeed.Recommended);
+        }
+
+        private ShareCondition CheckSpoolFolder()
+        {
+            const string title = "Quyền thư mục lệnh in";
+            const string advice = @"Windows giữ lệnh in trong System32\spool\PRINTERS. Dịch vụ in và người dùng phải ghi được vào đó.";
+            bool? writable = _pc.IsSpoolFolderWritable();
+            return writable == false
+                ? Missing(title, "Thiếu quyền ghi nên lệnh in từ máy trạm có thể bị mất.", advice, ShareFix.RepairSpoolFolder)
+                : Met(title, writable == true ? "Đủ quyền ghi." : "Không đọc được quyền của thư mục này.", advice);
+        }
+
         private IEnumerable<ShareCondition> CheckRpcListener()
         {
             // Older Windows always answers both ways.
@@ -171,7 +197,7 @@ namespace NKOnePrinter.Core.Services
             const string title = "Nhận lệnh in qua Named Pipes";
             int? protocols = _pc.ReadRegistry(RegistryAuditService.KeyPolicyRpc, "RpcProtocols");
             yield return protocols == 7
-                ? Met(title, "Đang nhận cả TCP và Named Pipes.", "Tắt được bằng Rollback ở mục 4 khi mọi máy trạm đã là Windows 11.", ShareFix.None, ShareNeed.Situational)
+                ? Met(title, "Đang nhận cả TCP và Named Pipes.", "Khi mọi máy trạm đã là Windows 11, có thể hoàn tác ở \"Nâng cao\", tab \"Registry\".", ShareFix.None, ShareNeed.Situational)
                 : Preset(Situational(title, "Chỉ nhận qua TCP (mặc định của Windows 11 từ 22H2).",
                     "Chỉ bật khi máy trạm báo 0x00000709 hoặc 0x0000011b, thường là Windows 7, 8.1 hoặc 10 cũ.", ShareFix.ApplyPreset), FixPresetId.ListenRpcNamedPipes);
         }
@@ -180,7 +206,7 @@ namespace NKOnePrinter.Core.Services
         {
             const string title = "Cho phép máy trạm cũ (0x0000011b)";
             return _pc.ReadRegistry(RegistryAuditService.KeyControlPrint, "RpcAuthnLevelPrivacyEnabled") == 0
-                ? Met(title, "Đang cho phép.", "Khi mọi máy trạm đã cập nhật Windows, nên hoàn tác bằng Rollback ở mục 4.", ShareFix.None, ShareNeed.Situational)
+                ? Met(title, "Đang cho phép.", "Khi mọi máy trạm đã cập nhật Windows, nên hoàn tác ở \"Nâng cao\", tab \"Registry\".", ShareFix.None, ShareNeed.Situational)
                 : Preset(Situational(title, "Windows đang yêu cầu mã hóa RPC (mặc định, an toàn).",
                     "Chỉ bật khi máy trạm báo 0x0000011b và không cập nhật Windows được. Bật mục này làm máy kém an toàn hơn.", ShareFix.ApplyPreset), FixPresetId.Fix0x0000011b);
         }
@@ -235,7 +261,7 @@ namespace NKOnePrinter.Core.Services
 
             if (!_lan.IsPortOpen(host, 445))
             {
-                found.Add(Missing("Vào được Host (TCP 445)", "Host không trả lời.", "Kiểm tra Host đang bật, rồi chạy \"Kiểm tra máy Host\" trên máy đó.",
+                found.Add(Missing("Vào được Host (TCP 445)", "Host không trả lời.", "Kiểm tra Host đang bật, rồi trên máy đó mở \"Máy này share máy in\" và bấm \"Kiểm tra\".",
                     isIp ? ShareFix.FindMovedHost : ShareFix.None));
                 return found;
             }
@@ -250,12 +276,12 @@ namespace NKOnePrinter.Core.Services
                 var info = ErrorCodeCatalog.Lookup(login);
                 found.Add(Missing("Đăng nhập vào Host", info.SummaryVi + " (" + info.HexCode + ").",
                     login == GuestBlocked
-                        ? "Host không yêu cầu mật khẩu nhưng máy này chặn kiểu đó. Nên tạo tài khoản share trên Host rồi nhập ở mục 5."
-                        : "Lưu đúng tài khoản và mật khẩu của máy Host ở mục 5.", ShareFix.OpenCredentialPage));
+                        ? "Host không yêu cầu mật khẩu nhưng máy này chặn kiểu đó. Nên tạo tài khoản share trên Host rồi nhập ở tab \"Tài khoản đã lưu\"."
+                        : "Lưu đúng tài khoản và mật khẩu của máy Host ở tab \"Tài khoản đã lưu\".", ShareFix.OpenCredentialPage));
                 return found;
             }
             found.Add(Met("Đăng nhập vào Host", _lan.HasSavedCredential(host) ? "Vào được bằng tài khoản đã lưu." : "Vào được bằng tài khoản Windows hiện tại.",
-                "Lưu tài khoản share ở mục 5 để Windows không hỏi lại."));
+                "Lưu tài khoản share ở tab \"Tài khoản đã lưu\" để Windows không hỏi lại."));
 
             if (share.Length == 0) return found;
             int open = _lan.OpenPrinter(target);
@@ -267,7 +293,7 @@ namespace NKOnePrinter.Core.Services
             }
             bool added = _lan.ListPrinters().Any(p => target.Equals(p.Name, StringComparison.OrdinalIgnoreCase) || target.Equals(p.PortName, StringComparison.OrdinalIgnoreCase));
             found.Add(added
-                ? Met("Mở được máy in share", "Mở được và đã thêm vào máy này.", "Có thể in thử ở trang Trace.")
+                ? Met("Mở được máy in share", "Mở được và đã thêm vào máy này.", "Có thể in thử ở \"Sửa lỗi in\", tab \"Kiểm tra 7 tầng\".")
                 : Advised("Mở được máy in share", "Mở được nhưng chưa thêm vào máy này.", "Thêm máy in để dùng.", ShareFix.AddPrinter));
             return found;
         }
@@ -277,14 +303,14 @@ namespace NKOnePrinter.Core.Services
             const string title = "Gửi lệnh in qua RPC";
             return _pc.ReadRegistry(RegistryAuditService.KeyPolicyRpc, "RpcUseNamedPipeProtocol") == 1
                 ? Preset(Advised(title, "Đang ép dùng Named Pipes.", "Host Windows 11 từ 22H2 phải bật \"Nhận lệnh in qua Named Pipes\" mới dùng được. Nếu Host không bật, trả về mặc định.", ShareFix.ApplyPreset, ShareNeed.Situational), FixPresetId.Fix0x00000709RestoreDefault)
-                : Met(title, "Đang dùng mặc định của Windows.", "Chỉ đổi sang Named Pipes (Fix 0x00000709 ở mục 4) khi thêm máy in báo lỗi này.", ShareFix.None, ShareNeed.Situational);
+                : Met(title, "Đang dùng mặc định của Windows.", "Chỉ đổi sang Named Pipes (\"Nâng cao\", tab \"Registry\") khi thêm máy in báo lỗi này.", ShareFix.None, ShareNeed.Situational);
         }
 
         private ShareCondition CheckDriverInstall()
         {
             const string title = "Người dùng thường tự lấy driver từ Host";
             return _pc.ReadRegistry(RegistryAuditService.KeyPolicyPointAndPrint, "RestrictDriverInstallationToAdministrators") == 0
-                ? Met(title, "Đang cho phép.", "Kém an toàn hơn mặc định. Cài xong máy in nên hoàn tác bằng Rollback ở mục 4.", ShareFix.None, ShareNeed.Situational)
+                ? Met(title, "Đang cho phép.", "Kém an toàn hơn mặc định. Cài xong máy in nên hoàn tác ở \"Nâng cao\", tab \"Registry\".", ShareFix.None, ShareNeed.Situational)
                 : Preset(Situational(title, "Chỉ quản trị viên được cài driver (mặc định, an toàn).",
                     "Thêm máy in bằng app này thì không cần bật. Chỉ bật khi người dùng thường tự thêm và báo 0x00000bcb.", ShareFix.ApplyPreset), FixPresetId.Fix0x00000bcb);
         }
