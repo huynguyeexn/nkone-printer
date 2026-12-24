@@ -1,0 +1,25 @@
+<UserControl x:Class="NKOnePrinter.App.Views.HomePage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:NKOnePrinter.App.Controls"
+             xmlns:vm="clr-namespace:NKOnePrinter.App.ViewModels">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+        <StackPanel Margin="0,0,10,10">
+            <TextBlock Text="Bạn muốn làm gì?" Style="{StaticResource PageTitle}" />
+            <TextBlock Text="Chọn một việc, app sẽ dẫn từng bước." Style="{StaticResource PageHint}" />
+            <Button Style="{StaticResource ChoiceButton}" Content="Máy in đang bị lỗi" Tag="Tìm nguyên nhân và sửa" Margin="0,0,0,10"
+                    Command="{Binding OpenPageCommand}" CommandParameter="{x:Static vm:AppPage.Fix}"
+                    ToolTip="Chọn điều bạn đang gặp. App tìm nguyên nhân và chỉ cách sửa từng bước." />
+            <Button Style="{StaticResource ChoiceButton}" Content="Cho máy khác in qua máy này" Tag="Máy này đang cắm máy in (Host)" Margin="0,0,0,10"
+                    Command="{Binding OpenPageCommand}" CommandParameter="{x:Static vm:AppPage.Host}"
+                    ToolTip="Kiểm tra máy này đủ điều kiện share chưa, tạo tài khoản và gửi file kết nối cho máy khác." />
+            <Button Style="{StaticResource ChoiceButton}" Content="In qua máy in của máy khác" Tag="Máy này là máy trạm" Margin="0,0,0,10"
+                    Command="{Binding OpenPageCommand}" CommandParameter="{x:Static vm:AppPage.Client}"
+                    ToolTip="Thêm máy in share hoặc máy in mạng vào máy này." />
+            <TextBlock Text="Máy này hiện giờ" Style="{StaticResource SectionTitle}" Margin="0,12,0,2" />
+            <c:InfoRow State="{Binding SpoolerHeaderHealth, Converter={StaticResource StatusToLabelConverter}}" StateBrush="{Binding SpoolerHeaderHealth, Converter={StaticResource StatusToBrushConverter}}"
+                       Title="{Binding SpoolerHeaderStatusText}" Detail="{Binding SpoolerHeaderTooltip}" />
+            <c:InfoRow State="Đang share" Title="{Binding SharedPrintersText}" />
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

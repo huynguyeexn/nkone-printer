@@ -62,7 +62,7 @@ namespace NKOnePrinter.Core.Services
         }
 
         // Home editions ship lusrmgr.msc but the snap-in refuses to run; their EditionID starts with "Core".
-        private static bool IsHomeEdition()
+        public static bool IsHomeEdition()
         {
             using (var baseKey = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64))
             using (var key = baseKey.OpenSubKey(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion", false))

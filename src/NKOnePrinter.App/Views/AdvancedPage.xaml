@@ -1,0 +1,316 @@
+<UserControl x:Class="NKOnePrinter.App.Views.AdvancedPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:NKOnePrinter.App.Controls"
+             xmlns:vm="clr-namespace:NKOnePrinter.App.ViewModels">
+    <DockPanel>
+        <TextBlock DockPanel.Dock="Top" Text="Nâng cao" Style="{StaticResource PageTitle}" />
+        <TextBlock DockPanel.Dock="Top" Text="Dành cho kỹ thuật. Các phần này cần hiểu về Windows và mạng." Style="{StaticResource PageHint}" />
+        <TabControl Style="{StaticResource PageTabs}" SelectedIndex="{Binding SelectedAdvancedTab}">
+            <TabItem Header="Registry">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+                    <StackPanel Margin="0,14,10,10">
+                        <DockPanel Margin="0,0,0,6">
+                            <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="12,0,0,0">
+                                <Button Content="Đọc lại" Style="{StaticResource SecondaryButton}" Command="{Binding RefreshRegistryCommand}"
+                                        ToolTip="Đọc lại các khóa Registry liên quan đến máy in. Không thay đổi gì." />
+                            </StackPanel>
+                            <TextBlock Text="Cài đặt liên quan đến máy in" Style="{StaticResource SectionTitle}" />
+                        </DockPanel>
+                        <TextBlock Text="Dòng &quot;Mặc định&quot; là bình thường, chỉ bật khi gặp đúng lỗi ghi ở dòng đó. App luôn backup trước khi sửa." Style="{StaticResource PageHint}" />
+                        <ItemsControl ItemsSource="{Binding RegistryChecks}" Focusable="False">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <c:InfoRow State="{Binding StateText}" StateBrush="{Binding DisplayStatus, Converter={StaticResource StatusToBrushConverter}}"
+                                               Title="{Binding Category}" Detail="{Binding Description}" Note="{Binding ActualValue, StringFormat='Hiện tại: {0}'}">
+                                        <StackPanel Visibility="{Binding CanFix, Converter={StaticResource BoolToVisibilityConverter}}">
+                                            <Button Content="{Binding FixText}" Style="{StaticResource SecondaryButton}" Command="{Binding DataContext.ApplyPresetCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding OfferedPreset}" Visibility="{Binding IsRisky, Converter={StaticResource BoolToVisibilityConverter}, ConverterParameter=Invert}"
+                                                    ToolTip="Sửa mục này hoặc mở đúng chỗ để sửa. App hỏi trước khi đổi cài đặt, rồi kiểm tra lại." />
+                                            <Button Content="{Binding FixText}" Style="{StaticResource DangerButton}" Command="{Binding DataContext.ApplyPresetCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding OfferedPreset}" Visibility="{Binding IsRisky, Converter={StaticResource BoolToVisibilityConverter}}"
+                                                    ToolTip="Cài đặt này làm máy kém an toàn hơn. App nói rõ ảnh hưởng và hỏi trước khi đổi." />
+                                        </StackPanel>
+                                    </c:InfoRow>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <Border Margin="0,18,0,0">
+                            <DockPanel Margin="0,0,0,6">
+                                <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="12,0,0,0">
+                                    <Button Content="Backup ngay" Style="{StaticResource SecondaryButton}" Command="{Binding CreateManualBackupCommand}"
+                                            ToolTip="Lưu các khóa Registry liên quan đến máy in ra file .reg trong thư mục backups cạnh app." />
+                                </StackPanel>
+                                <TextBlock Text="Bản backup" Style="{StaticResource SectionTitle}" />
+                            </DockPanel>
+                        </Border>
+                        <ItemsControl ItemsSource="{Binding Backups}" Focusable="False">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <c:InfoRow State="{Binding Timestamp, StringFormat='dd/MM/yyyy HH:mm'}" Title="{Binding Reason}" Note="{Binding FilePath}">
+                                        <Button Content="Hoàn tác về bản này" Style="{StaticResource DangerButton}" Command="{Binding DataContext.RestoreBackupCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"
+                                                ToolTip="Đưa Registry máy in về lúc tạo bản backup này, kể cả xóa giá trị mà app đã thêm sau đó. App hỏi trước khi làm." />
+                                    </c:InfoRow>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <TabItem Header="So sánh hai máy">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+                    <StackPanel Margin="0,14,10,10">
+                        <TextBlock Text="Trên máy Host: cho máy khác so sánh" Style="{StaticResource SectionTitle}" />
+                        <c:InfoRow State="{Binding HostPinDisplay, StringFormat='PIN {0}'}" Title="Mở cổng để máy trạm đọc cấu hình máy này" Detail="Máy trạm phải nhập đúng mã PIN hiện ở bên trái.">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="Cổng:" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                <TextBox Text="{Binding P2PPort}" Width="70" Margin="0,0,8,0"
+                                         ToolTip="Cổng TCP để hai máy đối chiếu với nhau. Hai máy phải dùng cùng một cổng, mặc định 19100." />
+                                <Button Content="Bật" Style="{StaticResource SecondaryButton}" Command="{Binding ToggleHostListenerCommand}" Visibility="{Binding IsHostListenerRunning, Converter={StaticResource BoolToVisibilityConverter}, ConverterParameter=Invert}"
+                                        ToolTip="Mở cổng TCP để máy trạm đối chiếu cấu hình, bảo vệ bằng mã PIN." />
+                                <Button Content="Tắt" Style="{StaticResource SecondaryButton}" Command="{Binding ToggleHostListenerCommand}" Visibility="{Binding IsHostListenerRunning, Converter={StaticResource BoolToVisibilityConverter}}"
+                                        ToolTip="Đóng cổng, máy trạm không đọc được cấu hình nữa." />
+                            </StackPanel>
+                        </c:InfoRow>
+                        <c:InfoRow State="Máy này" Title="Tên máy và SID" Detail="{Binding MachineIdentityText, Mode=OneTime}" Note="Hai máy trùng SID (do ghost Windows không Sysprep) sẽ không đăng nhập được vào nhau trên Windows 11 24H2 trở lên.">
+                            <Button Content="Sao chép" Style="{StaticResource SecondaryButton}" Command="{Binding CopyMachineIdentityCommand}"
+                                    ToolTip="Sao chép tên máy và SID vào Clipboard." />
+                        </c:InfoRow>
+                        <TextBlock Text="Trên máy trạm: so với Host" Style="{StaticResource SectionTitle}" Margin="0,18,0,6" />
+                        <Grid Margin="0,0,0,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="160" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" Margin="0,0,10,0">
+                                <TextBlock Text="Máy Host" Style="{StaticResource FieldLabel}" />
+                                <TextBox Text="{Binding P2PTargetHost, UpdateSourceTrigger=PropertyChanged}"
+                                         ToolTip="Tên hoặc địa chỉ IP của máy Host đang mở cổng." />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Margin="0,0,10,0">
+                                <TextBlock Text="Mã PIN" Style="{StaticResource FieldLabel}" />
+                                <TextBox Text="{Binding P2PTargetPin, UpdateSourceTrigger=PropertyChanged}"
+                                         ToolTip="Mã PIN 6 số đang hiện trên máy Host." />
+                            </StackPanel>
+                            <Button Content="So sánh" Style="{StaticResource PrimaryButton}" Command="{Binding ConnectP2PClientCommand}" Grid.Column="2" VerticalAlignment="Bottom"
+                                    ToolTip="Lấy cấu hình của máy Host rồi so với máy này, gồm kiến trúc Windows, firewall, máy in share và SID trùng." />
+                        </Grid>
+                        <DataGrid ItemsSource="{Binding P2PComparisons}" MaxHeight="320">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Hạng mục" Binding="{Binding Category}" Width="190">
+                                    <DataGridTextColumn.ElementStyle>
+                                        <Style TargetType="TextBlock"><Setter Property="TextWrapping" Value="Wrap" /></Style>
+                                    </DataGridTextColumn.ElementStyle>
+                                </DataGridTextColumn>
+                                <DataGridTextColumn Header="Máy này" Binding="{Binding ClientValue}" Width="130">
+                                    <DataGridTextColumn.ElementStyle>
+                                        <Style TargetType="TextBlock"><Setter Property="TextWrapping" Value="Wrap" /></Style>
+                                    </DataGridTextColumn.ElementStyle>
+                                </DataGridTextColumn>
+                                <DataGridTextColumn Header="Host" Binding="{Binding HostValue}" Width="130">
+                                    <DataGridTextColumn.ElementStyle>
+                                        <Style TargetType="TextBlock"><Setter Property="TextWrapping" Value="Wrap" /></Style>
+                                    </DataGridTextColumn.ElementStyle>
+                                </DataGridTextColumn>
+                                <DataGridTemplateColumn Header="Kết quả" Width="110">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <TextBlock Text="{Binding Status, Converter={StaticResource StatusToLabelConverter}}" FontWeight="Bold" FontSize="12"
+                                                       Foreground="{Binding Status, Converter={StaticResource StatusToBrushConverter}}" />
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTextColumn Header="Phân tích" Binding="{Binding Analysis}" Width="*">
+                                    <DataGridTextColumn.ElementStyle>
+                                        <Style TargetType="TextBlock"><Setter Property="TextWrapping" Value="Wrap" /></Style>
+                                    </DataGridTextColumn.ElementStyle>
+                                </DataGridTextColumn>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <TabItem Header="Hồ sơ công ty">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+                    <StackPanel Margin="0,14,10,10">
+                        <TextBlock Text="Cài nhiều máy in theo danh sách của công ty" Style="{StaticResource SectionTitle}" />
+                        <TextBlock Text="Danh sách nằm trong file printers.json, có thể để trên thư mục share chung." Style="{StaticResource PageHint}" />
+                        <DockPanel Margin="0,0,0,8">
+                            <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
+                                <Button Content="Đọc file" Style="{StaticResource SecondaryButton}" Command="{Binding LoadProfilesCommand}" Margin="8,0,8,0"
+                                        ToolTip="Đọc danh sách máy in từ file ở đường dẫn bên trái." />
+                                <Button Content="Tạo file mẫu" Style="{StaticResource SecondaryButton}" Command="{Binding CreateSampleProfilesCommand}"
+                                        ToolTip="Tạo file printers.json mẫu để bạn sửa lại. File đang có ở đường dẫn này sẽ bị ghi đè." />
+                            </StackPanel>
+                            <TextBox Text="{Binding ProfileFilePath, UpdateSourceTrigger=PropertyChanged}"
+                                     ToolTip="Đường dẫn file printers.json." />
+                        </DockPanel>
+                        <ItemsControl ItemsSource="{Binding OfficeProfiles}" Focusable="False">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border BorderBrush="{StaticResource BorderLightBrush}" BorderThickness="0,0,0,1" Padding="0,8">
+                                        <CheckBox IsChecked="{Binding IsSelected, UpdateSourceTrigger=PropertyChanged}" VerticalContentAlignment="Center" Cursor="Hand"
+                                                  ToolTip="Tick máy in muốn cài vào máy này.">
+                                            <StackPanel Margin="6,0,0,0">
+                                                <TextBlock FontWeight="SemiBold" TextWrapping="Wrap">
+                                                    <Run Text="{Binding DisplayName, Mode=OneWay}" /><Run Text=" - " /><Run Text="{Binding Department, Mode=OneWay}" />
+                                                </TextBlock>
+                                                <TextBlock Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap">
+                                                    <Run Text="{Binding ConnectionType, Mode=OneWay}" /> <Run Text="{Binding TargetPath, Mode=OneWay}" /><Run Text=", driver:" /> <Run Text="{Binding DriverName, Mode=OneWay}" />
+                                                </TextBlock>
+                                            </StackPanel>
+                                        </CheckBox>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <WrapPanel Margin="0,10,0,0">
+                            <Button Content="Cài các máy đã chọn" Style="{StaticResource PrimaryButton}" Command="{Binding InstallSelectedProfilesCommand}"
+                                    ToolTip="Cài lần lượt các máy in đã tick, gồm cả driver nếu hồ sơ có file .inf." />
+                        </WrapPanel>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <TabItem Header="Mạng">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+                    <StackPanel Margin="0,14,10,10">
+                        <TextBlock Text="Tìm máy trong mạng" Style="{StaticResource SectionTitle}" />
+                        <c:InfoRow State="WORKGROUP" Title="Không thấy máy khác trong mục Network" Detail="Bật 4 dịch vụ tìm máy và rule firewall Network Discovery cho mạng Private. Nên chạy trên cả hai máy.">
+                            <Button Content="Bật tìm máy" Style="{StaticResource SecondaryButton}" Command="{Binding FixWorkgroupCommand}"
+                                    ToolTip="Bật 4 dịch vụ tìm máy và rule firewall Network Discovery cho mạng Private." />
+                        </c:InfoRow>
+                        <c:InfoRow State="NetBIOS" Title="Tìm máy theo tên khi mạng không có DNS" Detail="Chỉ cần khi mạng còn máy Windows đời cũ. App lưu cấu hình cũ của từng card mạng.">
+                            <StackPanel Orientation="Horizontal">
+                                <Button Content="Bật" Style="{StaticResource SecondaryButton}" Command="{Binding EnableNetbiosCommand}" Margin="0,0,6,0"
+                                        ToolTip="Bật NetBIOS over TCP/IP trên các card mạng đang dùng. App lưu cấu hình cũ và hỏi trước khi làm." />
+                                <Button Content="Hoàn tác" Style="{StaticResource SecondaryButton}" Command="{Binding UndoNetbiosCommand}"
+                                        ToolTip="Trả NetBIOS của từng card mạng về cấu hình trước khi app thay đổi." />
+                            </StackPanel>
+                        </c:InfoRow>
+                        <Border Margin="0,18,0,0">
+                            <DockPanel Margin="0,0,0,6">
+                                <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="12,0,0,0">
+                                    <Button Content="Tìm lại" Style="{StaticResource SecondaryButton}" Command="{Binding RefreshWsdPrintersCommand}"
+                                            ToolTip="Tìm các máy in đang dùng cổng WSD." />
+                                </StackPanel>
+                                <TextBlock Text="Máy in dùng cổng WSD" Style="{StaticResource SectionTitle}" />
+                            </DockPanel>
+                        </Border>
+                        <TextBlock Text="Cổng WSD hay làm máy in tự báo Offline. Chuyển sang TCP/IP 9100 và đặt IP cố định cho máy in thì ổn định hơn." Style="{StaticResource PageHint}" />
+                        <TextBlock Text="Máy này không có máy in nào dùng cổng WSD." Foreground="{StaticResource TextSecondaryBrush}" Visibility="{Binding WsdPrinters.Count, Converter={StaticResource IntToVisibilityConverter}, ConverterParameter=0}" />
+                        <ItemsControl ItemsSource="{Binding WsdPrinters}" Focusable="False">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <c:InfoRow State="WSD" Title="{Binding PrinterName}" Detail="{Binding StatusText}" Note="{Binding CurrentPort}">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBox Text="{Binding ResolvedIp, UpdateSourceTrigger=PropertyChanged}" Width="130" Margin="0,0,8,0"
+                                                     ToolTip="Địa chỉ IP của máy in. App tự điền nếu tìm được." />
+                                            <Button Content="Chuyển sang TCP/IP" Style="{StaticResource SecondaryButton}" Command="{Binding DataContext.MigrateWsdToTcpIpCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"
+                                                    ToolTip="Chuyển máy in này từ cổng WSD sang cổng TCP/IP 9100 với địa chỉ IP bên trái." />
+                                        </StackPanel>
+                                    </c:InfoRow>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <TabItem Header="Windows">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+                    <StackPanel Margin="0,14,10,10">
+                        <TextBlock Text="Mở nhanh công cụ Windows" Style="{StaticResource SectionTitle}" />
+                        <ItemsControl ItemsSource="{Binding WindowsTools}" Focusable="False" Margin="0,8,0,8">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Button Content="{Binding Name}" Style="{StaticResource SecondaryButton}" Command="{Binding DataContext.OpenWindowsToolCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" Margin="0,0,8,6"
+                                            ToolTip="{Binding Description}" />
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Text="Sửa Windows" Style="{StaticResource SectionTitle}" Margin="0,8,0,2" />
+                        <c:InfoRow State="sfc" Title="File hệ thống Windows" Detail="{Binding SystemHealthSummary}" Note="Có thể mất nhiều phút, không nên tắt máy khi đang chạy.">
+                            <Button Content="Kiểm tra và sửa" Style="{StaticResource SecondaryButton}" Command="{Binding RunSfcCommand}"
+                                    ToolTip="Chạy sfc /scannow để kiểm tra và sửa file hệ thống Windows bị hỏng." />
+                        </c:InfoRow>
+                        <c:InfoRow State="WIA" Title="Dịch vụ scan" Detail="Dùng khi máy đa chức năng cắm trực tiếp không scan được.">
+                            <Button Content="Bật dịch vụ scan" Style="{StaticResource SecondaryButton}" Command="{Binding FixScanServiceCommand}"
+                                    ToolTip="Bật dịch vụ Windows Image Acquisition (WIA) và cho tự khởi động. Máy in share qua mạng không scan được bằng cách này." />
+                        </c:InfoRow>
+                        <Expander>
+                            <Expander.Header>
+                                <TextBlock Text="Dịch vụ Windows liên quan" ToolTip="Bảng chỉ để xem." />
+                            </Expander.Header>
+                            <StackPanel Style="{StaticResource ExpanderBody}">
+                                <DataGrid ItemsSource="{Binding CoreServices}" MaxHeight="260">
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn Header="Dịch vụ" Binding="{Binding ServiceName}" Width="*" />
+                                        <DataGridTextColumn Header="Trạng thái" Binding="{Binding Status}" Width="140" />
+                                        <DataGridTextColumn Header="Khởi động" Binding="{Binding StartType}" Width="140" />
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                            </StackPanel>
+                        </Expander>
+                        <Expander>
+                            <Expander.Header>
+                                <TextBlock Text="Nhật ký in của Windows" ToolTip="Bảng chỉ để xem." />
+                            </Expander.Header>
+                            <StackPanel Style="{StaticResource ExpanderBody}">
+                                <DataGrid ItemsSource="{Binding PrintEvents}" MaxHeight="320">
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn Header="Thời gian" Binding="{Binding TimeCreated, StringFormat=dd/MM/yyyy HH:mm:ss}" Width="150" />
+                                        <DataGridTextColumn Header="Event ID" Binding="{Binding EventId}" Width="80" />
+                                        <DataGridTextColumn Header="Mức độ" Binding="{Binding Level}" Width="100" />
+                                        <DataGridTextColumn Header="Chi tiết" Binding="{Binding Message}" Width="*">
+                                            <DataGridTextColumn.ElementStyle>
+                                                <Style TargetType="TextBlock"><Setter Property="TextWrapping" Value="Wrap" /></Style>
+                                            </DataGridTextColumn.ElementStyle>
+                                        </DataGridTextColumn>
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                            </StackPanel>
+                        </Expander>
+                        <Expander>
+                            <Expander.Header>
+                                <TextBlock Text="Bản cập nhật Windows có gây lỗi in không?" ToolTip="Đối chiếu ngày bắt đầu lỗi với các bản cập nhật đã cài." />
+                            </Expander.Header>
+                            <StackPanel Style="{StaticResource ExpanderBody}">
+                                <WrapPanel Margin="0,0,0,6">
+                                    <TextBlock Text="Bắt đầu lỗi từ ngày:" VerticalAlignment="Center" Margin="0,0,8,6" />
+                                    <DatePicker SelectedDate="{Binding FailureDate}" Width="130" Margin="0,0,8,6" VerticalAlignment="Center"
+                                                ToolTip="Ngày máy in bắt đầu lỗi. App đánh dấu các bản cập nhật cài trong 7 ngày trước đó." />
+                                    <Button Content="Kiểm tra" Style="{StaticResource SecondaryButton}" Command="{Binding CheckUpdatesHistoryCommand}" Margin="0,0,8,6"
+                                            ToolTip="Liệt kê các bản cập nhật Windows đã cài và đánh dấu bản từng gây lỗi in. Chỉ đọc." />
+                                    <Button Content="Tự tìm ngày" Style="{StaticResource SecondaryButton}" Command="{Binding FindFailureDateCommand}" Margin="0,0,8,6"
+                                            ToolTip="Tìm trong nhật ký Windows lần đầu Print Spooler bị crash trong 30 ngày qua." />
+                                    <Button Content="Mở trang gỡ" Style="{StaticResource SecondaryButton}" Command="{Binding OpenUninstallUpdatesCommand}" Margin="0,0,8,6"
+                                            ToolTip="Mở trang gỡ bản cập nhật của Windows. App không tự gỡ, vì gỡ bản vá làm máy kém an toàn." />
+                                </WrapPanel>
+                                <TextBlock Text="{Binding UpdateSummary}" TextWrapping="Wrap" FontWeight="SemiBold" />
+                                <ItemsControl ItemsSource="{Binding InstalledUpdates}" Focusable="False">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <c:InfoRow State="{Binding RelevanceText}" StateBrush="{Binding Status, Converter={StaticResource StatusToBrushConverter}}"
+                                                       Title="{Binding Title}" Detail="{Binding Note}" Note="{Binding InstalledOn, StringFormat='Cài ngày {0:dd/MM/yyyy}'}">
+                                                <Button Content="Xem bài KB" Style="{StaticResource SecondaryButton}" Command="{Binding DataContext.OpenKbCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding Kb}" Visibility="{Binding Kb, Converter={StaticResource PresenceToVisibilityConverter}}"
+                                                        ToolTip="Mở trang của Microsoft về bản cập nhật này." />
+                                            </c:InfoRow>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Expander>
+                        <TextBlock Text="Chạy bằng dòng lệnh, không mở cửa sổ: NKOnePrinterDoctor.exe --help" Style="{StaticResource PageHint}" />
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+        </TabControl>
+    </DockPanel>
+</UserControl>

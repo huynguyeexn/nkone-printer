@@ -19,11 +19,6 @@ namespace NKOnePrinter.App.ViewModels
     /// <summary>Connection file, symptom wizard, moved hosts, host watch and Windows updates.</summary>
     public partial class MainViewModel
     {
-        private const int CredentialPage = 2;
-        private const int DriverPage = 3;
-        private const int AddPrinterPage = 4;
-        private const int ConnectionPage = 9;
-
         private DesktopUserService _desktopUser;
         private ConnectionFileService _connectionFiles;
         private HostRelocationService _relocation;
@@ -50,7 +45,9 @@ namespace NKOnePrinter.App.ViewModels
             _desktopUser = new DesktopUserService();
             _connectionFiles = new ConnectionFileService(_driverService, _printerProvision, _credentialService, _desktopUser, identity, probe);
             _relocation = new HostRelocationService(probe, identity, _credentialService, _desktopUser);
-            _symptoms = new SymptomWizardService(new SystemSymptomProbe(probe, _credentialService, _spoolerService, _driverService));
+            var symptomProbe = new SystemSymptomProbe(probe, _credentialService, _spoolerService, _driverService, _desktopUser);
+            _symptoms = new SymptomWizardService(symptomProbe);
+            InitShareConditions(symptomProbe);
             _updates = new WindowsUpdateService();
             _hostWatch = new HostWatchService(store, _spoolerService);
             _hostWatch.Alert += (title, text) =>
@@ -61,11 +58,12 @@ namespace NKOnePrinter.App.ViewModels
 
             SharedPrintersToExport = new ObservableCollection<HostConnectionPrinter>();
             PrintersToConnect = new ObservableCollection<HostConnectionPrinter>();
-            SymptomSteps = new ObservableCollection<SymptomStep>();
+            SymptomCauses = new ObservableCollection<SymptomStep>();
+            SymptomPassed = new ObservableCollection<SymptomStep>();
             RelocationItems = new ObservableCollection<RelocationItem>();
             InstalledUpdates = new ObservableCollection<InstalledUpdateItem>();
             ConnectionFileText = "Chưa mở file kết nối nào.";
-            SymptomSummary = "Chọn một triệu chứng ở trên để bắt đầu.";
+            SymptomSummary = "Chọn điều bạn đang gặp ở trên để bắt đầu.";
             UpdateSummary = "Bấm \"Kiểm tra\" để xem các bản cập nhật gần đây.";
             RefreshWatchText();
 
@@ -86,18 +84,14 @@ namespace NKOnePrinter.App.ViewModels
                 SymptomId symptom;
                 if (param != null && Enum.TryParse(param.ToString(), out symptom)) await CheckSymptomAsync(symptom);
             });
-            FixSymptomCommand = new RelayCommand(async () => await FixSymptomAsync());
+            FixSymptomCommand = new RelayCommand(async step => await FixSymptomAsync((SymptomStep)step));
 
             CheckMovedHostsCommand = new RelayCommand(async () => await CheckMovedHostsAsync());
-            RepointPrinterCommand = new RelayCommand(async () => await RepointPrinterAsync());
+            RepointPrinterCommand = new RelayCommand(async item => await RepointPrinterAsync((RelocationItem)item));
 
             CheckUpdatesHistoryCommand = new RelayCommand(async () => await CheckUpdateHistoryAsync(FailureDate));
             FindFailureDateCommand = new RelayCommand(async () => await FindFailureDateAsync());
-            OpenKbCommand = new RelayCommand(() =>
-            {
-                if (SelectedUpdate == null || SelectedUpdate.Kb == null) StatusBanner = "Hãy chọn một bản cập nhật có mã KB.";
-                else OpenAsDesktopUser("https://support.microsoft.com/help/" + SelectedUpdate.Kb.Substring(2));
-            });
+            OpenKbCommand = new RelayCommand(kb => OpenAsDesktopUser("https://support.microsoft.com/help/" + ((string)kb).Substring(2)));
             OpenUninstallUpdatesCommand = new RelayCommand(() => Process.Start("control.exe", "appwiz.cpl,,2"));
 
             _hostWatch.RefreshInstalledCopy(ExePath);
@@ -119,12 +113,15 @@ namespace NKOnePrinter.App.ViewModels
             if (_watchTimer != null) _watchTimer.Dispose();
         }
 
+        private bool _isWatchOn;
+        public bool IsWatchOn { get { return _isWatchOn; } set { _isWatchOn = value; OnPropertyChanged(); } }
         private string _watchText;
         public string WatchText { get { return _watchText; } set { _watchText = value; OnPropertyChanged(); } }
 
         private void RefreshWatchText()
         {
-            WatchText = _hostWatch.IsEnabled ? "Đang bật" : "Đang tắt";
+            IsWatchOn = _hostWatch.IsEnabled;
+            WatchText = IsWatchOn ? "● Đang bật" : "– Đang tắt";
         }
 
         private async Task EnableWatchAsync()
@@ -149,6 +146,8 @@ namespace NKOnePrinter.App.ViewModels
         public ObservableCollection<HostConnectionPrinter> SharedPrintersToExport { get; private set; }
         public ObservableCollection<HostConnectionPrinter> PrintersToConnect { get; private set; }
 
+        private string _sharedPrintersText;
+        public string SharedPrintersText { get { return _sharedPrintersText; } set { _sharedPrintersText = value; OnPropertyChanged(); } }
         private string _exportShareUser;
         public string ExportShareUser { get { return _exportShareUser; } set { _exportShareUser = value; OnPropertyChanged(); } }
         private bool _exportDrivers;
@@ -169,6 +168,8 @@ namespace NKOnePrinter.App.ViewModels
         {
             SharedPrintersToExport.Clear();
             foreach (var p in _connectionFiles.ListSharedPrinters()) SharedPrintersToExport.Add(p);
+            SharedPrintersText = SharedPrintersToExport.Count == 0 ? "Máy này chưa share máy in nào."
+                : "Máy này đang share: " + string.Join(", ", SharedPrintersToExport.Select(p => p.DisplayName)) + ".";
         }
 
         private bool HasPrintersToExport()
@@ -221,7 +222,8 @@ namespace NKOnePrinter.App.ViewModels
         {
             string problem;
             var file = ConnectionFileService.Read(path, out problem);
-            SelectedTabIndex = ConnectionPage;
+            SelectedAddMode = (int)AddMode.File;
+            Open(ClientTab.AddPrinter);
             PrintersToConnect.Clear();
             _connectionFile = file;
             _connectionFilePath = path;
@@ -295,36 +297,13 @@ namespace NKOnePrinter.App.ViewModels
         #endregion
 
         #region Symptom wizard
-        public ObservableCollection<SymptomStep> SymptomSteps { get; private set; }
-        private SymptomStep _selectedSymptomStep;
-        public SymptomStep SelectedSymptomStep { get { return _selectedSymptomStep; } set { _selectedSymptomStep = value; OnPropertyChanged(); OnPropertyChanged("SymptomFixText"); OnPropertyChanged("CanFixSymptom"); } }
+        public ObservableCollection<SymptomStep> SymptomCauses { get; private set; }
+        public ObservableCollection<SymptomStep> SymptomPassed { get; private set; }
+        private int _selectedSymptom = -1;
+        public int SelectedSymptom { get { return _selectedSymptom; } set { _selectedSymptom = value; OnPropertyChanged(); } }
+        public string SymptomPassedText { get { return "Xem " + SymptomPassed.Count + " bước không có lỗi"; } }
         private string _symptomSummary;
         public string SymptomSummary { get { return _symptomSummary; } set { _symptomSummary = value; OnPropertyChanged(); } }
-        public bool CanFixSymptom { get { return SelectedSymptomStep != null && SelectedSymptomStep.Fix != SymptomFix.None; } }
-
-        public string SymptomFixText
-        {
-            get
-            {
-                switch (SelectedSymptomStep == null ? SymptomFix.None : SelectedSymptomStep.Fix)
-                {
-                    case SymptomFix.StartSpooler: return "Bật Print Spooler";
-                    case SymptomFix.FixWorkgroup: return "Bật dịch vụ tìm máy";
-                    case SymptomFix.EnterCredential: return "Nhập tài khoản";
-                    case SymptomFix.DisconnectSession: return "Ngắt phiên cũ";
-                    case SymptomFix.ApplyPreset: return "Áp dụng bản sửa";
-                    case SymptomFix.ConnectPrinter: return "Thêm máy in";
-                    case SymptomFix.ResumePrinter: return "Cho in tiếp";
-                    case SymptomFix.SetPrinterOnline: return "Tắt chế độ Offline";
-                    case SymptomFix.ClearPrinterJobs: return "Xóa hàng đợi";
-                    case SymptomFix.FindMovedHost: return "Tìm lại Host";
-                    case SymptomFix.PrintTestPage: return "In trang thử";
-                    case SymptomFix.OpenDriverPage: return "Mở trang Driver";
-                    default: return "Sửa bước này";
-                }
-            }
-        }
-
         public ICommand CheckSymptomCommand { get; private set; }
         public ICommand FixSymptomCommand { get; private set; }
 
@@ -333,15 +312,23 @@ namespace NKOnePrinter.App.ViewModels
             if (IsBusy) return;
             IsBusy = true;
             _lastSymptom = symptom;
-            SymptomSteps.Clear();
+            SelectedSymptom = (int)symptom;
+            SymptomCauses.Clear();
+            SymptomPassed.Clear();
+            OnPropertyChanged("SymptomPassedText");
             SymptomSummary = "Đang kiểm tra " + TargetUncPath + "...";
             try
             {
-                var steps = await _symptoms.RunAsync(symptom, TargetUncPath, step => Dispatch(() => SymptomSteps.Add(step)));
-                var cause = steps.FirstOrDefault(s => s.Status == CheckStatus.Error) ?? steps.LastOrDefault(s => s.Status == CheckStatus.Warning);
-                SelectedSymptomStep = cause ?? steps.LastOrDefault();
-                SymptomSummary = cause == null ? "Không tìm thấy lỗi nào."
-                    : cause.Status == CheckStatus.Error ? "Nguyên nhân: " + cause.Finding : cause.Finding;
+                var steps = await _symptoms.RunAsync(symptom, TargetUncPath, step => Dispatch(() =>
+                {
+                    (step.Status == CheckStatus.Ok ? SymptomPassed : SymptomCauses).Add(step);
+                    OnPropertyChanged("SymptomPassedText");
+                }));
+                var error = steps.FirstOrDefault(s => s.Status == CheckStatus.Error);
+                var hints = steps.Where(s => s.Status == CheckStatus.Warning).ToList();
+                SymptomSummary = error != null ? "Nguyên nhân: " + error.Finding
+                    : hints.Count == 0 ? "Không tìm thấy lỗi nào."
+                    : hints.Count == 1 ? hints[0].Finding : "Có " + hints.Count + " điểm nên thử, làm lần lượt từ trên xuống.";
                 Log("[TRIỆU CHỨNG] " + SymptomSummary);
             }
             catch (Exception ex)
@@ -352,10 +339,9 @@ namespace NKOnePrinter.App.ViewModels
             finally { IsBusy = false; }
         }
 
-        private async Task FixSymptomAsync()
+        private async Task FixSymptomAsync(SymptomStep step)
         {
-            var step = SelectedSymptomStep;
-            if (IsBusy || step == null || step.Fix == SymptomFix.None) return;
+            if (IsBusy) return;
             string target = (TargetUncPath ?? string.Empty).Trim();
             string host, share;
             NetworkTraceService.ParseUncPrinterPath(target, out host, out share);
@@ -364,15 +350,18 @@ namespace NKOnePrinter.App.ViewModels
             switch (step.Fix)
             {
                 case SymptomFix.EnterCredential:
-                    CredHost = host;
-                    SelectedTabIndex = CredentialPage;
-                    StatusBanner = "Nhập tài khoản của Host " + host + " rồi bấm lưu, sau đó quay lại kiểm tra.";
+                    OpenCredentials(target);
+                    StatusBanner = "Nhập tài khoản của Host " + host + ", bấm \"Thử và lưu\", rồi quay lại \"Sửa lỗi in\" kiểm tra.";
                     return;
                 case SymptomFix.OpenDriverPage:
-                    SelectedTabIndex = DriverPage;
+                    Open(QueueTab.Driver);
+                    return;
+                case SymptomFix.OpenGuides:
+                    SelectedGuide = null;
+                    Open(FixTab.Guides);
                     return;
                 case SymptomFix.FindMovedHost:
-                    SelectedTabIndex = AddPrinterPage;
+                    Open(ClientTab.MovedHost);
                     await CheckMovedHostsAsync();
                     return;
                 case SymptomFix.PrintTestPage:
@@ -381,12 +370,12 @@ namespace NKOnePrinter.App.ViewModels
                     finally { IsBusy = false; }
                     return;
                 case SymptomFix.ApplyPreset:
-                    if (!Confirm("App sẽ backup Registry, áp dụng " + step.Preset + " rồi khởi động lại Print Spooler. Hoàn tác bằng Rollback ở mục 4. Tiếp tục?")) return;
+                    if (!ConfirmPreset(step.Preset)) return;
                     ExecuteRegistryPreset(step.Preset);
                     res = OperationResult.Ok(string.Empty);
                     break;
                 case SymptomFix.ClearPrinterJobs:
-                    if (!Confirm("Xóa TẤT CẢ lệnh in đang chờ của \"" + step.PrinterName + "\", kể cả của người khác? Không hoàn tác được.")) return;
+                    if (!Confirm("Xóa TẤT CẢ lệnh in đang chờ của \"" + step.PrinterName + "\", kể cả của người khác? Không hoàn tác được.", true)) return;
                     res = await RunExclusiveAsync("Đang xóa hàng đợi...", () => _spoolerService.ClearPrinterJobs(step.PrinterName));
                     break;
                 case SymptomFix.StartSpooler:
@@ -401,16 +390,29 @@ namespace NKOnePrinter.App.ViewModels
                     res = await RunExclusiveAsync("Đang ngắt phiên cũ...", () => _credentialService.DisconnectHost(host));
                     break;
                 case SymptomFix.ConnectPrinter:
-                    res = await RunExclusiveAsync("Đang thêm máy in...", () =>
-                    {
-                        var added = _printerProvision.AddSmbSharePrinter(target);
-                        if (!added.Success) return added;
-                        var handOver = _desktopUser.HandOverConnection(target);
-                        return handOver.Success ? added : handOver;
-                    });
+                    res = await RunExclusiveAsync("Đang thêm máy in...", () => AddSharedPrinter(target));
                     break;
                 case SymptomFix.ResumePrinter:
                     res = await RunExclusiveAsync("Đang cho in tiếp...", () => _spoolerService.ResumePrinter(step.PrinterName));
+                    break;
+                case SymptomFix.CleanDisk:
+                    try { Process.Start("cleanmgr.exe"); }
+                    catch (System.ComponentModel.Win32Exception) { Process.Start("explorer.exe", "shell:MyComputerFolder"); } // Windows Server has no Disk Cleanup.
+                    return;
+                case SymptomFix.SetDefaultPrinter:
+                    res = await RunExclusiveAsync("Đang đổi máy in mặc định...", () => _desktopUser.SetDefaultPrinter(step.PrinterName));
+                    break;
+                case SymptomFix.DisableAdvancedPrinting:
+                    if (!Confirm("Tắt in nâng cao cho \"" + step.PrinterName + "\"?\n\nIn kiểu sách, đổi thứ tự trang có thể không dùng được. Muốn bật lại: Printer properties, tab Advanced, Enable advanced printing features.")) return;
+                    res = await RunExclusiveAsync("Đang tắt in nâng cao...", () => _spoolerService.DisableAdvancedPrinting(step.PrinterName));
+                    break;
+                case SymptomFix.SwitchDriver:
+                    if (!Confirm("Đổi driver của \"" + step.PrinterName + "\" sang \"" + step.DriverName + "\"?\n\nCài đặt in như khổ giấy, khay giấy của máy in này sẽ về mặc định.")) return;
+                    res = await RunExclusiveAsync("Đang đổi driver...", () => _spoolerService.SwitchDriver(step.PrinterName, step.DriverName));
+                    break;
+                case SymptomFix.RepairSpoolerDependencies:
+                    if (!Confirm(step.Finding + "\n\nApp sẽ bỏ dịch vụ đó khỏi danh sách phụ thuộc của Print Spooler rồi bật lại. Tiếp tục?")) return;
+                    res = await RunExclusiveAsync("Đang sửa Print Spooler...", SpoolerCrashService.RemoveBrokenDependencies);
                     break;
                 case SymptomFix.SetPrinterOnline:
                     res = await RunExclusiveAsync("Đang tắt chế độ Offline...", () => _spoolerService.SetPrinterOnline(step.PrinterName));
@@ -422,27 +424,16 @@ namespace NKOnePrinter.App.ViewModels
             if (res != null && res.Success) await CheckSymptomAsync(_lastSymptom);
         }
 
-        private static bool Confirm(string question)
+        /// <summary>For a step that loses data or lowers security, the Enter key answers no.</summary>
+        private static bool Confirm(string question, bool isRisky = false)
         {
-            return MessageBox.Show(question, "Xác nhận", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes;
+            return MessageBox.Show(question, "Xác nhận", MessageBoxButton.YesNo, isRisky ? MessageBoxImage.Warning : MessageBoxImage.Question,
+                isRisky ? MessageBoxResult.No : MessageBoxResult.Yes) == MessageBoxResult.Yes;
         }
         #endregion
 
         #region Moved hosts
         public ObservableCollection<RelocationItem> RelocationItems { get; private set; }
-        private RelocationItem _selectedRelocation;
-        public RelocationItem SelectedRelocation
-        {
-            get { return _selectedRelocation; }
-            set
-            {
-                _selectedRelocation = value;
-                OnPropertyChanged();
-                RelocationTarget = value == null ? string.Empty : value.NewAddress;
-            }
-        }
-        private string _relocationTarget;
-        public string RelocationTarget { get { return _relocationTarget; } set { _relocationTarget = value; OnPropertyChanged(); } }
         public ICommand CheckMovedHostsCommand { get; private set; }
         public ICommand RepointPrinterCommand { get; private set; }
 
@@ -461,11 +452,10 @@ namespace NKOnePrinter.App.ViewModels
                     RelocationItems.Add(item);
                     if (item.Status != CheckStatus.Ok) Log("[HOST ĐỔI IP] " + item.PrinterName + ": " + item.Message);
                 }
-                SelectedRelocation = RelocationItems.FirstOrDefault(i => i.Status == CheckStatus.Error) ?? RelocationItems.FirstOrDefault(i => i.Status != CheckStatus.Ok);
                 int moved = RelocationItems.Count(i => i.Status == CheckStatus.Error);
                 StatusBanner = printers.Count == 0 ? "Máy này không có máy in mạng nào."
                     : moved > 0 ? "Có " + moved + " máy in đang trỏ sai địa chỉ và đã tìm được địa chỉ mới."
-                    : RelocationItems.Any(i => i.Status == CheckStatus.Warning) ? "Có máy in không liên lạc được, xem chi tiết trong bảng."
+                    : RelocationItems.Any(i => i.Status == CheckStatus.Warning) ? "Có máy in không liên lạc được, xem chi tiết từng dòng."
                     : "Mọi máy in mạng đều trỏ đúng địa chỉ.";
             }
             catch (Exception ex)
@@ -475,16 +465,16 @@ namespace NKOnePrinter.App.ViewModels
             finally { IsBusy = false; }
         }
 
-        private async Task RepointPrinterAsync()
+        private async Task RepointPrinterAsync(RelocationItem item)
         {
             if (IsBusy) return;
-            if (SelectedRelocation == null)
+            var printer = item.Printer;
+            string address = (item.NewAddress ?? string.Empty).Trim();
+            if (address.Length == 0)
             {
-                StatusBanner = "Hãy chọn một máy in trong bảng.";
+                StatusBanner = "Hãy nhập địa chỉ mới cho \"" + printer.PrinterName + "\".";
                 return;
             }
-            var printer = SelectedRelocation.Printer;
-            string address = RelocationTarget;
             if (!Confirm("Trỏ \"" + printer.PrinterName + "\" từ " + printer.Address + " sang " + address + "?"
                 + (printer.Kind == PrinterAddressKind.Smb ? "\n\nMáy in sẽ được kết nối lại nên các tùy chọn in riêng (khổ giấy, in hai mặt) trở về mặc định." : string.Empty))) return;
 
@@ -499,15 +489,13 @@ namespace NKOnePrinter.App.ViewModels
             else if (res.Win32ErrorCode == 1326 || res.Win32ErrorCode == 5 || res.Win32ErrorCode == 86)
             {
                 CredHost = address;
-                SelectedTabIndex = CredentialPage;
+                Open(ClientTab.Credentials);
             }
         }
         #endregion
 
         #region Windows updates
         public ObservableCollection<InstalledUpdateItem> InstalledUpdates { get; private set; }
-        private InstalledUpdateItem _selectedUpdate;
-        public InstalledUpdateItem SelectedUpdate { get { return _selectedUpdate; } set { _selectedUpdate = value; OnPropertyChanged(); } }
         private DateTime? _failureDate;
         public DateTime? FailureDate { get { return _failureDate; } set { _failureDate = value; OnPropertyChanged(); } }
         private string _updateSummary;

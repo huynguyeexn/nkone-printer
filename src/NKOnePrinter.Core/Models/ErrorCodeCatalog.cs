@@ -2,6 +2,14 @@ using System.Collections.Generic;
 
 namespace NKOnePrinter.Core.Models
 {
+    /// <summary>Where the app leads for an error that no registry change repairs.</summary>
+    public enum ErrorGuide
+    {
+        None,
+        AddViaLocalPort,
+        InstallDriver
+    }
+
     public class ErrorCodeInfo
     {
         public int Code { get; set; }
@@ -10,12 +18,62 @@ namespace NKOnePrinter.Core.Models
         public string SummaryVi { get; set; }
         public string RootCauseVi { get; set; }
         public FixPresetId RecommendedPreset { get; set; }
+        public ErrorGuide Guide { get; set; }
+        /// <summary>The guide for the part that a person has to do by hand.</summary>
+        public GuideId ManualGuide { get; set; }
+        public bool HasManualGuide { get { return ManualGuide != GuideId.None; } }
+
+        public string FixText
+        {
+            get
+            {
+                return Guide == ErrorGuide.AddViaLocalPort ? "Thêm qua Local Port"
+                    : Guide == ErrorGuide.InstallDriver ? "Cài driver"
+                    : FixPresetCatalog.Get(RecommendedPreset).ButtonText;
+            }
+        }
     }
 
     public static class ErrorCodeCatalog
     {
         private static readonly Dictionary<int, ErrorCodeInfo> Map = new Dictionary<int, ErrorCodeInfo>
         {
+            {
+                126, new ErrorCodeInfo
+                {
+                    Code = 126,
+                    ManualGuide = GuideId.MakerDriver,
+                    HexCode = "0x0000007e",
+                    Name = "ERROR_MOD_NOT_FOUND",
+                    SummaryVi = "Máy trạm không tải được một file của driver máy in share (0x0000007e)",
+                    RootCauseVi = "Hay gặp với driver HP, hoặc khi Host và máy trạm khác 32-bit và 64-bit. Trên máy trạm, cài driver rồi thêm máy in qua Local Port. Nếu vẫn lỗi, trên Host mở \"Máy này share máy in\", tab \"Điều kiện\" và bấm \"Bỏ file BIDI\" nếu có.",
+                    Guide = ErrorGuide.AddViaLocalPort
+                }
+            },
+            {
+                124, new ErrorCodeInfo
+                {
+                    Code = 124,
+                    ManualGuide = GuideId.WindowsUpdate,
+                    HexCode = "0x0000007c",
+                    Name = "ERROR_INVALID_LEVEL",
+                    SummaryVi = "Host và máy trạm không khớp bản cập nhật hoặc driver (0x0000007c)",
+                    RootCauseVi = "Xuất hiện sau bản cập nhật Windows tháng 10/2021. Cập nhật Windows trên cả hai máy. Nếu vẫn lỗi, cài driver trên máy trạm trước, cùng phiên bản với Host, rồi thêm lại máy in.",
+                    Guide = ErrorGuide.InstallDriver
+                }
+            },
+            {
+                1764, new ErrorCodeInfo
+                {
+                    Code = 1764,
+                    ManualGuide = GuideId.WindowsUpdate,
+                    HexCode = "0x000006e4",
+                    Name = "RPC_S_CANNOT_SUPPORT",
+                    SummaryVi = "Host không hỗ trợ yêu cầu của máy trạm (0x000006e4)",
+                    RootCauseVi = "Xuất hiện sau bản cập nhật Windows tháng 10/2021 khi hai máy lệch bản vá. Cập nhật Windows trên cả hai máy. Nếu vẫn lỗi, cài driver trên máy trạm trước rồi thêm lại máy in.",
+                    Guide = ErrorGuide.InstallDriver
+                }
+            },
             {
                 1805, new ErrorCodeInfo
                 {
@@ -163,6 +221,7 @@ namespace NKOnePrinter.Core.Models
                 1327, new ErrorCodeInfo
                 {
                     Code = 1327,
+                    ManualGuide = GuideId.HostAccount,
                     HexCode = "0x0000052f",
                     Name = "ERROR_ACCOUNT_RESTRICTION",
                     SummaryVi = "Tài khoản bị hạn chế, thường do mật khẩu trống",
@@ -174,6 +233,7 @@ namespace NKOnePrinter.Core.Models
                 1330, new ErrorCodeInfo
                 {
                     Code = 1330,
+                    ManualGuide = GuideId.HostAccount,
                     HexCode = "0x00000532",
                     Name = "ERROR_PASSWORD_EXPIRED",
                     SummaryVi = "Mật khẩu của tài khoản trên Host đã hết hạn",
@@ -185,6 +245,7 @@ namespace NKOnePrinter.Core.Models
                 1331, new ErrorCodeInfo
                 {
                     Code = 1331,
+                    ManualGuide = GuideId.HostAccount,
                     HexCode = "0x00000533",
                     Name = "ERROR_ACCOUNT_DISABLED",
                     SummaryVi = "Tài khoản trên Host đang bị vô hiệu hóa",
@@ -199,7 +260,7 @@ namespace NKOnePrinter.Core.Models
                     HexCode = "0x00000569",
                     Name = "ERROR_LOGON_TYPE_NOT_GRANTED",
                     SummaryVi = "Tài khoản không được phép đăng nhập qua mạng",
-                    RootCauseVi = "Chính sách trên Host chặn tài khoản này vào từ mạng. Hãy dùng tài khoản share tạo ở mục 3 trên Host.",
+                    RootCauseVi = "Chính sách trên Host chặn tài khoản này vào từ mạng. Trên Host, mở \"Máy này share máy in\", tab \"Tài khoản share\" và tạo một tài khoản để dùng.",
                     RecommendedPreset = FixPresetId.None
                 }
             },
@@ -207,6 +268,7 @@ namespace NKOnePrinter.Core.Models
                 1398, new ErrorCodeInfo
                 {
                     Code = 1398,
+                    ManualGuide = GuideId.HostAccount,
                     HexCode = "0x00000576",
                     Name = "ERROR_TIME_SKEW",
                     SummaryVi = "Đồng hồ của hai máy lệch nhau quá nhiều",
@@ -221,7 +283,7 @@ namespace NKOnePrinter.Core.Models
                     HexCode = "0x00000775",
                     Name = "ERROR_ACCOUNT_LOCKED_OUT",
                     SummaryVi = "Tài khoản trên Host đang bị khóa do nhập sai mật khẩu nhiều lần",
-                    RootCauseVi = "Hãy bấm \"Mở khóa\" ở mục 3 trên Host, rồi lưu lại mật khẩu đúng ở máy này.",
+                    RootCauseVi = "Trên Host, mở \"Máy này share máy in\", tab \"Tài khoản share\" và bấm \"Mở khóa ngay\", rồi lưu lại mật khẩu đúng ở máy này.",
                     RecommendedPreset = FixPresetId.None
                 }
             }
@@ -255,7 +317,7 @@ namespace NKOnePrinter.Core.Models
                 HexCode = string.Format("0x{0:X8}", normalized),
                 Name = "WIN32_ERROR",
                 SummaryVi = string.Format("Mã lỗi hệ thống Windows 0x{0:X8} ({1})", normalized, normalized),
-                RootCauseVi = "Kiểm tra chi tiết trong Event Log (Microsoft-Windows-PrintService/Operational) hoặc chạy Trace toàn diện.",
+                RootCauseVi = "Kiểm tra chi tiết trong Event Log (Microsoft-Windows-PrintService/Operational) hoặc chạy \"Kiểm tra 7 tầng\".",
                 RecommendedPreset = FixPresetId.None
             };
         }

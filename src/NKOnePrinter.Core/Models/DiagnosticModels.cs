@@ -22,7 +22,9 @@ namespace NKOnePrinter.Core.Models
         Fix0x00000709RestoreDefault,
         Fix0x00000bcb,
         FixAllowInsecureGuestAuth,
-        FixSmbSigningWin11
+        FixSmbSigningWin11,
+        AllowSpoolerClients,
+        ListenRpcNamedPipes
     }
 
     public class TraceStepResult
@@ -37,6 +39,8 @@ namespace NKOnePrinter.Core.Models
         public FixPresetId RecommendedFix { get; set; }
         public string RecommendationText { get; set; }
         public long ElapsedMs { get; set; }
+        public bool CanFix { get { return RecommendedFix != FixPresetId.None; } }
+        public string FixText { get { return FixPresetCatalog.Get(RecommendedFix).ButtonText; } }
 
         public string ErrorCodeHex
         {
@@ -60,6 +64,38 @@ namespace NKOnePrinter.Core.Models
         public CheckStatus Status { get; set; }
         public string Description { get; set; }
         public FixPresetId RelatedPreset { get; set; }
+
+        /// <summary>True for a setting that Windows leaves off, to be changed only when a specific error shows up.</summary>
+        public bool IsOptional { get; set; }
+        /// <summary>For an optional setting: this PC no longer uses the Windows default.</summary>
+        public bool IsTurnedOn { get; set; }
+
+        /// <summary>What the button on this row applies, or None when the row needs no button.</summary>
+        public FixPresetId OfferedPreset
+        {
+            get
+            {
+                if (!IsOptional) return Status == CheckStatus.Ok ? FixPresetId.None : RelatedPreset;
+                if (!IsTurnedOn) return RelatedPreset;
+                return RelatedPreset == FixPresetId.Fix0x00000709EnableNamedPipe ? FixPresetId.Fix0x00000709RestoreDefault : FixPresetId.None;
+            }
+        }
+
+        public bool CanFix { get { return OfferedPreset != FixPresetId.None; } }
+        public bool IsRisky { get { return FixPresetCatalog.Get(OfferedPreset).WeakensSecurity; } }
+        public string FixText { get { return FixPresetCatalog.Get(OfferedPreset).ButtonText; } }
+
+        /// <summary>An optional setting at its Windows default is not a problem, whatever the audit says about it.</summary>
+        public CheckStatus DisplayStatus { get { return !IsOptional ? Status : IsTurnedOn ? CheckStatus.Warning : CheckStatus.Skipped; } }
+
+        public string StateText
+        {
+            get
+            {
+                if (IsOptional) return IsTurnedOn ? "● Đang bật" : "– Mặc định";
+                return Status == CheckStatus.Ok ? "✓ Đạt" : Status == CheckStatus.Error ? "✕ Lỗi" : "⚠ Nên sửa";
+            }
+        }
     }
 
     public class BackupRecord
@@ -93,6 +129,8 @@ namespace NKOnePrinter.Core.Models
         public bool IsShared { get; set; }
         public bool IsNetwork { get; set; }
         public bool IsWorkOffline { get; set; }
+        /// <summary>"Enable advanced printing features" in Printer properties.</summary>
+        public bool UsesAdvancedPrinting { get; set; }
     }
 
     public class DriverInfoModel
@@ -116,7 +154,12 @@ namespace NKOnePrinter.Core.Models
         public uint TotalPages { get; set; }
         public uint PagesPrinted { get; set; }
         public uint SizeBytes { get; set; }
+        /// <summary>The job will not move until it is removed.</summary>
         public bool IsSuspectedStuck { get; set; }
+        /// <summary>The printer is off, out of paper or needs somebody. The job prints by itself after that, so it must not be deleted.</summary>
+        public bool IsWaitingForPrinter { get; set; }
+        public string StateText { get { return IsWaitingForPrinter ? "⚠ Chờ máy in" : IsSuspectedStuck ? "✕ Bị kẹt" : "● Đang chờ"; } }
+        public CheckStatus State { get { return IsWaitingForPrinter ? CheckStatus.Warning : IsSuspectedStuck ? CheckStatus.Error : CheckStatus.Skipped; } }
     }
 
     public class InfDriverModelEntry

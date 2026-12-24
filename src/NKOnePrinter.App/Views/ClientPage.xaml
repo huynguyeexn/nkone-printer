@@ -1,0 +1,343 @@
+<UserControl x:Class="NKOnePrinter.App.Views.ClientPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:NKOnePrinter.App.Controls"
+             xmlns:vm="clr-namespace:NKOnePrinter.App.ViewModels">
+    <DockPanel>
+        <TextBlock DockPanel.Dock="Top" Text="Máy này cần in" Style="{StaticResource PageTitle}" />
+        <TextBlock DockPanel.Dock="Top" Text="Dành cho máy in nhờ qua máy khác hoặc dùng máy in mạng (máy trạm)." Style="{StaticResource PageHint}" />
+        <TabControl Style="{StaticResource PageTabs}" SelectedIndex="{Binding SelectedClientTab}">
+            <TabItem Header="Thêm máy in">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+                    <StackPanel Margin="0,14,10,10">
+                        <UniformGrid Columns="3" Margin="0,0,-10,4">
+                            <RadioButton GroupName="AddMode" Style="{StaticResource ChoiceOption}" Content="Mở file kết nối" Tag="Host đã gửi file .nkprinter"
+                                         IsChecked="{Binding SelectedAddMode, Converter={StaticResource IntEqualsConverter}, ConverterParameter=1}"
+                                         ToolTip="Dùng file do app trên máy Host xuất. Cách nhanh nhất." />
+                            <RadioButton GroupName="AddMode" Style="{StaticResource ChoiceOption}" Content="Tìm trong mạng" Tag="Quét máy Host và máy in có IP"
+                                         IsChecked="{Binding SelectedAddMode, Converter={StaticResource IntEqualsConverter}, ConverterParameter=2}"
+                                         ToolTip="Quét mạng nội bộ để tìm máy đang share và máy in mạng." />
+                            <RadioButton GroupName="AddMode" Style="{StaticResource ChoiceOption}" Content="Nhập đường dẫn hoặc IP" Tag="Khi đã biết tên máy hoặc địa chỉ"
+                                         IsChecked="{Binding SelectedAddMode, Converter={StaticResource IntEqualsConverter}, ConverterParameter=3}"
+                                         ToolTip="Nhập đường dẫn máy in share hoặc địa chỉ IP của máy in." />
+                        </UniformGrid>
+                        <StackPanel Margin="0,8,0,0" Visibility="{Binding SelectedAddMode, Converter={StaticResource IntToVisibilityConverter}, ConverterParameter=1}">
+                            <DockPanel Margin="0,0,0,6">
+                                <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="12,0,0,0">
+                                    <Button Content="Chọn file..." Style="{StaticResource SecondaryButton}" Command="{Binding BrowseConnectionFileCommand}"
+                                            ToolTip="Chọn file .nkprinter do máy Host xuất. App chỉ đọc file, chưa kết nối gì." />
+                                </StackPanel>
+                                <TextBlock Text="{Binding ConnectionFileText}" Style="{StaticResource SectionTitle}" />
+                            </DockPanel>
+                            <ItemsControl ItemsSource="{Binding PrintersToConnect}" Focusable="False">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border BorderBrush="{StaticResource BorderLightBrush}" BorderThickness="0,0,0,1" Padding="0,8">
+                                            <CheckBox IsChecked="{Binding IsSelected, UpdateSourceTrigger=PropertyChanged}" VerticalContentAlignment="Center" Cursor="Hand"
+                                                      ToolTip="Tick máy in muốn thêm vào máy này.">
+                                                <StackPanel Margin="6,0,0,0">
+                                                    <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                                    <TextBlock Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap">
+                                                        <Run Text="Tên share:" /> <Run Text="{Binding ShareName, Mode=OneWay}" /><Run Text=", driver:" /> <Run Text="{Binding DriverName, Mode=OneWay}" />
+                                                    </TextBlock>
+                                                </StackPanel>
+                                            </CheckBox>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <StackPanel Margin="0,12,0,0" Visibility="{Binding PrintersToConnect.Count, Converter={StaticResource PresenceToVisibilityConverter}}">
+                                <Grid Margin="0,0,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0" Margin="0,0,10,0">
+                                        <TextBlock Text="Tài khoản trên Host" Style="{StaticResource FieldLabel}" />
+                                        <TextBox Text="{Binding ConnectUser, UpdateSourceTrigger=PropertyChanged}"
+                                                 ToolTip="Tài khoản share của máy Host. Để trống nếu máy này đã lưu tài khoản hoặc Host cho phép Guest." />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1" Margin="0,0,10,0">
+                                        <TextBlock Text="Mật khẩu" Style="{StaticResource FieldLabel}" />
+                                        <PasswordBox x:Name="ConnectPasswordBox" PasswordChanged="ConnectPasswordBox_PasswordChanged"
+                                                     ToolTip="Mật khẩu của tài khoản bên trái. File kết nối không chứa mật khẩu, hãy hỏi người quản lý máy Host." />
+                                    </StackPanel>
+                                    <Button Content="Kết nối" Style="{StaticResource PrimaryButton}" Command="{Binding ConnectFromFileCommand}" Grid.Column="2" VerticalAlignment="Bottom"
+                                            ToolTip="Lưu tài khoản vào Windows, cài driver đi kèm nếu cần, rồi thêm các máy in đã tick. Chỉ dùng file từ máy Host bạn tin tưởng." />
+                                </Grid>
+                            </StackPanel>
+                        </StackPanel>
+                        <StackPanel Margin="0,8,0,0" Visibility="{Binding SelectedAddMode, Converter={StaticResource IntToVisibilityConverter}, ConverterParameter=2}">
+                            <DockPanel Margin="0,0,0,8">
+                                <TextBlock Text="Dải mạng:" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                <TextBox Text="{Binding LanSubnetPrefix, UpdateSourceTrigger=PropertyChanged}" Width="120" Margin="0,0,8,0"
+                                         ToolTip="Ba số đầu của dải mạng cần quét, ví dụ 192.168.1." />
+                                <Button Content="Quét mạng" Style="{StaticResource PrimaryButton}" Command="{Binding ScanLanCommand}" Margin="0,0,12,0"
+                                        ToolTip="Quét 254 địa chỉ để tìm máy đang share (cổng 445) và máy in mạng (cổng 9100)." />
+                                <TextBlock Text="{Binding LanScanProgressText}" VerticalAlignment="Center" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" />
+                            </DockPanel>
+                            <ItemsControl ItemsSource="{Binding DiscoveredDevices}" Focusable="False">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <c:InfoRow State="{Binding IpAddress}" Title="{Binding HostName}" Detail="{Binding SharedPrintersSummary}" Note="{Binding DeviceType}">
+                                            <Button Content="Dùng máy này" Style="{StaticResource SecondaryButton}" Command="{Binding DataContext.UseDiscoveredDeviceCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"
+                                                    ToolTip="Điền sẵn địa chỉ của máy này vào phần thêm máy in, tài khoản và sửa lỗi." />
+                                        </c:InfoRow>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                        <StackPanel Margin="0,8,0,0" Visibility="{Binding SelectedAddMode, Converter={StaticResource IntToVisibilityConverter}, ConverterParameter=3}">
+                            <WrapPanel>
+                                <RadioButton GroupName="ManualKind" Content="Máy in share" Margin="0,0,18,10" Cursor="Hand"
+                                             IsChecked="{Binding SelectedManualKind, Converter={StaticResource IntEqualsConverter}, ConverterParameter=0}"
+                                             ToolTip="Cách thông thường của Windows. Driver được lấy từ máy Host." />
+                                <RadioButton GroupName="ManualKind" Content="Máy in share qua Local Port" Margin="0,0,18,10" Cursor="Hand"
+                                             IsChecked="{Binding SelectedManualKind, Converter={StaticResource IntEqualsConverter}, ConverterParameter=1}"
+                                             ToolTip="Dùng khi cách thông thường báo lỗi, nhất là với Canon LBP2900. Cần có driver trên máy này." />
+                                <RadioButton GroupName="ManualKind" Content="Máy in có IP riêng" Margin="0,0,18,10" Cursor="Hand"
+                                             IsChecked="{Binding SelectedManualKind, Converter={StaticResource IntEqualsConverter}, ConverterParameter=2}"
+                                             ToolTip="Máy in cắm thẳng vào mạng, không qua máy tính khác." />
+                            </WrapPanel>
+                            <StackPanel Visibility="{Binding SelectedManualKind, Converter={StaticResource IntToVisibilityConverter}, ConverterParameter=0}">
+                                <StackPanel Margin="0,0,10,0">
+                                    <TextBlock Text="Đường dẫn máy in share" Style="{StaticResource FieldLabel}" />
+                                    <TextBox Text="{Binding AddSmbPath, UpdateSourceTrigger=PropertyChanged}"
+                                             ToolTip="Dạng \\TenMayHost\TenMayIn." />
+                                </StackPanel>
+                                <WrapPanel Margin="0,10,0,0">
+                                    <Button Content="Thêm máy in" Style="{StaticResource PrimaryButton}" Command="{Binding AddSmbPrinterCommand}"
+                                            ToolTip="Thêm máy in share theo cách thông thường của Windows. Driver được lấy từ máy Host." />
+                                </WrapPanel>
+                            </StackPanel>
+                            <StackPanel Margin="0,0,0,10" Visibility="{Binding SelectedManualKind, Converter={StaticResource IntToVisibilityConverter}, ConverterParameter=1|2}">
+                                <TextBlock Text="Driver" Style="{StaticResource FieldLabel}" />
+                                <DockPanel>
+                                    <Button Content="Tải lại" Style="{StaticResource SecondaryButton}" Command="{Binding RefreshDriversCommand}" DockPanel.Dock="Right" Margin="8,0,0,0"
+                                            ToolTip="Đọc lại danh sách driver đã cài trên máy này." />
+                                    <ComboBox ItemsSource="{Binding InstalledDrivers}" SelectedItem="{Binding SelectedDriverForAdd}" DisplayMemberPath="Name"
+                                              ToolTip="Driver sẽ dùng cho máy in này. Chưa có thì cài ở Hàng đợi và driver, tab Driver." />
+                                </DockPanel>
+                            </StackPanel>
+                            <StackPanel Visibility="{Binding SelectedManualKind, Converter={StaticResource IntToVisibilityConverter}, ConverterParameter=1}">
+                                <Grid Margin="0,0,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0" Margin="0,0,10,0">
+                                        <TextBlock Text="Tên máy in sẽ hiện trên máy này" Style="{StaticResource FieldLabel}" />
+                                        <TextBox Text="{Binding LocalPortPrinterName, UpdateSourceTrigger=PropertyChanged}"
+                                                 ToolTip="Tên máy in sẽ hiện trên máy này." />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1" Margin="0,0,10,0">
+                                        <TextBlock Text="Đường dẫn máy in share" Style="{StaticResource FieldLabel}" />
+                                        <TextBox Text="{Binding LocalPortUncName, UpdateSourceTrigger=PropertyChanged}"
+                                                 ToolTip="Dùng làm tên cổng, dạng \\TenMayHost\TenMayIn." />
+                                    </StackPanel>
+                                </Grid>
+                                <WrapPanel Margin="0,10,0,0">
+                                    <Button Content="Thêm máy in" Style="{StaticResource PrimaryButton}" Command="{Binding AddLocalPortPrinterCommand}"
+                                            ToolTip="Tạo cổng Local Port trỏ tới máy in share, rồi thêm máy in bằng driver đã chọn." />
+                                </WrapPanel>
+                            </StackPanel>
+                            <StackPanel Visibility="{Binding SelectedManualKind, Converter={StaticResource IntToVisibilityConverter}, ConverterParameter=2}">
+                                <Grid Margin="0,0,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="100" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0" Margin="0,0,10,0">
+                                        <TextBlock Text="Tên máy in sẽ hiện trên máy này" Style="{StaticResource FieldLabel}" />
+                                        <TextBox Text="{Binding TcpPrinterName, UpdateSourceTrigger=PropertyChanged}"
+                                                 ToolTip="Tên máy in sẽ hiện trên máy này." />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1" Margin="0,0,10,0">
+                                        <TextBlock Text="Địa chỉ IP" Style="{StaticResource FieldLabel}" />
+                                        <TextBox Text="{Binding TcpIpAddress, UpdateSourceTrigger=PropertyChanged}"
+                                                 ToolTip="Địa chỉ IP của máy in, ví dụ 192.168.1.200." />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2" Margin="0,0,10,0">
+                                        <TextBlock Text="Cổng" Style="{StaticResource FieldLabel}" />
+                                        <TextBox Text="{Binding TcpPortNumber, UpdateSourceTrigger=PropertyChanged}"
+                                                 ToolTip="Cổng in của máy in. Hầu hết máy in dùng 9100." />
+                                    </StackPanel>
+                                </Grid>
+                                <WrapPanel Margin="0,10,0,0">
+                                    <Button Content="Thêm máy in" Style="{StaticResource PrimaryButton}" Command="{Binding AddTcpIpPrinterCommand}"
+                                            ToolTip="Thêm máy in có địa chỉ IP riêng trong mạng, dùng driver đã chọn." />
+                                </WrapPanel>
+                            </StackPanel>
+                        </StackPanel>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <TabItem Header="Điều kiện">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+                    <StackPanel Margin="0,14,10,10">
+                        <DockPanel Margin="0,0,0,12">
+                            <TextBlock Text="Máy in share cần dùng:" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,10,0" />
+                            <ComboBox IsEditable="True" IsTextSearchEnabled="True" ItemsSource="{Binding AvailablePrinterPaths}"
+                                      Text="{Binding TargetUncPath, UpdateSourceTrigger=PropertyChanged}"
+                                      ToolTip="Chọn máy in từ danh sách hoặc nhập dạng \\TenMayHost\TenMayIn." />
+                        </DockPanel>
+                        <DockPanel Margin="0,0,0,6">
+                            <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="12,0,0,0">
+                                <Button Content="Kiểm tra lại" Style="{StaticResource SecondaryButton}" Command="{Binding ClientRole.CheckCommand}" Visibility="{Binding ClientRole.IsChecked, Converter={StaticResource BoolToVisibilityConverter}}"
+                                        ToolTip="Kiểm tra lại mọi điều kiện. Chỉ đọc, chưa sửa gì." />
+                                <Button Content="Kiểm tra" Style="{StaticResource PrimaryButton}" Command="{Binding ClientRole.CheckCommand}" Visibility="{Binding ClientRole.IsChecked, Converter={StaticResource BoolToVisibilityConverter}, ConverterParameter=Invert}"
+                                        ToolTip="Kiểm tra máy này và thử vào Host, đăng nhập một lần bằng tài khoản đã lưu. Chưa sửa gì." />
+                                <Button Content="{Binding ClientRole.FixAllText}" Style="{StaticResource PrimaryButton}" Command="{Binding ClientRole.FixAllCommand}" Margin="8,0,0,0" Visibility="{Binding ClientRole.CanFixAll, Converter={StaticResource BoolToVisibilityConverter}}"
+                                        ToolTip="Sửa một lượt các mục app tự sửa được. App liệt kê và hỏi trước khi làm. Không đụng tới phần Tùy chọn." />
+                            </StackPanel>
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Text="{Binding ClientRole.Summary}" Style="{StaticResource SectionTitle}" HorizontalAlignment="Left" />
+                            </StackPanel>
+                        </DockPanel>
+                        <ItemsControl ItemsSource="{Binding ClientRole.ToFix}" Focusable="False">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <c:InfoRow State="{Binding StatusText}" StateBrush="{Binding Status, Converter={StaticResource StatusToBrushConverter}}"
+                                               Title="{Binding Title}" Detail="{Binding Finding}" Note="{Binding Advice}">
+                                        <StackPanel>
+                                            <StackPanel Visibility="{Binding CanFix, Converter={StaticResource BoolToVisibilityConverter}}">
+                                                <Button Content="{Binding FixText}" Style="{StaticResource SecondaryButton}" Command="{Binding DataContext.ClientRole.FixCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" Visibility="{Binding IsRisky, Converter={StaticResource BoolToVisibilityConverter}, ConverterParameter=Invert}"
+                                                        ToolTip="Sửa mục này hoặc mở đúng chỗ để sửa. App hỏi trước khi đổi cài đặt, rồi kiểm tra lại." />
+                                                <Button Content="{Binding FixText}" Style="{StaticResource DangerButton}" Command="{Binding DataContext.ClientRole.FixCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" Visibility="{Binding IsRisky, Converter={StaticResource BoolToVisibilityConverter}}"
+                                                        ToolTip="Cài đặt này làm máy kém an toàn hơn. App nói rõ ảnh hưởng và hỏi trước khi đổi." />
+                                            </StackPanel>
+                                            <Button Content="Xem hướng dẫn" Style="{StaticResource SecondaryButton}" Margin="0,6,0,0" Command="{Binding DataContext.ShowGuideCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding Guide}" Visibility="{Binding HasGuide, Converter={StaticResource BoolToVisibilityConverter}}"
+                                                    ToolTip="Mở hướng dẫn từng bước có hình cho phần phải tự làm." />
+                                        </StackPanel>
+                                    </c:InfoRow>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <StackPanel Visibility="{Binding ClientRole.HasOptional, Converter={StaticResource BoolToVisibilityConverter}}" Margin="0,16,0,0">
+                            <TextBlock Text="Tùy chọn" Style="{StaticResource SectionTitle}" />
+                            <TextBlock Text="Chỉ bật khi gặp đúng lỗi ghi ở từng dòng. Không bật thì vẫn in bình thường." Style="{StaticResource PageHint}" Margin="0,2,0,0" />
+                            <ItemsControl ItemsSource="{Binding ClientRole.Optional}" Focusable="False">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <c:InfoRow State="{Binding StatusText}" StateBrush="{Binding Status, Converter={StaticResource StatusToBrushConverter}}"
+                                                   Title="{Binding Title}" Detail="{Binding Finding}" Note="{Binding Advice}">
+                                            <StackPanel Visibility="{Binding CanFix, Converter={StaticResource BoolToVisibilityConverter}}">
+                                                <Button Content="{Binding FixText}" Style="{StaticResource SecondaryButton}" Command="{Binding DataContext.ClientRole.FixCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" Visibility="{Binding IsRisky, Converter={StaticResource BoolToVisibilityConverter}, ConverterParameter=Invert}"
+                                                        ToolTip="Sửa mục này hoặc mở đúng chỗ để sửa. App hỏi trước khi đổi cài đặt, rồi kiểm tra lại." />
+                                                <Button Content="{Binding FixText}" Style="{StaticResource DangerButton}" Command="{Binding DataContext.ClientRole.FixCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" Visibility="{Binding IsRisky, Converter={StaticResource BoolToVisibilityConverter}}"
+                                                        ToolTip="Cài đặt này làm máy kém an toàn hơn. App nói rõ ảnh hưởng và hỏi trước khi đổi." />
+                                            </StackPanel>
+                                        </c:InfoRow>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                        <Expander Visibility="{Binding ClientRole.Passed.Count, Converter={StaticResource PresenceToVisibilityConverter}}">
+                            <Expander.Header>
+                                <TextBlock Text="{Binding ClientRole.PassedText}" ToolTip="Xem các điều kiện máy này đã đạt." />
+                            </Expander.Header>
+                            <StackPanel Style="{StaticResource ExpanderBody}">
+                                <ItemsControl ItemsSource="{Binding ClientRole.Passed}" Focusable="False">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <c:InfoRow State="{Binding StatusText}" StateBrush="{Binding Status, Converter={StaticResource StatusToBrushConverter}}"
+                                                       Title="{Binding Title}" Detail="{Binding Finding}" Note="{Binding Advice}">
+                                                <StackPanel Visibility="{Binding CanFix, Converter={StaticResource BoolToVisibilityConverter}}">
+                                                    <Button Content="{Binding FixText}" Style="{StaticResource SecondaryButton}" Command="{Binding DataContext.ClientRole.FixCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" Visibility="{Binding IsRisky, Converter={StaticResource BoolToVisibilityConverter}, ConverterParameter=Invert}"
+                                                            ToolTip="Sửa mục này hoặc mở đúng chỗ để sửa. App hỏi trước khi đổi cài đặt, rồi kiểm tra lại." />
+                                                    <Button Content="{Binding FixText}" Style="{StaticResource DangerButton}" Command="{Binding DataContext.ClientRole.FixCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" Visibility="{Binding IsRisky, Converter={StaticResource BoolToVisibilityConverter}}"
+                                                            ToolTip="Cài đặt này làm máy kém an toàn hơn. App nói rõ ảnh hưởng và hỏi trước khi đổi." />
+                                                </StackPanel>
+                                            </c:InfoRow>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Expander>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <TabItem Header="Tài khoản đã lưu">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+                    <StackPanel Margin="0,14,10,10">
+                        <TextBlock Text="Tài khoản để vào máy Host" Style="{StaticResource SectionTitle}" />
+                        <TextBlock Text="Lưu một lần để Windows không hỏi mật khẩu nữa." Style="{StaticResource PageHint}" />
+                        <Grid Margin="0,0,0,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" Margin="0,0,10,0">
+                                <TextBlock Text="Máy Host (tên hoặc IP)" Style="{StaticResource FieldLabel}" />
+                                <TextBox Text="{Binding CredHost, UpdateSourceTrigger=PropertyChanged}"
+                                         ToolTip="Tên hoặc địa chỉ IP của máy đang share máy in." />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Margin="0,0,10,0">
+                                <TextBlock Text="Tài khoản" Style="{StaticResource FieldLabel}" />
+                                <TextBox Text="{Binding CredUser, UpdateSourceTrigger=PropertyChanged}"
+                                         ToolTip="Tài khoản trên máy Host, ví dụ TENMAYHOST\mayin." />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2" Margin="0,0,10,0">
+                                <TextBlock Text="Mật khẩu" Style="{StaticResource FieldLabel}" />
+                                <PasswordBox x:Name="CredPasswordBox" PasswordChanged="CredPasswordBox_PasswordChanged"
+                                             ToolTip="Mật khẩu của tài khoản trên máy Host." />
+                            </StackPanel>
+                        </Grid>
+                        <WrapPanel>
+                            <Button Content="Thử và lưu" Style="{StaticResource PrimaryButton}" Command="{Binding SaveCredentialCommand}" Margin="0,0,8,6"
+                                    ToolTip="Thử đăng nhập vào Host. Vào được thì lưu tài khoản vào Windows, không vào được thì app hỏi có lưu không." />
+                            <Button Content="Chỉ thử" Style="{StaticResource SecondaryButton}" Command="{Binding TestSmbLoginCommand}" Margin="0,0,8,6"
+                                    ToolTip="Thử đăng nhập vào Host và báo mã lỗi nếu thất bại. Không lưu gì." />
+                        </WrapPanel>
+                        <TextBlock Text="Đã lưu trên máy này" Style="{StaticResource SectionTitle}" Margin="0,14,0,2" />
+                        <ItemsControl ItemsSource="{Binding Credentials}" Focusable="False">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <c:InfoRow State="{Binding CredentialType}" Title="{Binding TargetName}" Detail="{Binding UserName}" Note="{Binding LastWritten, StringFormat='Cập nhật {0:dd/MM/yyyy HH:mm}'}">
+                                        <Button Content="Xóa" Style="{StaticResource DangerButton}" Command="{Binding DataContext.DeleteCredentialCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"
+                                                ToolTip="Xóa tài khoản này khỏi Windows Credential Manager. App hỏi trước khi xóa." />
+                                    </c:InfoRow>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <TabItem Header="Host đổi địa chỉ">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+                    <StackPanel Margin="0,14,10,10">
+                        <DockPanel Margin="0,0,0,6">
+                            <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="12,0,0,0">
+                                <Button Content="Kiểm tra" Style="{StaticResource PrimaryButton}" Command="{Binding CheckMovedHostsCommand}"
+                                        ToolTip="Kiểm tra từng máy in mạng và tìm địa chỉ mới nếu Host đã đổi IP. Chỉ đọc." />
+                            </StackPanel>
+                            <TextBlock Text="Máy in mạng trên máy này còn trỏ đúng không?" Style="{StaticResource SectionTitle}" />
+                        </DockPanel>
+                        <TextBlock Text="Dùng khi máy Host hoặc máy in đổi IP nên không in được nữa." Style="{StaticResource PageHint}" />
+                        <ItemsControl ItemsSource="{Binding RelocationItems}" Focusable="False">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <c:InfoRow State="{Binding Status, Converter={StaticResource StatusToLabelConverter}}" StateBrush="{Binding Status, Converter={StaticResource StatusToBrushConverter}}"
+                                               Title="{Binding PrinterName}" Detail="{Binding Message}" Note="{Binding OldAddress, StringFormat='Đang trỏ tới {0}'}">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBox Text="{Binding NewAddress, UpdateSourceTrigger=PropertyChanged}" Width="150" Margin="0,0,8,0"
+                                                     ToolTip="Tên máy hoặc IP mới. App tự điền nếu tìm được, bạn có thể sửa lại." />
+                                            <Button Content="Trỏ sang đây" Style="{StaticResource SecondaryButton}" Command="{Binding DataContext.RepointPrinterCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"
+                                                    ToolTip="Trỏ máy in này sang địa chỉ bên trái. App thử địa chỉ mới trước, chỉ bỏ kết nối cũ khi kết nối mới chạy được." />
+                                        </StackPanel>
+                                    </c:InfoRow>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+        </TabControl>
+    </DockPanel>
+</UserControl>

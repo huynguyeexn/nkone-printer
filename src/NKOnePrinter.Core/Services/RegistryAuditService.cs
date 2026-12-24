@@ -13,6 +13,7 @@ namespace NKOnePrinter.Core.Services
         public const string KeyEnvX64DriversV3 = @"SYSTEM\CurrentControlSet\Control\Print\Environments\Windows x64\Drivers\Version-3";
         public const string KeyEnvX64WinPrint = @"SYSTEM\CurrentControlSet\Control\Print\Environments\Windows x64\Print Processors\winprint";
         public const string KeyControlPrint = @"SYSTEM\CurrentControlSet\Control\Print";
+        public const string KeyPolicyPrinters = @"SOFTWARE\Policies\Microsoft\Windows NT\Printers";
         public const string KeyPolicyRpc = @"SOFTWARE\Policies\Microsoft\Windows NT\Printers\RPC";
         public const string KeyPolicyPointAndPrint = @"SOFTWARE\Policies\Microsoft\Windows NT\Printers\PointAndPrint";
         public const string KeyLanmanParams = @"SYSTEM\CurrentControlSet\Services\LanmanWorkstation\Parameters";
@@ -28,6 +29,8 @@ namespace NKOnePrinter.Core.Services
             new KeyValuePair<string, string>(KeyControlPrint, "RpcAuthnLevelPrivacyEnabled"),
             new KeyValuePair<string, string>(KeyPolicyRpc, "RpcUseNamedPipeProtocol"),
             new KeyValuePair<string, string>(KeyPolicyRpc, "RpcAuthentication"),
+            new KeyValuePair<string, string>(KeyPolicyRpc, "RpcProtocols"),
+            new KeyValuePair<string, string>(KeyPolicyPrinters, "RegisterSpoolerRemoteRpcEndPoint"),
             new KeyValuePair<string, string>(KeyPolicyPointAndPrint, "RestrictDriverInstallationToAdministrators"),
             new KeyValuePair<string, string>(KeyLanmanParams, "AllowInsecureGuestAuth"),
             new KeyValuePair<string, string>(KeyLanmanParams, "RequireSecuritySignature")
@@ -124,8 +127,10 @@ namespace NKOnePrinter.Core.Services
                 ExpectedValue = "0 (Khuyên dùng trên Host share LAN)",
                 ActualValue = rpcPrivacy == null ? "(Chưa đặt - mặc định 1)" : rpcPrivacy.ToString(),
                 Status = rpcPrivacyDisabled ? CheckStatus.Ok : CheckStatus.Warning,
-                Description = "Cần đặt = 0 trên máy chủ Share (và Client nếu cần) để tránh lỗi 0x0000011b.",
-                RelatedPreset = FixPresetId.Fix0x0000011b
+                Description = "Chỉ bật trên máy Host, khi máy trạm báo 0x0000011b và không cập nhật Windows được. Giảm bảo vệ RPC của dịch vụ in.",
+                RelatedPreset = FixPresetId.Fix0x0000011b,
+                IsOptional = true,
+                IsTurnedOn = rpcPrivacyDisabled
             });
 
             // 6. RPC Policy (Win11 22H2+ 0x00000709)
@@ -142,8 +147,10 @@ namespace NKOnePrinter.Core.Services
                     rpcPipe == null ? "Default" : rpcPipe.ToString(),
                     rpcAuth == null ? "Default" : rpcAuth.ToString()),
                 Status = CheckStatus.Ok,
-                Description = "Bật NamedPipe=1 để khắc phục 0x00000709 trên Win11 22H2+; có thể hoàn tác mặc định nếu gây xung đột.",
-                RelatedPreset = FixPresetId.Fix0x00000709EnableNamedPipe
+                Description = "Chỉ bật khi Windows 11 22H2 trở lên báo 0x00000709 lúc thêm máy in. Máy in share sẽ kết nối qua Named Pipes như Windows cũ.",
+                RelatedPreset = FixPresetId.Fix0x00000709EnableNamedPipe,
+                IsOptional = true,
+                IsTurnedOn = rpcPipe != null && Convert.ToInt32(rpcPipe) == 1
             });
 
             // 7. Point and Print (0x00000bcb)
@@ -158,8 +165,10 @@ namespace NKOnePrinter.Core.Services
                 ExpectedValue = "0 (Cho phép kéo driver từ Host)",
                 ActualValue = restrictDrv == null ? "(Chưa đặt - mặc định 1)" : restrictDrv.ToString(),
                 Status = allowNonAdminDrv ? CheckStatus.Ok : CheckStatus.Warning,
-                Description = "Đặt = 0 để tránh lỗi 0x00000bcb khi cài driver máy in share.",
-                RelatedPreset = FixPresetId.Fix0x00000bcb
+                Description = "Chỉ bật khi người dùng thường thêm máy in và báo 0x00000bcb. Ai cũng cài được driver từ Host.",
+                RelatedPreset = FixPresetId.Fix0x00000bcb,
+                IsOptional = true,
+                IsTurnedOn = allowNonAdminDrv
             });
 
             // 8. AllowInsecureGuestAuth (Access Denied on Guest SMB shares)
@@ -174,8 +183,10 @@ namespace NKOnePrinter.Core.Services
                 ExpectedValue = "1 (Nếu Host share không mật khẩu)",
                 ActualValue = guestAuth == null ? "(Chưa đặt - mặc định 0)" : guestAuth.ToString(),
                 Status = guestEnabled ? CheckStatus.Ok : CheckStatus.Warning,
-                Description = "Cho phép Windows 10/11 truy cập máy chủ share LAN không yêu cầu mật khẩu (Guest).",
-                RelatedPreset = FixPresetId.FixAllowInsecureGuestAuth
+                Description = "Chỉ bật khi Host không đặt mật khẩu và không đổi được. An toàn hơn là dùng tài khoản share.",
+                RelatedPreset = FixPresetId.FixAllowInsecureGuestAuth,
+                IsOptional = true,
+                IsTurnedOn = guestEnabled
             });
 
             // 9. SMB Signing (Windows 11 24H2 RequireSecuritySignature)
@@ -190,8 +201,10 @@ namespace NKOnePrinter.Core.Services
                 ExpectedValue = "0 (Tương thích Host Share Win7/10 cũ)",
                 ActualValue = smbSign == null ? "(Chưa đặt - Win11 24H2 mặc định 1)" : smbSign.ToString(),
                 Status = smbSignDisabled ? CheckStatus.Ok : CheckStatus.Warning,
-                Description = "Win11 24H2 bật bắt buộc SMB Signing gây mất kết nối tới Host Share cũ. Đặt = 0 để tương thích.",
-                RelatedPreset = FixPresetId.FixSmbSigningWin11
+                Description = "Chỉ bật khi Windows 11 24H2 không vào được máy Host đời cũ. Kết nối share kém an toàn hơn.",
+                RelatedPreset = FixPresetId.FixSmbSigningWin11,
+                IsOptional = true,
+                IsTurnedOn = smbSignDisabled
             });
 
             return items;
@@ -255,6 +268,15 @@ namespace NKOnePrinter.Core.Services
                         _registry.EnsureKey(KeyLanmanParams);
                         _registry.SetDwordValue(KeyLanmanParams, "RequireSecuritySignature", 0);
                         return OperationResult.Ok("Đã tắt bắt buộc SMB Signing (RequireSecuritySignature = 0) cho Win11 24H2." + backupNote);
+
+                    case FixPresetId.AllowSpoolerClients:
+                        _registry.DeleteValueIfExists(KeyPolicyPrinters, "RegisterSpoolerRemoteRpcEndPoint");
+                        return OperationResult.Ok("Đã cho Print Spooler nhận kết nối từ máy khác." + backupNote);
+
+                    case FixPresetId.ListenRpcNamedPipes:
+                        _registry.EnsureKey(KeyPolicyRpc);
+                        _registry.SetDwordValue(KeyPolicyRpc, "RpcProtocols", 7);
+                        return OperationResult.Ok("Đã cho Print Spooler nhận lệnh in qua cả TCP và Named Pipes (RpcProtocols = 7)." + backupNote);
 
                     default:
                         return OperationResult.Fail("Preset không được hỗ trợ: " + preset);

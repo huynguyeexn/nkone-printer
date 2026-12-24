@@ -26,6 +26,60 @@ namespace NKOnePrinter.Tests
             throw new DirectoryNotFoundException("Could not locate NKOnePrinter.sln from " + AppDomain.CurrentDomain.BaseDirectory);
         }
 
+        private static string AppDir { get { return Path.Combine(FindRepoRoot(), "src", "NKOnePrinter.App"); } }
+
+        /// <summary>The main window and its pages.</summary>
+        private static List<string> ScreenFiles()
+        {
+            var files = Directory.GetFiles(Path.Combine(AppDir, "Views"), "*.xaml").ToList();
+            Assert.NotEmpty(files);
+            files.Add(Path.Combine(AppDir, "MainWindow.xaml"));
+            return files;
+        }
+
+        private static string AllScreens() { return string.Concat(ScreenFiles().Select(File.ReadAllText)); }
+
+        private static bool HasStyle(XElement e, string key)
+        {
+            return ((string)e.Attribute("Style") ?? string.Empty) == "{StaticResource " + key + "}";
+        }
+
+        [Fact]
+        public void Tables_AreOnlyForReading()
+        {
+            foreach (string file in ScreenFiles())
+            {
+                Assert.DoesNotContain(XDocument.Load(file).Descendants(),
+                    e => e.Name.LocalName == "DataGrid" && (e.Attribute("SelectedItem") != null || e.Descendants().Any(d => d.Name.LocalName == "Button")));
+            }
+        }
+
+        [Fact]
+        public void EachTab_HasAtMostOnePrimaryButtonAtATime()
+        {
+            foreach (string file in ScreenFiles())
+            {
+                foreach (var tab in XDocument.Load(file).Descendants().Where(e => e.Name.LocalName == "TabItem"))
+                {
+                    // Buttons under a Visibility binding stand in for each other.
+                    int always = tab.Descendants().Count(e => e.Name.LocalName == "Button" && HasStyle(e, "PrimaryButton")
+                        && !e.AncestorsAndSelf().TakeWhile(a => a != tab).Any(a => a.Attribute("Visibility") != null));
+                    Assert.True(always <= 1, Path.GetFileName(file) + ", tab " + (string)tab.Attribute("Header") + " shows " + always + " primary buttons.");
+                }
+            }
+        }
+
+        [Fact]
+        public void Texts_MustNotPointToTheOldNumberedPages()
+        {
+            var old = new Regex(@"mục \d|Rollback ở|Host Auto-Setup ở");
+            foreach (string file in Directory.GetFiles(Path.Combine(FindRepoRoot(), "src"), "*.*", SearchOption.AllDirectories)
+                .Where(f => f.EndsWith(".xaml") || f.EndsWith(".cs")))
+            {
+                Assert.False(old.IsMatch(File.ReadAllText(file)), Path.GetFileName(file) + " mentions a page by its old number.");
+            }
+        }
+
         [Fact]
         public void Views_MustNotContainHardcodedHexColors_UseDesignTokensInstead()
         {
@@ -72,20 +126,20 @@ namespace NKOnePrinter.Tests
         public void MainWindow_AllCommandBindings_MustExistInMainViewModel()
         {
             string root = FindRepoRoot();
-            string xaml = File.ReadAllText(Path.Combine(root, "src", "NKOnePrinter.App", "MainWindow.xaml"));
-            string vm = string.Concat(Directory.GetFiles(Path.Combine(root, "src", "NKOnePrinter.App", "ViewModels"), "MainViewModel*.cs").Select(File.ReadAllText));
+            string xaml = AllScreens();
+            string vm = string.Concat(Directory.GetFiles(Path.Combine(root, "src", "NKOnePrinter.App", "ViewModels"), "*.cs").Select(File.ReadAllText));
 
             var vmProps = new HashSet<string>(
                 Regex.Matches(vm, @"public\s+[\w<>\.\?]+\s+(\w+)\s*\{")
                     .Cast<Match>().Select(m => m.Groups[1].Value));
 
-            var boundCommands = Regex.Matches(xaml, @"Command=""\{Binding\s+(?:DataContext\.)?(\w+)")
+            var boundCommands = Regex.Matches(xaml, @"Command=""\{Binding\s+(?:DataContext\.)?(?:HostRole\.|ClientRole\.)?(\w+)")
                 .Cast<Match>().Select(m => m.Groups[1].Value).Distinct().ToList();
 
             Assert.NotEmpty(boundCommands);
             foreach (string cmd in boundCommands)
             {
-                Assert.True(vmProps.Contains(cmd), "MainWindow.xaml binds Command '" + cmd + "' which does not exist in MainViewModel.cs");
+                Assert.True(vmProps.Contains(cmd), "A screen binds Command '" + cmd + "' which does not exist in the view models");
             }
         }
 
@@ -108,8 +162,7 @@ namespace NKOnePrinter.Tests
         [Fact]
         public void MainWindow_MustBindIsBusy_AndSupportEnterKeyShortcuts()
         {
-            string root = FindRepoRoot();
-            string xaml = File.ReadAllText(Path.Combine(root, "src", "NKOnePrinter.App", "MainWindow.xaml"));
+            string xaml = AllScreens();
 
             Assert.Contains("{Binding IsBusy", xaml);
             Assert.Contains("Key=\"Return\"", xaml);
@@ -138,9 +191,7 @@ namespace NKOnePrinter.Tests
         public void MainWindow_EveryControl_MustDescribeItselfOnHover()
         {
             var kinds = new HashSet<string> { "Button", "RadioButton", "CheckBox", "TextBox", "ComboBox", "PasswordBox", "DatePicker" };
-            var doc = XDocument.Load(Path.Combine(FindRepoRoot(), "src", "NKOnePrinter.App", "MainWindow.xaml"), LoadOptions.SetLineInfo);
-
-            var missing = doc.Descendants()
+            var missing = ScreenFiles().SelectMany(f => XDocument.Load(f, LoadOptions.SetLineInfo).Descendants())
                 .Where(e => kinds.Contains(e.Name.LocalName) && string.IsNullOrWhiteSpace((string)e.Attribute("ToolTip")))
                 .Select(e => e.Name.LocalName + " at line " + ((System.Xml.IXmlLineInfo)e).LineNumber)
                 .ToList();

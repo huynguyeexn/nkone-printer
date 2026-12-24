@@ -1,5 +1,4 @@
 using System;
-using System.IO;
 using System.Text;
 using System.Threading.Tasks;
 using NKOnePrinter.Core.Models;
@@ -17,7 +16,7 @@ namespace NKOnePrinter.Core.Services
             _spoolerService = spoolerService;
         }
 
-        public OperationResult DisableUsbSelectiveSuspend()
+        public static OperationResult DisableUsbSelectiveSuspend()
         {
             // GUIDs: USB settings subgroup = 2a737441-1930-4402-8d77-b2bebba308a3
             // USB selective suspend setting = 48e6b7a6-50f5-4782-a5d4-53bb8f07e226
@@ -50,15 +49,14 @@ namespace NKOnePrinter.Core.Services
             await ProcessRunner.RunAsync("netsh.exe", "advfirewall firewall add rule name=\"NKOne_Allow_SMB_445\" dir=in action=allow protocol=TCP localport=445", 10000);
             await ProcessRunner.RunAsync("netsh.exe", "advfirewall firewall add rule name=\"NKOne_Allow_RPC_135\" dir=in action=allow protocol=TCP localport=135", 10000);
             sb.AppendLine("- Firewall 445 & 135: Đã thêm rule cho phép kết nối LAN.");
+            // Windows 11 22H2 and later also reach the Spooler on dynamic RPC ports, which only this group covers.
+            var sharing = await Task.Run(() => ShareFixService.OpenFirewall());
+            sb.AppendLine("- File and Printer Sharing: " + sharing.Message);
 
             // 3. Repair NTFS Permissions on C:\Windows\System32\spool\PRINTERS
             if (onLog != null) onLog("[3/5] Kiểm tra & sửa quyền NTFS thư mục spool\\PRINTERS...");
-            string printersDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), @"spool\PRINTERS");
-            if (Directory.Exists(printersDir))
-            {
-                await ProcessRunner.RunAsync("icacls.exe", string.Format("\"{0}\" /grant *S-1-5-18:(OI)(CI)F /grant *S-1-5-32-544:(OI)(CI)F /grant *S-1-1-0:(OI)(CI)M /Q", printersDir), 15000);
-                sb.AppendLine("- Quyền spool\\PRINTERS: Đã cấp quyền chuẩn (SYSTEM/Administrators/Everyone).");
-            }
+            var folderRes = await Task.Run(() => SpoolFolderService.Repair());
+            sb.AppendLine("- Quyền spool\\PRINTERS: " + folderRes.Message);
 
             // 4. Disable USB Selective Suspend
             if (onLog != null) onLog("[4/5] Tắt USB Selective Suspend để máy in USB không bị ngủ...");

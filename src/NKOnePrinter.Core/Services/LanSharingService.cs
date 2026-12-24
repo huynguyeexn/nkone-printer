@@ -13,8 +13,6 @@ namespace NKOnePrinter.Core.Services
     /// <summary>Workgroup visibility, NetBIOS over TCP/IP and password protected sharing.</summary>
     public class LanSharingService
     {
-        // Resource IDs keep the rule group name independent of the Windows display language.
-        private const string NetworkDiscoveryGroup = "@FirewallAPI.dll,-32752";
         private static readonly string[] DiscoveryServices = { "fdPHost", "FDResPub", "SSDPSRV", "upnphost" };
         private const uint NetbiosEnabled = 1;
 
@@ -40,7 +38,8 @@ namespace NKOnePrinter.Core.Services
 
             try
             {
-                int rules = EnableDiscoveryFirewallRules();
+                AppLogBus.Emit("FIREWALL", "Bật rule Network Discovery cho mạng Private và Domain");
+                int rules = FirewallService.EnableGroup(FirewallService.NetworkDiscoveryGroup);
                 details.Append("Rule firewall Network Discovery đã bật: ").Append(rules).Append(". ");
                 allOk &= rules > 0;
             }
@@ -61,33 +60,6 @@ namespace NKOnePrinter.Core.Services
             return allOk
                 ? OperationResult.Ok("Đã bật các dịch vụ và rule firewall để thấy máy trong WORKGROUP. Có thể cần vài phút để danh sách cập nhật.", details.ToString().Trim())
                 : OperationResult.Fail("Chỉ bật được một phần các dịch vụ tìm máy trong WORKGROUP.", 0, details.ToString().Trim());
-        }
-
-        /// <summary>
-        /// Enables the Network Discovery rules for private and domain networks. Some Windows builds ship these rules for
-        /// every profile at once; those are narrowed first, so that discovery never opens on public Wi-Fi.
-        /// </summary>
-        private static int EnableDiscoveryFirewallRules()
-        {
-            const int domainAndPrivate = 1 | 2;
-            const int publicProfile = 4;
-
-            AppLogBus.Emit("FIREWALL", "Bật rule Network Discovery cho mạng Private và Domain");
-            dynamic policy = Activator.CreateInstance(Type.GetTypeFromProgID("HNetCfg.FwPolicy2", true));
-            int enabled = 0;
-            foreach (dynamic rule in policy.Rules)
-            {
-                if (!string.Equals((string)rule.Grouping, NetworkDiscoveryGroup, StringComparison.OrdinalIgnoreCase)) continue;
-                int profiles = (int)rule.Profiles;
-                if ((profiles & domainAndPrivate) == 0) continue;
-                if (!(bool)rule.Enabled)
-                {
-                    if ((profiles & publicProfile) != 0) rule.Profiles = domainAndPrivate;
-                    rule.Enabled = true;
-                }
-                enabled++;
-            }
-            return enabled;
         }
 
         public OperationResult EnableNetbios()
@@ -232,22 +204,14 @@ namespace NKOnePrinter.Core.Services
 
         private static List<string> GetPublicNetworks()
         {
-            var names = new List<string>();
             try
             {
-                using (var searcher = new ManagementObjectSearcher(@"root\StandardCimv2", "SELECT Name, NetworkCategory FROM MSFT_NetConnectionProfile"))
-                {
-                    foreach (var profile in searcher.Get())
-                    {
-                        if (Convert.ToUInt32(profile["NetworkCategory"]) == 0) names.Add((string)profile["Name"]);
-                    }
-                }
+                return NetworkCategoryService.List().Where(n => n.Category == NetworkInfo.Public).Select(n => n.Name).ToList();
             }
             catch
             {
-                // Windows 7 has no MSFT_NetConnectionProfile class.
+                return new List<string>(); // Only adds a hint to the result.
             }
-            return names;
         }
 
         private List<NetbiosAdapterState> LoadNetbiosState()

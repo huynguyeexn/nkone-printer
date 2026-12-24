@@ -57,7 +57,7 @@ namespace NKOnePrinter.Core.Services
                 _cts = new CancellationTokenSource();
                 Task.Run(() => ListenLoopAsync(_cts.Token));
 
-                return OperationResult.Ok(string.Format("Đã bật Host Mode P2P tại cổng TCP {0} — Mã PIN phiên này: {1}", port, Pin));
+                return OperationResult.Ok(string.Format("Đã mở cổng so sánh TCP {0}, mã PIN: {1}", port, Pin));
             }
             catch (Exception ex)
             {

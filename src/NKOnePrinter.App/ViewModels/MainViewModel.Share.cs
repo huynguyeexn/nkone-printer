@@ -1,0 +1,122 @@
+using System.Diagnostics;
+using System.Linq;
+using System.Threading.Tasks;
+using NKOnePrinter.Core.Models;
+using NKOnePrinter.Core.Services;
+
+namespace NKOnePrinter.App.ViewModels
+{
+    /// <summary>The list of what a host and a client need before a shared printer works.</summary>
+    public partial class MainViewModel
+    {
+        private ShareConditionService _shareConditions;
+        private ShareFixService _shareFixes;
+
+        public ShareRoleViewModel HostRole { get; private set; }
+        public ShareRoleViewModel ClientRole { get; private set; }
+
+        private void InitShareConditions(ISymptomProbe lan)
+        {
+            _shareConditions = new ShareConditionService(new SystemShareProbe(_registryProvider, _registryAudit, _lanSharingService), lan);
+            _shareFixes = new ShareFixService(_registryAudit, _lanSharingService, _spoolerService, _backupService);
+            HostRole = new ShareRoleViewModel(true, () => CheckShareAsync(HostRole), () => FixAllShareAsync(HostRole), c => FixShareConditionAsync(HostRole, c));
+            ClientRole = new ShareRoleViewModel(false, () => CheckShareAsync(ClientRole), () => FixAllShareAsync(ClientRole), c => FixShareConditionAsync(ClientRole, c));
+        }
+
+        private async Task CheckShareAsync(ShareRoleViewModel role)
+        {
+            if (IsBusy) return;
+            IsBusy = true;
+            bool asHost = role == HostRole;
+            string target = TargetUncPath;
+            role.Clear(asHost ? "Đang kiểm tra máy này..." : "Đang kiểm tra máy này và đường tới Host...");
+            try
+            {
+                var found = await Task.Run(() => asHost ? _shareConditions.CheckHost() : _shareConditions.CheckClient(target));
+                role.Show(found);
+                Log("[ĐIỀU KIỆN SHARE] " + role.Summary);
+                foreach (var c in found.Where(c => c.Status == CheckStatus.Error)) Log("[ĐIỀU KIỆN SHARE] " + c.Title + ": " + c.Finding);
+            }
+            finally { IsBusy = false; }
+        }
+
+        private async Task FixAllShareAsync(ShareRoleViewModel role)
+        {
+            var fixes = role.BulkFixes;
+            if (IsBusy || fixes.Count == 0) return;
+            if (!Confirm("App sẽ sửa " + fixes.Count + " mục:\n\n" + string.Join("\n", fixes.Select(c => "• " + c.Title + ": " + c.Advice))
+                + "\n\nCác mục \"Tùy chọn\" được giữ nguyên. Tiếp tục?")) return;
+            var res = await RunExclusiveAsync("Đang sửa các điều kiện chưa đạt...", () => _shareFixes.Apply(fixes));
+            if (res != null) await CheckShareAsync(role);
+        }
+
+        private async Task FixShareConditionAsync(ShareRoleViewModel role, ShareCondition condition)
+        {
+            if (IsBusy) return;
+            string target = (TargetUncPath ?? string.Empty).Trim();
+            OperationResult res;
+            switch (condition.Fix)
+            {
+                case ShareFix.None:
+                    return;
+                case ShareFix.OpenPrinters:
+                    Process.Start("control.exe", "printers");
+                    return;
+                case ShareFix.OpenPrinterSettings:
+                    Process.Start(new ProcessStartInfo("ms-settings:printers") { UseShellExecute = true });
+                    return;
+                case ShareFix.OpenHostPage:
+                    Open(HostTab.Account);
+                    return;
+                case ShareFix.OpenCredentialPage:
+                    OpenCredentials(target);
+                    return;
+                case ShareFix.FindMovedHost:
+                    Open(ClientTab.MovedHost);
+                    await CheckMovedHostsAsync();
+                    return;
+                case ShareFix.AddPrinter:
+                    res = await RunExclusiveAsync("Đang thêm máy in...", () => AddSharedPrinter(target));
+                    break;
+                case ShareFix.ApplyPreset:
+                    if (!ConfirmPreset(condition.Preset)) return;
+                    res = await RunExclusiveAsync("Đang sửa: " + condition.Title + "...", () => _shareFixes.Apply(new[] { condition }));
+                    RefreshRegistry();
+                    RefreshBackups();
+                    break;
+                default:
+                    if (!Confirm(condition.Title + "\n\n" + condition.Finding + "\n" + condition.Advice + "\n\n\"" + condition.FixText + "\" ngay bây giờ?")) return;
+                    res = await RunExclusiveAsync("Đang sửa: " + condition.Title + "...", () => _shareFixes.Apply(new[] { condition }));
+                    if (condition.Fix == ShareFix.RemoveBidiFiles) RefreshBackups();
+                    break;
+            }
+            if (res != null && res.Success) await CheckShareAsync(role);
+        }
+
+        private void OpenCredentials(string printerPath)
+        {
+            string host, share;
+            NetworkTraceService.ParseUncPrinterPath(printerPath, out host, out share);
+            CredHost = host;
+            Open(ClientTab.Credentials);
+        }
+
+        /// <summary>Says what a registry repair changes, and what it costs in security, before it runs.</summary>
+        private static bool ConfirmPreset(FixPresetId preset)
+        {
+            var info = FixPresetCatalog.Get(preset);
+            return Confirm(info.Effect
+                + (info.WeakensSecurity ? "\n\nKÉM AN TOÀN HƠN: " + info.Risk : string.Empty)
+                + "\n\nApp backup Registry trước rồi khởi động lại dịch vụ in. Hoàn tác ở \"Nâng cao\", tab \"Registry\". Tiếp tục?", info.WeakensSecurity);
+        }
+
+        /// <summary>Adds a shared printer for the person at the keyboard, also when the app runs as another administrator.</summary>
+        private OperationResult AddSharedPrinter(string target)
+        {
+            var added = _printerProvision.AddSmbSharePrinter(target);
+            if (!added.Success) return added;
+            var handOver = _desktopUser.HandOverConnection(target);
+            return handOver.Success ? added : handOver;
+        }
+    }
+}

@@ -35,7 +35,6 @@ namespace NKOnePrinter.App.ViewModels
         private readonly WsdPortMigrationService _wsdService;
         private readonly LanDiscoveryService _lanService;
         private readonly PrinterProfileService _profileService;
-        private readonly HostSetupService _hostSetupService;
         private readonly UpdateService _updateService;
         private readonly ShareAccountService _shareAccountService;
         private readonly AccountLockoutService _lockoutService;
@@ -65,7 +64,6 @@ namespace NKOnePrinter.App.ViewModels
             _wsdService = new WsdPortMigrationService();
             _lanService = new LanDiscoveryService();
             _profileService = new PrinterProfileService(_driverService, _printerProvision);
-            _hostSetupService = new HostSetupService(_registryAudit, _spoolerService);
             _updateService = new UpdateService();
             _shareAccountService = new ShareAccountService();
             _lockoutService = new AccountLockoutService();
@@ -95,10 +93,10 @@ namespace NKOnePrinter.App.ViewModels
             TargetUncPath = @"\\YN-SHICB-RUANSX\Canon LBP2900";
             TcpPortNumber = 9100;
             P2PPort = 19100;
+            HostPinDisplay = "(chưa bật)";
             LanSubnetPrefix = LanDiscoveryService.DetectLocalSubnetPrefix();
             ProfileFilePath = PrinterProfileService.DefaultProfilePath;
-            ActiveCommandText = "Nhàn rỗi (Idle)";
-            IsLogPanelExpanded = true;
+            ActiveCommandText = "Không có lệnh nào đang chạy";
             MinimizeToTrayOnClose = true;
             StatusBanner = "Sẵn sàng — NKOne Printer Doctor " + UpdateService.DisplayVersion;
 
@@ -106,6 +104,7 @@ namespace NKOnePrinter.App.ViewModels
             AppLogBus.ActiveCommandChanged += OnActiveCommandChanged;
 
             InitCommands();
+            InitNavigation();
             InitFeatures();
             RefreshInitialData();
             StartSpoolerMonitorTimer();
@@ -150,9 +149,6 @@ namespace NKOnePrinter.App.ViewModels
         private bool _isCommandRunning;
         public bool IsCommandRunning { get { return _isCommandRunning; } set { _isCommandRunning = value; OnPropertyChanged(); } }
 
-        private int _selectedTabIndex;
-        public int SelectedTabIndex { get { return _selectedTabIndex; } set { _selectedTabIndex = value; OnPropertyChanged(); } }
-
         private bool _isLogPanelExpanded;
         public bool IsLogPanelExpanded
         {
@@ -167,7 +163,7 @@ namespace NKOnePrinter.App.ViewModels
 
         public string LogToggleButtonText
         {
-            get { return IsLogPanelExpanded ? "Thu gọn" : "Mở rộng"; }
+            get { return IsLogPanelExpanded ? "Ẩn nhật ký lệnh" : "Hiện nhật ký lệnh"; }
         }
 
         private bool _minimizeToTrayOnClose;
@@ -184,11 +180,14 @@ namespace NKOnePrinter.App.ViewModels
         private string _targetUncPath;
         public string TargetUncPath { get { return _targetUncPath; } set { _targetUncPath = value; OnPropertyChanged(); } }
 
-        private TraceStepResult _selectedTraceStep;
-        public TraceStepResult SelectedTraceStep { get { return _selectedTraceStep; } set { _selectedTraceStep = value; OnPropertyChanged(); } }
-
-        private BackupRecord _selectedBackup;
-        public BackupRecord SelectedBackup { get { return _selectedBackup; } set { _selectedBackup = value; OnPropertyChanged(); } }
+        private ErrorCodeInfo _errorResult;
+        public ErrorCodeInfo ErrorResult { get { return _errorResult; } set { _errorResult = value; OnPropertyChanged(); OnPropertyChanged("CanFixError"); OnPropertyChanged("ErrorFixText"); OnPropertyChanged("IsErrorFixRisky"); OnPropertyChanged("IsErrorFixSafe"); } }
+        public bool CanFixError { get { return ErrorResult != null && ErrorResult.FixText.Length > 0; } }
+        public string ErrorFixText { get { return CanFixError ? ErrorResult.FixText : string.Empty; } }
+        public bool IsErrorFixRisky { get { return CanFixError && FixPresetCatalog.Get(ErrorResult.RecommendedPreset).WeakensSecurity; } }
+        public bool IsErrorFixSafe { get { return CanFixError && !IsErrorFixRisky; } }
+        private string _errorSearchText;
+        public string ErrorSearchText { get { return _errorSearchText; } set { _errorSearchText = value; OnPropertyChanged(); } }
 
         // Credentials
         private string _credHost;
@@ -197,8 +196,6 @@ namespace NKOnePrinter.App.ViewModels
         public string CredUser { get { return _credUser; } set { _credUser = value; OnPropertyChanged(); } }
         private string _credPassword;
         public string CredPassword { get { return _credPassword; } set { _credPassword = value; OnPropertyChanged(); } }
-        private CredentialInfo _selectedCredential;
-        public CredentialInfo SelectedCredential { get { return _selectedCredential; } set { _selectedCredential = value; OnPropertyChanged(); } }
 
         // Drivers & INF
         private string _customDriverCatalogPath;
@@ -222,8 +219,6 @@ namespace NKOnePrinter.App.ViewModels
         }
         private InfDriverModelEntry _selectedInfModel;
         public InfDriverModelEntry SelectedInfModel { get { return _selectedInfModel; } set { _selectedInfModel = value; OnPropertyChanged(); } }
-        private DriverInfoModel _selectedInstalledDriver;
-        public DriverInfoModel SelectedInstalledDriver { get { return _selectedInstalledDriver; } set { _selectedInstalledDriver = value; OnPropertyChanged(); } }
 
         // Manual Add Printer & WSD Migration
         private string _addSmbPath;
@@ -241,21 +236,6 @@ namespace NKOnePrinter.App.ViewModels
         private DriverInfoModel _selectedDriverForAdd;
         public DriverInfoModel SelectedDriverForAdd { get { return _selectedDriverForAdd; } set { _selectedDriverForAdd = value; OnPropertyChanged(); } }
 
-        private WsdPrinterItem _selectedWsdPrinter;
-        public WsdPrinterItem SelectedWsdPrinter
-        {
-            get { return _selectedWsdPrinter; }
-            set
-            {
-                _selectedWsdPrinter = value;
-                OnPropertyChanged();
-                if (value != null && !string.IsNullOrEmpty(value.ResolvedIp))
-                    WsdTargetIp = value.ResolvedIp;
-            }
-        }
-        private string _wsdTargetIp;
-        public string WsdTargetIp { get { return _wsdTargetIp; } set { _wsdTargetIp = value; OnPropertyChanged(); } }
-
         // Spooler & System Health & CAPT
         private string _spoolerSummary;
         public string SpoolerSummary { get { return _spoolerSummary; } set { _spoolerSummary = value; OnPropertyChanged(); } }
@@ -265,8 +245,6 @@ namespace NKOnePrinter.App.ViewModels
         public CheckStatus SpoolerHeaderHealth { get { return _spoolerHeaderHealth; } set { _spoolerHeaderHealth = value; OnPropertyChanged(); } }
         private string _spoolerHeaderTooltip;
         public string SpoolerHeaderTooltip { get { return _spoolerHeaderTooltip; } set { _spoolerHeaderTooltip = value; OnPropertyChanged(); } }
-        private PrintJobInfoModel _selectedPrintJob;
-        public PrintJobInfoModel SelectedPrintJob { get { return _selectedPrintJob; } set { _selectedPrintJob = value; OnPropertyChanged(); } }
         private bool _clearDriverCacheOnReset;
         public bool ClearDriverCacheOnReset { get { return _clearDriverCacheOnReset; } set { _clearDriverCacheOnReset = value; OnPropertyChanged(); } }
         private string _systemHealthSummary;
@@ -293,6 +271,8 @@ namespace NKOnePrinter.App.ViewModels
         public string NewSharePassword { get; set; }
         private string _lockoutPolicyText;
         public string LockoutPolicyText { get { return _lockoutPolicyText; } set { _lockoutPolicyText = value; OnPropertyChanged(); } }
+        private bool _isPasswordSharingOff;
+        public bool IsPasswordSharingOff { get { return _isPasswordSharingOff; } set { _isPasswordSharingOff = value; OnPropertyChanged(); } }
         private string _passwordSharingText;
         public string PasswordSharingText { get { return _passwordSharingText; } set { _passwordSharingText = value; OnPropertyChanged(); } }
 
@@ -301,8 +281,6 @@ namespace NKOnePrinter.App.ViewModels
         public string LanSubnetPrefix { get { return _lanSubnetPrefix; } set { _lanSubnetPrefix = value; OnPropertyChanged(); } }
         private string _lanScanProgressText;
         public string LanScanProgressText { get { return _lanScanProgressText; } set { _lanScanProgressText = value; OnPropertyChanged(); } }
-        private LanDiscoveredDevice _selectedLanDevice;
-        public LanDiscoveredDevice SelectedLanDevice { get { return _selectedLanDevice; } set { _selectedLanDevice = value; OnPropertyChanged(); } }
         private string _profileFilePath;
         public string ProfileFilePath { get { return _profileFilePath; } set { _profileFilePath = value; OnPropertyChanged(); } }
         #endregion
@@ -311,7 +289,7 @@ namespace NKOnePrinter.App.ViewModels
         public ICommand SearchErrorCodeCommand { get; private set; }
         public ICommand RunFullTraceCommand { get; private set; }
         public ICommand SendTestPrintTraceCommand { get; private set; }
-        public ICommand ApplyRecommendedTraceFixCommand { get; private set; }
+        public ICommand FixErrorCodeCommand { get; private set; }
 
         public ICommand RefreshRegistryCommand { get; private set; }
         public ICommand ApplyPresetCommand { get; private set; }
@@ -336,7 +314,7 @@ namespace NKOnePrinter.App.ViewModels
         public ICommand MigrateWsdToTcpIpCommand { get; private set; }
 
         public ICommand RefreshSpoolerAndHealthCommand { get; private set; }
-        public ICommand CancelSelectedJobCommand { get; private set; }
+        public ICommand CancelJobCommand { get; private set; }
         public ICommand RestartSpoolerCommand { get; private set; }
         public ICommand ResetSpoolerCommand { get; private set; }
         public ICommand RestartCaptCommand { get; private set; }
@@ -344,8 +322,6 @@ namespace NKOnePrinter.App.ViewModels
 
         public ICommand ToggleHostListenerCommand { get; private set; }
         public ICommand ConnectP2PClientCommand { get; private set; }
-        public ICommand RunHostAutoSetupCommand { get; private set; }
-        public ICommand DisableUsbSuspendCommand { get; private set; }
         public ICommand ExportReportCommand { get; private set; }
 
         public ICommand ScanLanCommand { get; private set; }
@@ -376,42 +352,55 @@ namespace NKOnePrinter.App.ViewModels
             SearchErrorCodeCommand = new RelayCommand(SearchErrorCode);
             RunFullTraceCommand = new RelayCommand(async () => await RunFullTraceAsync());
             SendTestPrintTraceCommand = new RelayCommand(async () => await SendTestPrintAndTraceAsync());
-            ApplyRecommendedTraceFixCommand = new RelayCommand(() =>
+            FixErrorCodeCommand = new RelayCommand(() =>
             {
-                if (SelectedTraceStep != null && SelectedTraceStep.RecommendedFix != FixPresetId.None)
-                    ExecuteRegistryPreset(SelectedTraceStep.RecommendedFix);
+                if (!CanFixError) return;
+                switch (ErrorResult.Guide)
+                {
+                    case ErrorGuide.AddViaLocalPort:
+                        SelectedAddMode = (int)AddMode.Manual;
+                        SelectedManualKind = (int)ManualKind.LocalPort;
+                        Open(ClientTab.AddPrinter);
+                        break;
+                    case ErrorGuide.InstallDriver:
+                        Open(QueueTab.Driver);
+                        break;
+                    default:
+                        ConfirmAndApplyPreset(ErrorResult.RecommendedPreset);
+                        break;
+                }
             });
 
             RefreshRegistryCommand = new RelayCommand(RefreshRegistry);
-            ApplyPresetCommand = new RelayCommand(param =>
-            {
-                FixPresetId preset;
-                if (param != null && Enum.TryParse(param.ToString(), out preset))
-                    ExecuteRegistryPreset(preset);
-            });
+            ApplyPresetCommand = new RelayCommand(preset => ConfirmAndApplyPreset((FixPresetId)preset));
             CreateManualBackupCommand = new RelayCommand(() =>
             {
                 var rec = _backupService.CreateBackup("Backup thủ công");
                 Log("Đã tạo backup Registry: " + rec.FilePath);
                 RefreshBackups();
             });
-            RestoreBackupCommand = new RelayCommand(() =>
+            RestoreBackupCommand = new RelayCommand(param =>
             {
-                if (SelectedBackup == null) return;
-                NotifyResult(_backupService.RestoreBackup(SelectedBackup));
+                var backup = (BackupRecord)param;
+                if (!Confirm("Đưa các khóa Registry của máy in về lúc " + backup.Timestamp.ToString("dd/MM/yyyy HH:mm:ss") + "? Mọi thay đổi sau lúc đó sẽ mất.", true)) return;
+                NotifyResult(_backupService.RestoreBackup(backup));
                 RefreshRegistry();
             });
 
             RefreshCredentialsCommand = new RelayCommand(RefreshCredentials);
             SaveCredentialCommand = new RelayCommand(() =>
             {
+                var login = _credentialService.TestSmbLogin(CredHost, CredUser, CredPassword);
+                NotifyResult(login);
+                if (!login.Success && !Confirm("Chưa đăng nhập được vào Host:\n" + login.Message + "\n\nVẫn lưu tài khoản này?", true)) return;
                 NotifyResult(_credentialService.SaveCredential(CredHost, CredUser, CredPassword));
                 RefreshCredentials();
             });
-            DeleteCredentialCommand = new RelayCommand(() =>
+            DeleteCredentialCommand = new RelayCommand(param =>
             {
-                if (SelectedCredential == null) return;
-                NotifyResult(_credentialService.DeleteCredential(SelectedCredential.TargetName));
+                string target = ((CredentialInfo)param).TargetName;
+                if (!Confirm("Xóa tài khoản đã lưu cho \"" + target + "\"? Windows sẽ hỏi lại mật khẩu khi vào máy đó.", true)) return;
+                NotifyResult(_credentialService.DeleteCredential(target));
                 RefreshCredentials();
             });
             TestSmbLoginCommand = new RelayCommand(() => NotifyResult(_credentialService.TestSmbLogin(CredHost, CredUser, CredPassword)));
@@ -420,9 +409,13 @@ namespace NKOnePrinter.App.ViewModels
             BrowseInfCommand = new RelayCommand(BrowseInfFile);
             ScanCatalogCommand = new RelayCommand(RefreshDriverCatalog);
             InstallDriverCommand = new RelayCommand(async () => await InstallSelectedDriverAsync());
-            ForceRemoveDriverCommand = new RelayCommand(async () => await ForceRemoveSelectedDriverAsync());
+            ForceRemoveDriverCommand = new RelayCommand(async driver => await ForceRemoveDriverAsync((DriverInfoModel)driver));
 
-            AddSmbPrinterCommand = new RelayCommand(() => NotifyResult(_printerProvision.AddSmbSharePrinter(AddSmbPath)));
+            AddSmbPrinterCommand = new RelayCommand(async () =>
+            {
+                string path = (AddSmbPath ?? string.Empty).Trim();
+                await RunExclusiveAsync("Đang thêm máy in...", () => AddSharedPrinter(path));
+            });
             AddLocalPortPrinterCommand = new RelayCommand(() =>
             {
                 string drv = SelectedDriverForAdd != null ? SelectedDriverForAdd.Name : string.Empty;
@@ -434,18 +427,18 @@ namespace NKOnePrinter.App.ViewModels
                 NotifyResult(_printerProvision.AddTcpIpPrinter(TcpPrinterName, TcpIpAddress, TcpPortNumber, drv));
             });
             RefreshWsdPrintersCommand = new RelayCommand(RefreshWsdPrinters);
-            MigrateWsdToTcpIpCommand = new RelayCommand(() =>
+            MigrateWsdToTcpIpCommand = new RelayCommand(param =>
             {
-                if (SelectedWsdPrinter == null) return;
-                NotifyResult(_wsdService.MigrateWsdPrinterToTcpIp(SelectedWsdPrinter.PrinterName, WsdTargetIp, 9100));
+                var printer = (WsdPrinterItem)param;
+                NotifyResult(_wsdService.MigrateWsdPrinterToTcpIp(printer.PrinterName, printer.ResolvedIp, 9100));
                 RefreshWsdPrinters();
             });
 
             RefreshSpoolerAndHealthCommand = new RelayCommand(RefreshSpoolerAndHealth);
-            CancelSelectedJobCommand = new RelayCommand(() =>
+            CancelJobCommand = new RelayCommand(param =>
             {
-                if (SelectedPrintJob == null) return;
-                NotifyResult(_spoolerService.CancelJob(SelectedPrintJob.PrinterName, SelectedPrintJob.JobId));
+                var job = (PrintJobInfoModel)param;
+                NotifyResult(_spoolerService.CancelJob(job.PrinterName, job.JobId));
                 RefreshSpoolerAndHealth();
             });
             RestartSpoolerCommand = new RelayCommand(() =>
@@ -455,6 +448,8 @@ namespace NKOnePrinter.App.ViewModels
             });
             ResetSpoolerCommand = new RelayCommand(() =>
             {
+                if (!Confirm("Xóa TẤT CẢ lệnh in đang chờ của mọi máy in trên máy này" + (ClearDriverCacheOnReset ? ", kèm file driver x64 đã lưu (có thể phải cài lại driver)" : string.Empty)
+                    + "? Không hoàn tác được.", true)) return;
                 NotifyResult(_spoolerService.ResetSpoolerAndClearQueue(ClearDriverCacheOnReset));
                 RefreshSpoolerAndHealth();
             });
@@ -463,22 +458,10 @@ namespace NKOnePrinter.App.ViewModels
 
             ToggleHostListenerCommand = new RelayCommand(ToggleHostListener);
             ConnectP2PClientCommand = new RelayCommand(async () => await ConnectP2PAsync());
-            RunHostAutoSetupCommand = new RelayCommand(async () => await RunHostAutoSetupAsync());
-            DisableUsbSuspendCommand = new RelayCommand(() => NotifyResult(_hostSetupService.DisableUsbSelectiveSuspend()));
             ExportReportCommand = new RelayCommand(ExportReport);
 
             ScanLanCommand = new RelayCommand(async () => await ScanLanAsync());
-            UseDiscoveredDeviceCommand = new RelayCommand(() =>
-            {
-                if (SelectedLanDevice == null) return;
-                TargetUncPath = SelectedLanDevice.SuggestedTargetPath;
-                AddSmbPath = SelectedLanDevice.SuggestedTargetPath;
-                LocalPortUncName = SelectedLanDevice.SuggestedTargetPath;
-                CredHost = SelectedLanDevice.IpAddress;
-                P2PTargetHost = SelectedLanDevice.IpAddress;
-                SelectedTabIndex = 0;
-                StatusBanner = "Đã chọn mục tiêu: " + SelectedLanDevice.SuggestedTargetPath + " — sẵn sàng Trace.";
-            });
+            UseDiscoveredDeviceCommand = new RelayCommand(device => UseDiscoveredDevice((LanDiscoveredDevice)device));
             LoadProfilesCommand = new RelayCommand(LoadOfficeProfiles);
             CreateSampleProfilesCommand = new RelayCommand(() =>
             {
@@ -606,36 +589,10 @@ namespace NKOnePrinter.App.ViewModels
 
         private void SearchErrorCode()
         {
-            if (string.IsNullOrWhiteSpace(ErrorSearchQuery))
-            {
-                MessageBox.Show("Nhập mã lỗi cần tra cứu (ví dụ: 0x0000070d, 0x0000011b, 0x00000709, 0x00000040, 24H2).",
-                    "Tra cứu mã lỗi", MessageBoxButton.OK, MessageBoxImage.Information);
-                return;
-            }
-
-            var info = ErrorCodeCatalog.Search(ErrorSearchQuery);
-            if (info == null)
-            {
-                MessageBox.Show("Không tìm thấy mã lỗi khớp với: " + ErrorSearchQuery, "Tra cứu mã lỗi", MessageBoxButton.OK, MessageBoxImage.Warning);
-                return;
-            }
-
-            string msg = string.Format("Mã lỗi: {0} ({1})\n\nTóm tắt: {2}\n\nNguyên nhân gốc: {3}",
-                info.HexCode, info.Name, info.SummaryVi, info.RootCauseVi);
-
-            if (info.RecommendedPreset != FixPresetId.None)
-            {
-                msg += "\n\nBạn có muốn áp dụng bản sửa lỗi đề xuất (" + info.RecommendedPreset + ") ngay bây giờ không?";
-                var ans = MessageBox.Show(msg, "Kết quả tra cứu mã lỗi", MessageBoxButton.YesNo, MessageBoxImage.Question);
-                if (ans == MessageBoxResult.Yes)
-                {
-                    ExecuteRegistryPreset(info.RecommendedPreset);
-                }
-            }
-            else
-            {
-                MessageBox.Show(msg, "Kết quả tra cứu mã lỗi", MessageBoxButton.OK, MessageBoxImage.Information);
-            }
+            ErrorResult = string.IsNullOrWhiteSpace(ErrorSearchQuery) ? null : ErrorCodeCatalog.Search(ErrorSearchQuery);
+            ErrorSearchText = ErrorResult != null ? string.Empty
+                : string.IsNullOrWhiteSpace(ErrorSearchQuery) ? "Hãy nhập mã lỗi mà Windows báo."
+                : "Không tìm thấy mã lỗi khớp với \"" + ErrorSearchQuery + "\".";
         }
 
         private async Task RunFullTraceAsync()
@@ -651,8 +608,8 @@ namespace NKOnePrinter.App.ViewModels
                 await _networkTrace.RunFullClientTraceAsync(TargetUncPath, step => Dispatch(() => TraceSteps.Add(step)));
                 int errCount = TraceSteps.Count(s => s.Status == CheckStatus.Error);
                 StatusBanner = errCount > 0
-                    ? string.Format("Trace hoàn tất: Phát hiện {0} lỗi cần xử lý!", errCount)
-                    : "Trace hoàn tất: Tất cả các tầng kiểm tra đều ổn định.";
+                    ? string.Format("Đã kiểm tra xong: có {0} tầng bị lỗi.", errCount)
+                    : "Đã kiểm tra xong: không có tầng nào bị lỗi.";
                 Log(StatusBanner);
             }
             finally
@@ -680,6 +637,11 @@ namespace NKOnePrinter.App.ViewModels
             {
                 IsBusy = false;
             }
+        }
+
+        private void ConfirmAndApplyPreset(FixPresetId preset)
+        {
+            if (ConfirmPreset(preset)) ExecuteRegistryPreset(preset);
         }
 
         private void ExecuteRegistryPreset(FixPresetId preset)
@@ -779,12 +741,12 @@ namespace NKOnePrinter.App.ViewModels
             finally { IsBusy = false; }
         }
 
-        private async Task ForceRemoveSelectedDriverAsync()
+        private async Task ForceRemoveDriverAsync(DriverInfoModel driver)
         {
-            if (IsBusy || SelectedInstalledDriver == null) return;
+            if (IsBusy) return;
             var confirm = MessageBox.Show(
                 string.Format("Xác nhận Gỡ Driver cứng đầu:\n- Driver: {0}\n- Kiến trúc: {1}\n\nThao tác này sẽ gỡ các máy in cục bộ đang gắn với driver này và khởi động lại Print Spooler. Tiếp tục?",
-                    SelectedInstalledDriver.Name, SelectedInstalledDriver.Environment),
+                    driver.Name, driver.Environment),
                 "Xác nhận Force Remove Driver",
                 MessageBoxButton.YesNo,
                 MessageBoxImage.Warning);
@@ -795,8 +757,8 @@ namespace NKOnePrinter.App.ViewModels
             try
             {
                 var res = await _driverService.ForceRemoveDriverAsync(
-                    SelectedInstalledDriver.Name,
-                    SelectedInstalledDriver.Environment,
+                    driver.Name,
+                    driver.Environment,
                     _spoolerService,
                     line => Dispatch(() => Log("[FORCE-DEL] " + line)));
                 NotifyResult(res);
@@ -839,10 +801,10 @@ namespace NKOnePrinter.App.ViewModels
             bool running = metrics.Health == CheckStatus.Ok;
             SpoolerHeaderHealth = metrics.Health;
             SpoolerHeaderStatusText = running
-                ? "● Spooler: Running"
-                : "✕ Spooler: " + metrics.Status;
+                ? "Dịch vụ in: đang chạy"
+                : "Dịch vụ in: " + metrics.Status;
             SpoolerHeaderTooltip = string.Format(
-                "Print Spooler: {0} ({1}) | PID: {2} | RAM: {3} MB\nBấm để Restart Print Spooler nhanh.",
+                "Print Spooler: {0} ({1}) | PID: {2} | RAM: {3} MB",
                 metrics.Status, metrics.StartType, metrics.ProcessId, metrics.WorkingSetMb);
             SpoolerSummary = string.Format("Spooler: {0} ({1}) | PID: {2} | RAM: {3} MB",
                 metrics.Status, metrics.StartType, metrics.ProcessId, metrics.WorkingSetMb);
@@ -895,8 +857,8 @@ namespace NKOnePrinter.App.ViewModels
             {
                 _p2pHost.Stop();
                 IsHostListenerRunning = false;
-                HostPinDisplay = "(Đã tắt)";
-                StatusBanner = "Đã tắt Host Mode P2P Listener.";
+                HostPinDisplay = "(chưa bật)";
+                StatusBanner = "Đã đóng cổng so sánh.";
                 Log(StatusBanner);
             }
             else
@@ -935,33 +897,6 @@ namespace NKOnePrinter.App.ViewModels
             finally { IsBusy = false; }
         }
 
-        private async Task RunHostAutoSetupAsync()
-        {
-            if (IsBusy) return;
-            var confirm = MessageBox.Show(
-                "Host Auto-Setup Wizard sẽ thực hiện 5 thao tác trên máy chủ Share này:\n" +
-                "1. Tự động Backup Registry & đặt RpcAuthnLevelPrivacyEnabled = 0 (Fix 0x0000011b)\n" +
-                "2. Mở Windows Firewall cho SMB (445) & RPC (135)\n" +
-                "3. Sửa quyền NTFS thư mục spool\\PRINTERS\n" +
-                "4. Tắt USB Selective Suspend (chống mất kết nối máy in USB)\n" +
-                "5. Khởi động lại Print Spooler\n\nBạn có muốn tiếp tục?",
-                "Xác nhận Host Auto-Setup Wizard",
-                MessageBoxButton.YesNo,
-                MessageBoxImage.Question);
-
-            if (confirm != MessageBoxResult.Yes) return;
-
-            IsBusy = true;
-            try
-            {
-                var res = await _hostSetupService.RunHostAutoSetupAsync(line => Dispatch(() => Log("[HOST-SETUP] " + line)));
-                NotifyResult(res);
-                RefreshRegistry();
-                RefreshBackups();
-            }
-            finally { IsBusy = false; }
-        }
-
         private async Task<OperationResult> RunExclusiveAsync(string busyText, Func<OperationResult> action)
         {
             if (IsBusy) return null;
@@ -992,7 +927,7 @@ namespace NKOnePrinter.App.ViewModels
         {
             var confirm = MessageBox.Show(
                 "CẢNH BÁO: sau khi tắt, Windows không còn chặn việc thử mật khẩu liên tục. Thay đổi áp dụng cho mọi tài khoản trên máy này, kể cả tài khoản quản trị, nên các tài khoản cần có mật khẩu mạnh.\n\n" +
-                "Nếu chỉ cần cứu một tài khoản vừa bị khóa, hãy dùng nút \"Mở khóa\".\n\n" +
+                "Nếu chỉ cần cứu một tài khoản vừa bị khóa, hãy dùng nút \"Mở khóa ngay\".\n\n" +
                 "App lưu cấu hình hiện tại để hoàn tác, đồng thời mở khóa các tài khoản đang bị khóa. Bạn muốn tắt?",
                 "Tắt khóa tài khoản khi nhập sai mật khẩu", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
             if (confirm != MessageBoxResult.Yes) return;
@@ -1019,7 +954,7 @@ namespace NKOnePrinter.App.ViewModels
         {
             var confirm = MessageBox.Show(
                 "CẢNH BÁO: sau khi tắt, bất kỳ ai cùng mạng đều vào được các thư mục và máy in share cho Everyone trên máy này mà không cần mật khẩu.\n\n" +
-                "Cách an toàn hơn là tạo tài khoản share riêng ở khung bên cạnh.\n\nBạn vẫn muốn tắt yêu cầu mật khẩu?",
+                "Cách an toàn hơn là tạo tài khoản share riêng ở ngay phía trên.\n\nBạn vẫn muốn tắt yêu cầu mật khẩu?",
                 "Tắt Password Protected Sharing", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
             if (confirm != MessageBoxResult.Yes) return;
             await RunExclusiveAsync("Đang tắt yêu cầu mật khẩu...", () => _lanSharingService.SetPasswordRequired(false));
@@ -1029,7 +964,33 @@ namespace NKOnePrinter.App.ViewModels
         private void RefreshPasswordSharingState()
         {
             bool? required = _lanSharingService.IsPasswordRequired();
-            PasswordSharingText = required == null ? "Không đọc được" : required.Value ? "Đang bật" : "ĐANG TẮT";
+            IsPasswordSharingOff = required == false;
+            PasswordSharingText = required == null ? "Không đọc được" : required.Value ? "Đang bật" : "Đang tắt";
+        }
+
+        /// <summary>Fills in every place that needs the chosen device, and opens the form that adds it.</summary>
+        private void UseDiscoveredDevice(LanDiscoveredDevice device)
+        {
+            string path = device.SuggestedTargetPath;
+            CredHost = device.IpAddress;
+            P2PTargetHost = device.IpAddress;
+            SelectedAddMode = (int)AddMode.Manual;
+            if (path.StartsWith(@"\\"))
+            {
+                TargetUncPath = path;
+                AddSmbPath = path;
+                LocalPortUncName = path;
+                SelectedManualKind = (int)ManualKind.Share;
+                StatusBanner = path.TrimStart('\\').Contains("\\")
+                    ? "Đã chọn " + path + ". Bấm \"Thêm máy in\" để kết nối."
+                    : "Đã chọn máy " + path + ". Nhập thêm tên máy in share phía sau.";
+            }
+            else
+            {
+                TcpIpAddress = path;
+                SelectedManualKind = (int)ManualKind.TcpIp;
+                StatusBanner = "Đã chọn máy in " + path + ". Đặt tên, chọn driver rồi bấm \"Thêm máy in\".";
+            }
         }
 
         private async Task ScanLanAsync()
@@ -1203,7 +1164,7 @@ namespace NKOnePrinter.App.ViewModels
                 if (string.IsNullOrWhiteSpace(cmd))
                 {
                     IsCommandRunning = false;
-                    ActiveCommandText = "Nhàn rỗi (Idle)";
+                    ActiveCommandText = "Không có lệnh nào đang chạy";
                 }
                 else
                 {

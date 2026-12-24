@@ -1,0 +1,108 @@
+<UserControl x:Class="NKOnePrinter.App.Views.QueuePage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:NKOnePrinter.App.Controls"
+             xmlns:vm="clr-namespace:NKOnePrinter.App.ViewModels">
+    <DockPanel>
+        <TextBlock DockPanel.Dock="Top" Text="Hàng đợi và driver" Style="{StaticResource PageTitle}" />
+        <TextBlock DockPanel.Dock="Top" Text="Lệnh in đang chờ, dịch vụ in và driver trên máy này." Style="{StaticResource PageHint}" />
+        <TabControl Style="{StaticResource PageTabs}" SelectedIndex="{Binding SelectedQueueTab}">
+            <TabItem Header="Lệnh in">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+                    <StackPanel Margin="0,14,10,10">
+                        <DockPanel Margin="0,0,0,6">
+                            <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="12,0,0,0">
+                                <Button Content="Làm mới" Style="{StaticResource SecondaryButton}" Command="{Binding RefreshSpoolerAndHealthCommand}"
+                                        ToolTip="Đọc lại hàng đợi in và trạng thái dịch vụ in." />
+                            </StackPanel>
+                            <TextBlock Text="Lệnh in đang chờ" Style="{StaticResource SectionTitle}" />
+                        </DockPanel>
+                        <TextBlock Text="Không có lệnh in nào đang chờ." Foreground="{StaticResource TextSecondaryBrush}" Visibility="{Binding PrintJobs.Count, Converter={StaticResource IntToVisibilityConverter}, ConverterParameter=0}" />
+                        <ItemsControl ItemsSource="{Binding PrintJobs}" Focusable="False">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <c:InfoRow State="{Binding StateText}" StateBrush="{Binding State, Converter={StaticResource StatusToBrushConverter}}"
+                                               Title="{Binding DocumentName}" Detail="{Binding PrinterName}" Note="{Binding StatusText}">
+                                        <Button Content="Hủy lệnh này" Style="{StaticResource SecondaryButton}" Command="{Binding DataContext.CancelJobCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"
+                                                ToolTip="Hủy lệnh in này, các lệnh khác vẫn in tiếp." />
+                                    </c:InfoRow>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Text="Dịch vụ in" Style="{StaticResource SectionTitle}" Margin="0,18,0,2" />
+                        <c:InfoRow State="Print Spooler" Title="{Binding SpoolerHeaderStatusText}" Detail="{Binding SpoolerSummary}" Note="Khởi động lại không làm mất lệnh in đang chờ.">
+                            <Button Content="Khởi động lại" Style="{StaticResource SecondaryButton}" Command="{Binding RestartSpoolerCommand}"
+                                    ToolTip="Khởi động lại dịch vụ in của Windows. Lệnh in trong hàng đợi vẫn được giữ." />
+                        </c:InfoRow>
+                        <c:InfoRow State="Canon CAPT" Title="Phần mềm theo dõi máy in Canon" Detail="{Binding CaptAdviceText}">
+                            <Button Content="Khởi động lại" Style="{StaticResource SecondaryButton}" Command="{Binding RestartCaptCommand}"
+                                    ToolTip="Khởi động lại phần mềm theo dõi Canon CAPT (LBP2900, LBP3000...) khi máy in Canon không nhận lệnh." />
+                        </c:InfoRow>
+                        <c:InfoRow State="Dọn sạch" Title="Xóa toàn bộ hàng đợi" Detail="Dùng khi có lệnh in kẹt không hủy được. Mọi lệnh đang chờ của mọi máy in sẽ mất.">
+                            <StackPanel>
+                                <Button Content="Xóa toàn bộ" Style="{StaticResource DangerButton}" Command="{Binding ResetSpoolerCommand}"
+                                        ToolTip="Dừng dịch vụ in, xóa TẤT CẢ lệnh in đang chờ rồi bật lại. App hỏi trước khi làm." />
+                                <CheckBox Content="Xóa cả driver x64 đã lưu" IsChecked="{Binding ClearDriverCacheOnReset}" Margin="0,6,0,0"
+                                          ToolTip="Xóa cả file driver đã lưu trong drivers\x64\3. Có thể phải cài lại driver sau đó." />
+                            </StackPanel>
+                        </c:InfoRow>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <TabItem Header="Driver">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+                    <StackPanel Margin="0,14,10,10">
+                        <TextBlock Text="Cài driver" Style="{StaticResource SectionTitle}" />
+                        <TextBlock Text="Chọn driver trong kho hoặc mở file .inf, chọn đúng model rồi cài. Bước này chưa tạo máy in." Style="{StaticResource PageHint}" />
+                        <DockPanel Margin="0,0,0,8">
+                            <TextBlock Text="Thư mục kho:" Width="110" FontWeight="SemiBold" VerticalAlignment="Center" />
+                            <Button Content="Quét kho" Style="{StaticResource SecondaryButton}" Command="{Binding ScanCatalogCommand}" DockPanel.Dock="Right" Width="110" Margin="8,0,0,0"
+                                    ToolTip="Tìm các file driver .inf trong thư mục drivers cạnh app và trong đường dẫn đã nhập." />
+                            <TextBox Text="{Binding CustomDriverCatalogPath, UpdateSourceTrigger=PropertyChanged}"
+                                     ToolTip="Có thể là thư mục share như \\server\drivers. Để trống thì app dùng thư mục drivers cạnh app." />
+                        </DockPanel>
+                        <DockPanel Margin="0,0,0,8">
+                            <TextBlock Text="Driver trong kho:" Width="110" FontWeight="SemiBold" VerticalAlignment="Center" />
+                            <ComboBox ItemsSource="{Binding DriverCatalog}" SelectedItem="{Binding SelectedCatalogEntry}" DisplayMemberPath="DisplayName"
+                                      ToolTip="Các driver tìm thấy trong kho. Chọn một driver để đọc danh sách model." />
+                        </DockPanel>
+                        <DockPanel Margin="0,0,0,8">
+                            <TextBlock Text="File .inf:" Width="110" FontWeight="SemiBold" VerticalAlignment="Center" />
+                            <Button Content="Chọn file..." Style="{StaticResource SecondaryButton}" Command="{Binding BrowseInfCommand}" DockPanel.Dock="Right" Width="110" Margin="8,0,0,0"
+                                    ToolTip="Chọn một file driver .inf trên máy này để cài." />
+                            <TextBox Text="{Binding SelectedInfPath, UpdateSourceTrigger=PropertyChanged}"
+                                     ToolTip="File .inf sẽ được cài." />
+                        </DockPanel>
+                        <DockPanel Margin="0,0,0,8">
+                            <TextBlock Text="Model:" Width="110" FontWeight="SemiBold" VerticalAlignment="Center" />
+                            <Button Content="Cài driver" Style="{StaticResource PrimaryButton}" Command="{Binding InstallDriverCommand}" DockPanel.Dock="Right" Width="110" Margin="8,0,0,0"
+                                    ToolTip="Cài driver cho model đang chọn vào Windows. Chưa tạo máy in, bước đó làm ở Máy này cần in, tab Thêm máy in." />
+                            <ComboBox ItemsSource="{Binding InfModels}" SelectedItem="{Binding SelectedInfModel}" DisplayMemberPath="ModelName"
+                                      ToolTip="Chọn đúng model máy in có trong file .inf." />
+                        </DockPanel>
+                        <Border Margin="0,10,0,0">
+                            <DockPanel Margin="0,0,0,6">
+                                <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="12,0,0,0">
+                                    <Button Content="Làm mới" Style="{StaticResource SecondaryButton}" Command="{Binding RefreshDriversCommand}"
+                                            ToolTip="Đọc lại danh sách driver máy in đã cài trên máy này." />
+                                </StackPanel>
+                                <TextBlock Text="Driver đã cài" Style="{StaticResource SectionTitle}" />
+                            </DockPanel>
+                        </Border>
+                        <ItemsControl ItemsSource="{Binding InstalledDrivers}" Focusable="False">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <c:InfoRow State="{Binding Environment}" Title="{Binding Name}" Detail="{Binding Version, StringFormat='Phiên bản {0}'}" Note="{Binding DriverPath}">
+                                        <Button Content="Gỡ" Style="{StaticResource DangerButton}" Command="{Binding DataContext.ForceRemoveDriverCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"
+                                                ToolTip="Gỡ driver này kể cả khi Windows báo &quot;Driver is in use&quot;. App xóa luôn các máy in đang dùng driver đó và khởi động lại dịch vụ in. App hỏi trước khi làm." />
+                                    </c:InfoRow>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+        </TabControl>
+    </DockPanel>
+</UserControl>

@@ -14,6 +14,9 @@ namespace NKOnePrinter.Core.Services
 {
     public class SpoolerService
     {
+        private const int ErrorNotSupported = 50;
+        private const int SharedAttribute = (int)WinSpoolNative.PRINTER_ATTRIBUTE_SHARED;
+
         private static int _plannedStops;
 
         /// <summary>True while the app itself has the Spooler stopped, so that the watcher does not interfere.</summary>
@@ -71,6 +74,85 @@ namespace NKOnePrinter.Core.Services
         /// <summary>Clears "Use Printer Offline".</summary>
         public OperationResult SetPrinterOnline(string printerName)
         {
+            return EditPrinter(printerName, buffer => SetAttributes(buffer, a => a & ~(int)WinSpoolNative.PRINTER_ATTRIBUTE_WORK_OFFLINE),
+                "Đã tắt chế độ Use Printer Offline của \"" + printerName + "\".");
+        }
+
+        /// <summary>Clears "Enable advanced printing features", which Microsoft suggests for slow or missing output.</summary>
+        public OperationResult DisableAdvancedPrinting(string printerName)
+        {
+            return EditPrinter(printerName, buffer => SetAttributes(buffer, a => a | (int)WinSpoolNative.PRINTER_ATTRIBUTE_RAW_ONLY),
+                "Đã tắt in nâng cao của \"" + printerName + "\". Muốn bật lại: Printer properties, tab Advanced, Enable advanced printing features.");
+        }
+
+        public OperationResult SwitchDriver(string printerName, string driverName)
+        {
+            IntPtr name = Marshal.StringToHGlobalUni(driverName);
+            try
+            {
+                string done = "Máy in \"" + printerName + "\" đã dùng driver \"" + driverName + "\".";
+                Action<IntPtr> useDriver = buffer =>
+                {
+                    Marshal.WriteIntPtr(buffer, Offset("pDriverName"), name);
+                    Marshal.WriteIntPtr(buffer, Offset("pDevMode"), IntPtr.Zero); // Print settings belong to the old driver.
+                };
+                var res = EditPrinter(printerName, useDriver, done);
+                if (res.Win32ErrorCode != ErrorNotSupported) return res;
+
+                // Windows refuses to replace a class driver with a maker's driver while the printer is shared.
+                string shareName = null;
+                var unshare = EditPrinter(printerName, buffer =>
+                {
+                    if ((Marshal.ReadInt32(buffer, Offset("Attributes")) & SharedAttribute) != 0)
+                        shareName = Marshal.PtrToStringUni(Marshal.ReadIntPtr(buffer, Offset("pShareName")));
+                    SetAttributes(buffer, a => a & ~SharedAttribute);
+                }, string.Empty);
+                if (unshare.Success && shareName != null)
+                {
+                    res = EditPrinter(printerName, useDriver, done);
+                    var share = Share(printerName, shareName);
+                    if (!share.Success)
+                        return OperationResult.Fail("Máy in \"" + printerName + "\" đang tắt chia sẻ và app không bật lại được. Hãy chia sẻ lại với tên \"" + shareName + "\".", share.Win32ErrorCode);
+                }
+                return res.Win32ErrorCode == ErrorNotSupported
+                    ? OperationResult.Fail("Driver \"" + driverName + "\" không dùng được cho máy in này. Hãy thêm lại máy in và chọn driver khác.", ErrorNotSupported)
+                    : res;
+            }
+            finally
+            {
+                Marshal.FreeHGlobal(name);
+            }
+        }
+
+        private static OperationResult Share(string printerName, string shareName)
+        {
+            IntPtr name = Marshal.StringToHGlobalUni(shareName);
+            try
+            {
+                return EditPrinter(printerName, buffer =>
+                {
+                    Marshal.WriteIntPtr(buffer, Offset("pShareName"), name);
+                    SetAttributes(buffer, a => a | SharedAttribute);
+                }, string.Empty);
+            }
+            finally
+            {
+                Marshal.FreeHGlobal(name);
+            }
+        }
+
+        private static int Offset(string field)
+        {
+            return (int)Marshal.OffsetOf(typeof(WinSpoolNative.PRINTER_INFO_2), field);
+        }
+
+        private static void SetAttributes(IntPtr buffer, Func<int, int> change)
+        {
+            Marshal.WriteInt32(buffer, Offset("Attributes"), change(Marshal.ReadInt32(buffer, Offset("Attributes"))));
+        }
+
+        private static OperationResult EditPrinter(string printerName, Action<IntPtr> edit, string success)
+        {
             return ChangePrinter(printerName, handle =>
             {
                 uint needed;
@@ -79,17 +161,15 @@ namespace NKOnePrinter.Core.Services
                 try
                 {
                     if (!WinSpoolNative.GetPrinter(handle, 2, buffer, needed, out needed)) return false;
-                    int attributes = (int)Marshal.OffsetOf(typeof(WinSpoolNative.PRINTER_INFO_2), "Attributes");
-                    int security = (int)Marshal.OffsetOf(typeof(WinSpoolNative.PRINTER_INFO_2), "pSecurityDescriptor");
-                    Marshal.WriteInt32(buffer, attributes, Marshal.ReadInt32(buffer, attributes) & ~(int)WinSpoolNative.PRINTER_ATTRIBUTE_WORK_OFFLINE);
-                    Marshal.WriteIntPtr(buffer, security, IntPtr.Zero); // Leave permissions as they are.
+                    Marshal.WriteIntPtr(buffer, Offset("pSecurityDescriptor"), IntPtr.Zero); // Leave permissions as they are.
+                    edit(buffer);
                     return WinSpoolNative.SetPrinter(handle, 2, buffer, 0);
                 }
                 finally
                 {
                     Marshal.FreeHGlobal(buffer);
                 }
-            }, "Đã tắt chế độ Use Printer Offline của \"" + printerName + "\".");
+            }, success);
         }
 
         private static OperationResult ChangePrinter(string printerName, Func<IntPtr, bool> change, string success)
@@ -105,7 +185,7 @@ namespace NKOnePrinter.Core.Services
             {
                 if (change(handle)) return OperationResult.Ok(success);
                 int err = Marshal.GetLastWin32Error();
-                return OperationResult.Fail("Không đổi được trạng thái máy in: " + ErrorCodeCatalog.Lookup(err).SummaryVi, err);
+                return OperationResult.Fail("Không đổi được thiết lập máy in: " + ErrorCodeCatalog.Lookup(err).SummaryVi, err);
             }
             finally
             {
