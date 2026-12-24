@@ -10,11 +10,24 @@ namespace NKOnePrinter.App.ViewModels
     /// <summary>The boxes that ask for the path of a shared printer.</summary>
     public partial class MainViewModel
     {
+        public SharePathPickerViewModel TracePathPicker { get; private set; }
+
         private void InitSharePathPickers()
         {
             var directory = new ShareHostDirectory(new SharedPrinterBrowser(), () => LanSubnetPrefix, KnownShareHosts);
             SmbPathPicker = new SharePathPickerViewModel(directory, OpenCredentials);
             LocalPortPathPicker = new SharePathPickerViewModel(directory, OpenCredentials);
+            TracePathPicker = new SharePathPickerViewModel(directory, OpenCredentials);
+            TracePathPicker.PropertyChanged += (s, e) =>
+            {
+                if (e.PropertyName == "Text" && TargetUncPath != TracePathPicker.Text) TargetUncPath = TracePathPicker.Text;
+            };
+        }
+
+        /// <summary>The other pages share this path, so a choice made there shows up in the trace.</summary>
+        private void SyncTracePath()
+        {
+            if (TracePathPicker != null && TracePathPicker.Text != (TargetUncPath ?? string.Empty)) TracePathPicker.Text = TargetUncPath;
         }
 
         /// <summary>Computers the app already knows from the network scan, the printers of this PC and the office profiles.</summary>
@@ -23,7 +36,7 @@ namespace NKOnePrinter.App.ViewModels
             foreach (var device in DiscoveredDevices.Where(d => d.SuggestedTargetPath.StartsWith(@"\\")))
                 yield return new LanHost { IpAddress = device.IpAddress, Name = device.HostName == device.IpAddress ? null : device.HostName };
 
-            foreach (string path in AvailablePrinterPaths.Where(p => p.StartsWith(@"\\") && p != ExampleTarget))
+            foreach (string path in AvailablePrinterPaths.Where(p => p.StartsWith(@"\\")))
             {
                 string host, share;
                 NetworkTraceService.ParseUncPrinterPath(path, out host, out share);

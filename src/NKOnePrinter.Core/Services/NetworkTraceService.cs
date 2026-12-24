@@ -50,7 +50,9 @@ namespace NKOnePrinter.Core.Services
             var results = new List<TraceStepResult>();
             string host;
             string shareName;
-            ParseUncPrinterPath(targetUncOrHost, out host, out shareName);
+            var installed = await Task.Run(() => ListInstalledPrinters());
+            string hostPath = TraceTargetResolver.ToHostPath(targetUncOrHost, installed);
+            ParseUncPrinterPath(hostPath, out host, out shareName);
 
             // Step 1: Local Registry Integrity (0x0000070d, Local Port, winprint)
             var step1 = await Task.Run(() => CheckLocalRegistryStep());
@@ -68,9 +70,12 @@ namespace NKOnePrinter.Core.Services
                 {
                     StepNumber = 3,
                     LayerName = "Target",
-                    Title = "Chưa nhập địa chỉ máy chủ Share",
+                    Title = "Chưa có máy Host để kiểm tra",
                     Status = CheckStatus.Warning,
-                    Summary = "Nhập đường dẫn dạng \\\\TenMayChu\\TenMayIn để trace mạng & SMB/RPC."
+                    Summary = hostPath == null
+                        ? "\"" + targetUncOrHost.Trim() + "\" gắn thẳng vào máy này hoặc in qua IP, không đi qua máy Host nào."
+                        : "Chưa chọn máy Host nên mới kiểm tra được máy này.",
+                    RecommendationText = "Chọn máy Host ở ô phía trên, hoặc nhập \\\\TenMayHost. Không cần thêm máy in trước."
                 };
                 results.Add(skip);
                 if (onStepCompleted != null) onStepCompleted(skip);
@@ -93,7 +98,8 @@ namespace NKOnePrinter.Core.Services
             if (onStepCompleted != null) onStepCompleted(step5);
 
             // Step 6: Win32 Print Spooler RPC (OpenPrinter / EnumPrinters)
-            var step6 = await Task.Run(() => CheckRemotePrintRpcStep(host, shareName));
+            List<string> hostShares = null;
+            var step6 = await Task.Run(() => CheckRemotePrintRpcStep(host, shareName, out hostShares));
             results.Add(step6);
             if (onStepCompleted != null) onStepCompleted(step6);
 
@@ -102,7 +108,42 @@ namespace NKOnePrinter.Core.Services
             results.Add(step7);
             if (onStepCompleted != null) onStepCompleted(step7);
 
+            // Conclusion: is the printer added on this PC
+            var last = await Task.Run(() =>
+            {
+                string share = shareName.Length == 0 && hostShares != null && hostShares.Count == 1 ? hostShares[0] : shareName;
+                var found = share.Length == 0 ? null : FindInstalled(host, share, installed);
+                return TraceTargetResolver.Conclude(host, shareName, results.Any(r => r.Status == CheckStatus.Error), hostShares, found);
+            });
+            results.Add(last);
+            if (onStepCompleted != null) onStepCompleted(last);
+
             return results;
+        }
+
+        /// <summary>The printer on this PC that prints to a \\host\share path, or null when it is not added.</summary>
+        public static PrinterInfoModel FindInstalled(string uncPath)
+        {
+            string host, share;
+            ParseUncPrinterPath(uncPath, out host, out share);
+            return share.Length == 0 ? null : FindInstalled(host, share, ListInstalledPrinters());
+        }
+
+        private static PrinterInfoModel FindInstalled(string host, string share, List<PrinterInfoModel> installed)
+        {
+            return TraceTargetResolver.FindInstalled(host, share, installed, (a, b) => TraceTargetResolver.IsSameHost(a, b, ResolveHost));
+        }
+
+        private static List<PrinterInfoModel> ListInstalledPrinters()
+        {
+            int err;
+            return WinSpoolNative.EnumeratePrinters(WinSpoolNative.PRINTER_ENUM_LOCAL | WinSpoolNative.PRINTER_ENUM_CONNECTIONS, null, out err);
+        }
+
+        private static List<string> ResolveHost(string host)
+        {
+            try { return Dns.GetHostAddresses(host).Select(a => a.ToString()).ToList(); }
+            catch (SocketException) { return new List<string>(); }
         }
 
         private TraceStepResult CheckLocalRegistryStep()
@@ -348,8 +389,9 @@ namespace NKOnePrinter.Core.Services
             };
         }
 
-        private TraceStepResult CheckRemotePrintRpcStep(string host, string shareName)
+        private TraceStepResult CheckRemotePrintRpcStep(string host, string shareName, out List<string> hostShares)
         {
+            hostShares = null;
             var sw = Stopwatch.StartNew();
             string serverUnc = @"\\" + host;
 
@@ -398,6 +440,22 @@ namespace NKOnePrinter.Core.Services
                 sw.Stop();
                 if (err == 0)
                 {
+                    // An administrator of the host also sees printers that are not shared.
+                    shared = shared.Where(p => !string.IsNullOrEmpty(p.ShareName)).ToList();
+                    hostShares = shared.Select(p => p.ShareName).ToList();
+                    if (shared.Count == 0)
+                    {
+                        return new TraceStepResult
+                        {
+                            StepNumber = 6,
+                            LayerName = "Spooler RPC",
+                            Title = "Liệt kê máy in đang Share trên " + serverUnc,
+                            Status = CheckStatus.Error,
+                            Summary = "Vào được " + serverUnc + " nhưng máy này chưa share máy in nào.",
+                            RecommendationText = "Trên máy Host, mở Printer properties, tab Sharing, rồi chọn Share this printer.",
+                            ElapsedMs = sw.ElapsedMilliseconds
+                        };
+                    }
                     return new TraceStepResult
                     {
                         StepNumber = 6,
@@ -405,7 +463,7 @@ namespace NKOnePrinter.Core.Services
                         Title = "Liệt kê máy in đang Share trên " + serverUnc,
                         Status = CheckStatus.Ok,
                         Summary = string.Format("Lấy được {0} máy in share từ {1}.", shared.Count, serverUnc),
-                        Details = string.Join(Environment.NewLine, shared.Select(p => "- " + p.Name + " (Driver: " + p.DriverName + ")")),
+                        Details = string.Join(Environment.NewLine, shared.Select(p => "- " + p.ShareName + " (Driver: " + p.DriverName + ")")),
                         ElapsedMs = sw.ElapsedMilliseconds
                     };
                 }

@@ -41,8 +41,6 @@ namespace NKOnePrinter.App.ViewModels
         private readonly LanSharingService _lanSharingService;
         private readonly WindowsToolsService _windowsToolsService;
 
-        private const string ExampleTarget = @"\\YN-SHICB-RUANSX\Canon LBP2900";
-
         public event Action RequestShutdownForUpdate;
 
         private CancellationTokenSource _lanScanCts;
@@ -92,7 +90,7 @@ namespace NKOnePrinter.App.ViewModels
             WindowsTools = new ObservableCollection<WindowsToolItem>(_windowsToolsService.ListAvailableTools());
             MachineIdentityText = Environment.MachineName + " — SID: " + (MachineSidService.GetMachineSid() ?? "(không đọc được)");
 
-            TargetUncPath = ExampleTarget;
+            TargetUncPath = string.Empty;
             TcpPortNumber = 9100;
             P2PPort = 19100;
             HostPinDisplay = "(chưa bật)";
@@ -181,7 +179,7 @@ namespace NKOnePrinter.App.ViewModels
         public string ErrorSearchQuery { get { return _errorSearchQuery; } set { _errorSearchQuery = value; OnPropertyChanged(); } }
 
         private string _targetUncPath;
-        public string TargetUncPath { get { return _targetUncPath; } set { _targetUncPath = value; OnPropertyChanged(); } }
+        public string TargetUncPath { get { return _targetUncPath; } set { _targetUncPath = value; OnPropertyChanged(); SyncTracePath(); } }
 
         private ErrorCodeInfo _errorResult;
         public ErrorCodeInfo ErrorResult { get { return _errorResult; } set { _errorResult = value; OnPropertyChanged(); OnPropertyChanged("CanFixError"); OnPropertyChanged("ErrorFixText"); OnPropertyChanged("IsErrorFixRisky"); OnPropertyChanged("IsErrorFixSafe"); } }
@@ -290,6 +288,7 @@ namespace NKOnePrinter.App.ViewModels
         public ICommand SearchErrorCodeCommand { get; private set; }
         public ICommand RunFullTraceCommand { get; private set; }
         public ICommand SendTestPrintTraceCommand { get; private set; }
+        public ICommand AddTracedPrinterCommand { get; private set; }
         public ICommand FixErrorCodeCommand { get; private set; }
 
         public ICommand RefreshRegistryCommand { get; private set; }
@@ -353,6 +352,13 @@ namespace NKOnePrinter.App.ViewModels
             SearchErrorCodeCommand = new RelayCommand(SearchErrorCode);
             RunFullTraceCommand = new RelayCommand(async () => await RunFullTraceAsync());
             SendTestPrintTraceCommand = new RelayCommand(async () => await SendTestPrintAndTraceAsync());
+            AddTracedPrinterCommand = new RelayCommand(async path =>
+            {
+                var res = await RunExclusiveAsync("Đang thêm máy in...", () => AddSharedPrinter((string)path));
+                if (res == null || !res.Success) return;
+                RefreshAvailablePrinterPaths();
+                await RunFullTraceAsync();
+            });
             FixErrorCodeCommand = new RelayCommand(() =>
             {
                 if (!CanFixError) return;
@@ -601,8 +607,9 @@ namespace NKOnePrinter.App.ViewModels
             if (IsBusy) return;
             IsBusy = true;
             TraceSteps.Clear();
-            StatusBanner = "Đang chạy Trace 7 tầng tới " + TargetUncPath + "...";
-            Log("Bắt đầu Trace 7 tầng tới " + TargetUncPath);
+            string target = string.IsNullOrWhiteSpace(TargetUncPath) ? "máy này (chưa chọn Host)" : TargetUncPath.Trim();
+            StatusBanner = "Đang kiểm tra 7 tầng tới " + target + "...";
+            Log("Bắt đầu kiểm tra 7 tầng tới " + target);
 
             try
             {
@@ -610,7 +617,7 @@ namespace NKOnePrinter.App.ViewModels
                 int errCount = TraceSteps.Count(s => s.Status == CheckStatus.Error);
                 StatusBanner = errCount > 0
                     ? string.Format("Đã kiểm tra xong: có {0} tầng bị lỗi.", errCount)
-                    : "Đã kiểm tra xong: không có tầng nào bị lỗi.";
+                    : "Đã kiểm tra xong, không có tầng nào bị lỗi. " + TraceSteps.Last().Summary; // The last line can be below the fold.
                 Log(StatusBanner);
             }
             finally
@@ -626,8 +633,19 @@ namespace NKOnePrinter.App.ViewModels
             StatusBanner = "Đang gửi Test Page & theo dõi vòng đời Job...";
             try
             {
+                string target = (TargetUncPath ?? string.Empty).Trim();
+                if (target.StartsWith(@"\\"))
+                {
+                    var installed = await Task.Run(() => NetworkTraceService.FindInstalled(target));
+                    if (installed == null)
+                    {
+                        NotifyResult(OperationResult.Fail("Máy in này chưa được thêm vào máy này nên chưa in thử được. Bấm \"Chạy kiểm tra\", rồi \"Thêm máy in\"."));
+                        return;
+                    }
+                    target = installed.Name;
+                }
                 var res = await _spoolerService.SendTestPrintAndTraceAsync(
-                    TargetUncPath,
+                    target,
                     P2PTargetHost,
                     P2PPort,
                     P2PTargetPin,
