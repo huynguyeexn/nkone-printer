@@ -14,6 +14,9 @@ namespace NKOnePrinter.Core.Services
 {
     public class SpoolerService
     {
+        private const int ErrorNotSupported = 50;
+        private const int SharedAttribute = (int)WinSpoolNative.PRINTER_ATTRIBUTE_SHARED;
+
         private static int _plannedStops;
 
         /// <summary>True while the app itself has the Spooler stopped, so that the watcher does not interfere.</summary>
@@ -87,14 +90,50 @@ namespace NKOnePrinter.Core.Services
             IntPtr name = Marshal.StringToHGlobalUni(driverName);
             try
             {
-                var res = EditPrinter(printerName, buffer =>
+                string done = "Máy in \"" + printerName + "\" đã dùng driver \"" + driverName + "\".";
+                Action<IntPtr> useDriver = buffer =>
                 {
                     Marshal.WriteIntPtr(buffer, Offset("pDriverName"), name);
                     Marshal.WriteIntPtr(buffer, Offset("pDevMode"), IntPtr.Zero); // Print settings belong to the old driver.
-                }, "Máy in \"" + printerName + "\" đã dùng driver \"" + driverName + "\".");
-                return res.Win32ErrorCode == 50 // ERROR_NOT_SUPPORTED: the driver accepts only its own printer or port.
-                    ? OperationResult.Fail("Driver \"" + driverName + "\" không dùng được cho máy in này. Hãy thêm lại máy in và chọn driver khác.", 50)
+                };
+                var res = EditPrinter(printerName, useDriver, done);
+                if (res.Win32ErrorCode != ErrorNotSupported) return res;
+
+                // Windows refuses to replace a class driver with a maker's driver while the printer is shared.
+                string shareName = null;
+                var unshare = EditPrinter(printerName, buffer =>
+                {
+                    if ((Marshal.ReadInt32(buffer, Offset("Attributes")) & SharedAttribute) != 0)
+                        shareName = Marshal.PtrToStringUni(Marshal.ReadIntPtr(buffer, Offset("pShareName")));
+                    SetAttributes(buffer, a => a & ~SharedAttribute);
+                }, string.Empty);
+                if (unshare.Success && shareName != null)
+                {
+                    res = EditPrinter(printerName, useDriver, done);
+                    var share = Share(printerName, shareName);
+                    if (!share.Success)
+                        return OperationResult.Fail("Máy in \"" + printerName + "\" đang tắt chia sẻ và app không bật lại được. Hãy chia sẻ lại với tên \"" + shareName + "\".", share.Win32ErrorCode);
+                }
+                return res.Win32ErrorCode == ErrorNotSupported
+                    ? OperationResult.Fail("Driver \"" + driverName + "\" không dùng được cho máy in này. Hãy thêm lại máy in và chọn driver khác.", ErrorNotSupported)
                     : res;
+            }
+            finally
+            {
+                Marshal.FreeHGlobal(name);
+            }
+        }
+
+        private static OperationResult Share(string printerName, string shareName)
+        {
+            IntPtr name = Marshal.StringToHGlobalUni(shareName);
+            try
+            {
+                return EditPrinter(printerName, buffer =>
+                {
+                    Marshal.WriteIntPtr(buffer, Offset("pShareName"), name);
+                    SetAttributes(buffer, a => a | SharedAttribute);
+                }, string.Empty);
             }
             finally
             {
@@ -146,7 +185,7 @@ namespace NKOnePrinter.Core.Services
             {
                 if (change(handle)) return OperationResult.Ok(success);
                 int err = Marshal.GetLastWin32Error();
-                return OperationResult.Fail("Không đổi được trạng thái máy in: " + ErrorCodeCatalog.Lookup(err).SummaryVi, err);
+                return OperationResult.Fail("Không đổi được thiết lập máy in: " + ErrorCodeCatalog.Lookup(err).SummaryVi, err);
             }
             finally
             {
