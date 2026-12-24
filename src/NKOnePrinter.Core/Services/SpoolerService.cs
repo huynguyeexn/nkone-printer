@@ -87,11 +87,14 @@ namespace NKOnePrinter.Core.Services
             IntPtr name = Marshal.StringToHGlobalUni(driverName);
             try
             {
-                return EditPrinter(printerName, buffer =>
+                var res = EditPrinter(printerName, buffer =>
                 {
                     Marshal.WriteIntPtr(buffer, Offset("pDriverName"), name);
                     Marshal.WriteIntPtr(buffer, Offset("pDevMode"), IntPtr.Zero); // Print settings belong to the old driver.
                 }, "Máy in \"" + printerName + "\" đã dùng driver \"" + driverName + "\".");
+                return res.Win32ErrorCode == 50 // ERROR_NOT_SUPPORTED: the driver accepts only its own printer or port.
+                    ? OperationResult.Fail("Driver \"" + driverName + "\" không dùng được cho máy in này. Hãy thêm lại máy in và chọn driver khác.", 50)
+                    : res;
             }
             finally
             {
