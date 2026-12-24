@@ -105,7 +105,10 @@ namespace NKOnePrinter.Core.Services
 
         private IEnumerable<ShareCondition> CheckFirewall()
         {
-            var profiles = _pc.ListNetworks().Select(n => ProfileOf(n.Category)).Distinct().Where(_pc.IsFirewallOn).ToList();
+            var active = _pc.ListNetworks().Select(n => ProfileOf(n.Category)).ToList();
+            // The advice for a public network is to make it private, and each profile has rules of its own.
+            if (active.Contains(FirewallService.PublicProfile)) active.Add(FirewallService.PrivateProfile);
+            var profiles = active.Distinct().Where(_pc.IsFirewallOn).ToList();
             const string advice = "Bật nhóm rule File and Printer Sharing trong Windows Firewall cho mạng Private. Nếu mạng đang là Public thì đổi sang Private trước. Nếu dùng phần mềm diệt virus có firewall riêng, mở thêm trong phần mềm đó.";
             if (profiles.Count == 0)
             {

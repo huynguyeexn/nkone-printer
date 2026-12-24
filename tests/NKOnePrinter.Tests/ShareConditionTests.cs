@@ -89,6 +89,11 @@ namespace NKOnePrinter.Tests
             // The rules above only cover private networks.
             var onPublic = Broken(Host(new FakePc { Networks = { new NetworkInfo { Name = "Wi-Fi", Category = NetworkInfo.Public } } }));
             Assert.Equal(new[] { ShareFix.OpenFirewall, ShareFix.OpenFirewall }, onPublic);
+
+            // Rules for public networks only: the port closes as soon as the network becomes private.
+            var publicRules = new FakePc { Networks = new List<NetworkInfo> { new NetworkInfo { Name = "Wi-Fi", Category = NetworkInfo.Public } } };
+            publicRules.Rules.ForEach(r => r.Profiles = FirewallService.PublicProfile);
+            Assert.Equal(new[] { ShareFix.OpenFirewall, ShareFix.OpenFirewall }, Broken(Host(publicRules)));
             Assert.Equal(new[] { ShareFix.StartSpooler, ShareFix.None }, Broken(Host(new FakePc { Stopped = { "Spooler" }, Printers = new List<SharedPrinterInfo>() })));
         }
 
