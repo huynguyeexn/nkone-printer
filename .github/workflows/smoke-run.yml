@@ -8,10 +8,19 @@ permissions:
   contents: read
 
 jobs:
-  capture:
+  smoke:
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [ tests, ui ]
     runs-on: windows-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - shell: pwsh
-        run: .github/scripts/capture.ps1
+      - if: matrix.part == 'tests'
+        run: dotnet test tests/NKOnePrinter.Tests/NKOnePrinter.Tests.csproj -c Release
+      - if: matrix.part == 'ui'
+        run: dotnet build src/NKOnePrinter.App/NKOnePrinter.App.csproj -c Release
+      - if: matrix.part == 'ui'
+        shell: pwsh
+        run: .github/scripts/ui.ps1
