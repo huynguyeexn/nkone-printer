@@ -50,7 +50,12 @@ function Try-Guest($name) {
 Write-Host "printer: $((Get-Printer 'NK Smoke' -Full).PermissionSDDL)"
 Get-WinEvent -FilterHashtable @{LogName='Security'; Id=4624,4625} -MaxEvents 12 | ForEach-Object { Write-Host "  $($_.Id) $($_.Properties[5].Value) type $($_.Properties[8].Value) $($_.Properties[10].Value)" }
 Try-Guest 'default'
-Set-ItemProperty HKLM:\SYSTEM\CurrentControlSet\Control\Print RpcAuthnLevelPrivacyEnabled 0 -Type DWord; Restart-Service Spooler -Force; Start-Sleep 2
-Try-Guest 'rpc privacy off'
-$sddl = (Get-Printer 'NK Smoke' -Full).PermissionSDDL; Set-Printer 'NK Smoke' -PermissionSDDL ($sddl + '(A;;SWRC;;;BG)(A;;SWRC;;;AN)'); Try-Guest 'guests may print'
+New-Item -ItemType Directory C:\pub | Out-Null; New-SmbShare -Name pub -Path C:\pub -FullAccess Everyone | Out-Null; icacls C:\pub /grant '*S-1-1-0:(OI)(CI)F' | Out-Null
+Drop; [void]$cred.TestSmbLogin($n, "$n\guest", ''); cmd /c "echo x > \\$n\pub\a.txt 2>&1" | Write-Host; Write-Host "file share exit $LASTEXITCODE"
+Get-SmbShareAccess NKSMOKE | Out-String | Write-Host; Get-SmbShareAccess 'print$' | Out-String | Write-Host
+icacls C:\Windows\System32\spool\PRINTERS | Write-Host
+icacls C:\Windows\System32\spool\PRINTERS /grant '*S-1-5-32-546:(CI)(RX,WD)' | Out-Null
+Try-Guest 'guests may write the spool folder'
+net localgroup Users guest /add | Out-Null; Restart-Service LanmanServer -Force; Start-Sleep 2
+Try-Guest 'guest is in Users'
 exit 0
