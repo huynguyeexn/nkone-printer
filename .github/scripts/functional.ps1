@@ -33,7 +33,7 @@ Set-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Windows NT\Printers' Registe
 Stop-Service LanmanServer -Force; Stop-Service Spooler -Force; Set-Service Spooler -StartupType Disabled
 $sw.Restart(); $rules = [NKOnePrinter.Core.Services.FirewallService]::ReadInboundRules(); Write-Host "  $($rules.Count) rules in $($sw.ElapsedMilliseconds) ms"
 (New-Object -ComObject HNetCfg.FwPolicy2).Rules | Where-Object { $_.Enabled -and $_.Direction -eq 1 -and $_.Protocol -in 6, 256 -and $_.LocalPorts -in $null, '', '*' -and $_.ApplicationName -in $null, '', 'System' } | ForEach-Object { Write-Host "  any: $($_.Name) | $($_.Grouping) | proto=$($_.Protocol) svc=$($_.ServiceName) remote=$($_.RemoteAddresses) pkg=$($_.LocalAppPackageId) owner=$($_.LocalUserOwner) users=$($_.LocalUserAuthorizedList) secure=$($_.SecureFlags) iface=$($_.InterfaceTypes) desc=$($_.Description)" }
-$broken = $svc.CheckHost(); Dump $broken
+$broken = $svc.CheckHost(); Dump $broken; Check 'firewall seen as closed' (@($broken | Where-Object { $_.Fix -eq 'OpenFirewall' }).Count -eq 2)
 Set-Service Spooler -StartupType Automatic; Start-Service Spooler
 $broken = $svc.CheckHost()
 Show 'fix all' ($fix.Apply([NKOnePrinter.Core.Models.ShareCondition[]]@($broken | Where-Object CanFixInBulk)))

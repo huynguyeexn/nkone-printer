@@ -84,6 +84,10 @@ namespace NKOnePrinter.Core.Services
             if (!string.IsNullOrEmpty(service) && service != "*"
                 && !service.Equals("Spooler", StringComparison.OrdinalIgnoreCase) && !service.Equals("RpcSs", StringComparison.OrdinalIgnoreCase)) return false;
 
+            // Wi-Fi Direct rules open every port, but only on Wi-Fi Direct links.
+            string group = (string)rule.Grouping;
+            if (group != null && group.StartsWith("@wlansvc.dll", StringComparison.OrdinalIgnoreCase)) return false;
+
             string remote = (string)rule.RemoteAddresses;
             if (!string.IsNullOrEmpty(remote) && remote != "*" && remote.IndexOf("LocalSubnet", StringComparison.OrdinalIgnoreCase) < 0) return false;
 
@@ -95,7 +99,8 @@ namespace NKOnePrinter.Core.Services
 
             try
             {
-                return string.IsNullOrEmpty((string)rule.LocalAppPackageId);
+                // Rules for a Store app always name an owner. The package ID itself is often left empty.
+                return string.IsNullOrEmpty((string)rule.LocalUserOwner);
             }
             catch (Microsoft.CSharp.RuntimeBinder.RuntimeBinderException)
             {
