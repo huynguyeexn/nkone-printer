@@ -159,6 +159,10 @@ namespace NKOnePrinter.Core.Services
                 if (now != required)
                     return OperationResult.Fail("Windows chưa áp dụng thay đổi. Có thể máy đang bị Group Policy của công ty quản lý.");
 
+                var folder = SpoolFolderService.SetGuestAccess(!required);
+                if (!folder.Success)
+                    return OperationResult.Fail((required ? "Đã bật lại yêu cầu mật khẩu. " : "Đã tắt yêu cầu mật khẩu nhưng Guest chưa in được. ") + folder.Message);
+
                 return required
                     ? OperationResult.Ok("Đã bật lại yêu cầu mật khẩu: máy khác phải có tài khoản mới vào được share.")
                     : OperationResult.Ok("Đã tắt yêu cầu mật khẩu: mọi máy trong mạng vào được các share cho phép Everyone. Nhớ bật lại khi không cần.");

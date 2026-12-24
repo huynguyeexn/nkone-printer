@@ -79,6 +79,7 @@ namespace NKOnePrinter.Core.Services
             return value == null ? (bool?)null : value != 0;
         }
 
+        public bool? IsSpoolFolderWritableByGuest() { return SpoolFolderService.IsWritableByGuest(); }
         public bool? IsSpoolFolderWritable() { return SpoolFolderService.IsWritable(); }
 
         public List<SharedPrinterInfo> ListSharedPrinters()

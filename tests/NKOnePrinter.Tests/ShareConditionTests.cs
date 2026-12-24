@@ -37,6 +37,8 @@ namespace NKOnePrinter.Tests
             public bool? UsbSuspend = false;
             public bool? SpoolWritable = true;
             public bool? IsUsbSuspendOn() { return UsbSuspend; }
+            public bool? GuestSpoolWritable = true;
+            public bool? IsSpoolFolderWritableByGuest() { return GuestSpoolWritable; }
             public bool? IsSpoolFolderWritable() { return SpoolWritable; }
             public bool IsPrintEnvironmentIntact() { return true; }
         }
@@ -115,6 +117,24 @@ namespace NKOnePrinter.Tests
             Assert.Empty(Broken(Host(new FakePc { PasswordRequired = false, IsHomeEdition = true })));
             Assert.Empty(Broken(Host(new FakePc { PasswordRequired = false, IsServerEdition = true })));
             Assert.Empty(Broken(Host(new FakePc { PasswordRequired = false, WindowsBuild = 19045 })));
+        }
+
+        [Fact]
+        public void Host_GuestNeedsTheSpoolFolder_OnlyWhenNoPasswordIsRequired()
+        {
+            Assert.Equal(new[] { ShareFix.RepairSpoolFolder }, Broken(Host(new FakePc { PasswordRequired = false, WindowsBuild = 19045, GuestSpoolWritable = false })));
+            Assert.Empty(Broken(Host(new FakePc { GuestSpoolWritable = false })));
+        }
+
+        [Theory]
+        [InlineData("D:(A;CI;0x10008e;;;BU)(A;;0x1f01df;;;SY)", false)]
+        [InlineData("D:(A;CI;0x10008e;;;BU)(A;CI;0x10008e;;;BG)", true)]
+        [InlineData("D:(A;OICI;0x1301bf;;;WD)", true)]
+        public void SpoolFolder_GuestIsNotAnOrdinaryUser(string sddl, bool expected)
+        {
+            var security = new DirectorySecurity();
+            security.SetSecurityDescriptorSddlForm(sddl);
+            Assert.Equal(expected, SpoolFolderService.AllowsGuest(security));
         }
 
         [Fact]

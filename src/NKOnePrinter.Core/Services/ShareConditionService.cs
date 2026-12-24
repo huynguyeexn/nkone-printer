@@ -27,6 +27,8 @@ namespace NKOnePrinter.Core.Services
         bool? IsUsbSuspendOn();
         /// <summary>False when Windows or ordinary accounts cannot write print jobs, null when unknown.</summary>
         bool? IsSpoolFolderWritable();
+        /// <summary>False when Guest cannot write print jobs, null when unknown.</summary>
+        bool? IsSpoolFolderWritableByGuest();
         /// <summary>True when the Local Port monitor and the x64 print environment are registered.</summary>
         bool IsPrintEnvironmentIntact();
     }
@@ -190,6 +192,8 @@ namespace NKOnePrinter.Core.Services
             const string title = "Quyền thư mục lệnh in";
             const string advice = @"Windows giữ lệnh in trong System32\spool\PRINTERS. Dịch vụ in và người dùng phải ghi được vào đó.";
             bool? writable = _pc.IsSpoolFolderWritable();
+            if (writable == true && _pc.IsPasswordRequired() == false && _pc.IsSpoolFolderWritableByGuest() == false)
+                return Missing(title, "Host cho vào không cần mật khẩu, nhưng Guest chưa có quyền ghi nên bị từ chối khi in.", advice, ShareFix.RepairSpoolFolder);
             return writable == false
                 ? Missing(title, "Thiếu quyền ghi nên lệnh in từ máy trạm có thể bị mất.", advice, ShareFix.RepairSpoolFolder)
                 : Met(title, writable == true ? "Đủ quyền ghi." : "Không đọc được quyền của thư mục này.", advice);
