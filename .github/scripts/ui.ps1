@@ -26,14 +26,7 @@ icacls C:\Windows\System32\spool\PRINTERS | Write-Host
 'bao cao' | Out-Printer -Name 'HP Ke Toan'
 New-Item 'HKLM:\SYSTEM\CurrentControlSet\Control\Print\Printers\HP Ke Toan\CopyFiles\BIDI' -Force | Out-Null
 (New-Object -ComObject Shell.Application).MinimizeAll()
-Add-Type -Path "$(Split-Path $exe)\NKOnePrinter.Core.dll"; $S = 'NKOnePrinter.Core.Services'
-$reg = New-Object NKOnePrinter.Core.Native.WindowsRegistryProvider; $audit = New-Object "$S.RegistryAuditService" $reg, $null; New-Item -ItemType Directory C:\nk | Out-Null
-[void](New-Object "$S.ShareAccountService" $reg).CreateShareUser('x', 'Kho-Giay-27x!')
-@"
-{"FormatVersion":1}
-"@ | Out-Null
-$cf = [Activator]::CreateInstance([NKOnePrinter.Core.Services.ConnectionFileService], @([NKOnePrinter.Core.Services.DriverService]::new(), [NKOnePrinter.Core.Services.PrinterProvisionService]::new($audit), [NKOnePrinter.Core.Services.CredentialService]::new(), [NKOnePrinter.Core.Services.DesktopUserService]::new(), [NKOnePrinter.Core.Services.HostIdentityService]::new([NKOnePrinter.Core.Services.AppDataStore]::new('C:\nk\data')), [NKOnePrinter.Core.Services.NetworkHostProbe]::new()))
-$r = $cf.ExportFolder('C:\nk', $cf.ListSharedPrinters(), 'guest', $exe, $false); Write-Host $r.Message
+powershell -NoProfile -File .github/scripts/prep.ps1 | Write-Host
 $nk = (Get-ChildItem C:\nk\*\*.nkprinter | Select-Object -First 1).FullName
 net user guest /active:yes | Out-Null
 $p = Start-Process $exe -ArgumentList "`"$nk`"" -PassThru; Wait-Window $p; Start-Sleep 4

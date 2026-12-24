@@ -41,21 +41,8 @@ $sc = New-Object "$S.ShareConditionService" (New-Object "$S.SystemShareProbe" $r
 $presets = $sc.MissingGuestPresets(); Write-Host "  presets: $($presets -join ', ')"
 foreach ($x in $presets) { Show $x ($audit.ApplyPreset($x, $true)) }
 Show 'after' ($cf.ConnectAsync($data, $file.FullName, 'guest', '', [Sink]::Log).Result)
-function Try-Guest($name) {
-    Drop; [void]$cred.TestSmbLogin($n, "$n\guest", '')
-    Write-Host "-- $name"; Get-SmbSession | ForEach-Object { Write-Host "  session $($_.ClientUserName)" }
-    cmd /c "echo x > \\$n\NKSMOKE 2>&1" | Write-Host; Write-Host "  copy exit $LASTEXITCODE"
-    Show $name ($cf.ConnectAsync($data, $file.FullName, 'guest', '', [Sink]::Log).Result)
-}
-Write-Host "printer: $((Get-Printer 'NK Smoke' -Full).PermissionSDDL)"
-Get-WinEvent -FilterHashtable @{LogName='Security'; Id=4624,4625} -MaxEvents 12 | ForEach-Object { Write-Host "  $($_.Id) $($_.Properties[5].Value) type $($_.Properties[8].Value) $($_.Properties[10].Value)" }
-Try-Guest 'default'
-New-Item -ItemType Directory C:\pub | Out-Null; New-SmbShare -Name pub -Path C:\pub -FullAccess Everyone | Out-Null; icacls C:\pub /grant '*S-1-1-0:(OI)(CI)F' | Out-Null
-Drop; [void]$cred.TestSmbLogin($n, "$n\guest", ''); cmd /c "echo x > \\$n\pub\a.txt 2>&1" | Write-Host; Write-Host "file share exit $LASTEXITCODE"
-Get-SmbShareAccess NKSMOKE | Out-String | Write-Host; Get-SmbShareAccess 'print$' | Out-String | Write-Host
+Get-Printer | ForEach-Object { Write-Host "  $($_.Name) | $($_.PortName)" }
 icacls C:\Windows\System32\spool\PRINTERS | Write-Host
-icacls C:\Windows\System32\spool\PRINTERS /grant '*S-1-5-32-546:(CI)(RX,WD)' | Out-Null
-Try-Guest 'guests may write the spool folder'
-net localgroup Users guest /add | Out-Null; Restart-Service LanmanServer -Force; Start-Sleep 2
-Try-Guest 'guest is in Users'
+Show 'guest off' ($lan.SetPasswordRequired($true)); icacls C:\Windows\System32\spool\PRINTERS | Write-Host
+Drop; Show 'login after off' ($cred.TestSmbLogin($h, "$n\guest", ''))
 exit 0
