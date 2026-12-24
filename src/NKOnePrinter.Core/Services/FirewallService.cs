@@ -61,6 +61,7 @@ namespace NKOnePrinter.Core.Services
                 if ((int)rule.Direction != Inbound || !(bool)rule.Enabled) continue;
                 int protocol = (int)rule.Protocol;
                 if (protocol != Tcp && protocol != AnyProtocol) continue;
+                if (!AppliesToSharing(rule)) continue;
                 rules.Add(new FirewallRuleInfo
                 {
                     Allow = (int)rule.Action == 1,
@@ -71,6 +72,35 @@ namespace NKOnePrinter.Core.Services
                 });
             }
             return rules;
+        }
+
+        /// <summary>
+        /// Leaves out rules for Store apps, for other services and for only some remote PCs. Many of those name neither a
+        /// port nor a program, so they would look as if they opened everything.
+        /// </summary>
+        private static bool AppliesToSharing(dynamic rule)
+        {
+            string service = (string)rule.ServiceName;
+            if (!string.IsNullOrEmpty(service) && service != "*"
+                && !service.Equals("Spooler", StringComparison.OrdinalIgnoreCase) && !service.Equals("RpcSs", StringComparison.OrdinalIgnoreCase)) return false;
+
+            string remote = (string)rule.RemoteAddresses;
+            if (!string.IsNullOrEmpty(remote) && remote != "*" && remote.IndexOf("LocalSubnet", StringComparison.OrdinalIgnoreCase) < 0) return false;
+
+            if ((int)rule.Protocol == Tcp)
+            {
+                string remotePorts = (string)rule.RemotePorts;
+                if (!string.IsNullOrEmpty(remotePorts) && remotePorts != "*") return false;
+            }
+
+            try
+            {
+                return string.IsNullOrEmpty((string)rule.LocalAppPackageId);
+            }
+            catch (Microsoft.CSharp.RuntimeBinder.RuntimeBinderException)
+            {
+                return true; // Windows 7 has no Store apps, and its rules lack this property.
+            }
         }
 
         public static bool IsFirewallOn(int profile)

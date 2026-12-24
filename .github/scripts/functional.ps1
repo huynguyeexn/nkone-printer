@@ -31,6 +31,8 @@ powercfg /change standby-timeout-ac 30
 New-Item 'HKLM:\SOFTWARE\Policies\Microsoft\Windows NT\Printers' -Force | Out-Null
 Set-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Windows NT\Printers' RegisterSpoolerRemoteRpcEndPoint 2 -Type DWord
 Stop-Service LanmanServer -Force; Stop-Service Spooler -Force; Set-Service Spooler -StartupType Disabled
+$sw.Restart(); $rules = [NKOnePrinter.Core.Services.FirewallService]::ReadInboundRules(); Write-Host "  $($rules.Count) rules in $($sw.ElapsedMilliseconds) ms"
+foreach ($port in '445', 'RPC-EPMap', 'RPC') { $rules | Where-Object { [NKOnePrinter.Core.Services.FirewallService]::IsOpen([NKOnePrinter.Core.Models.FirewallRuleInfo[]]@($_), 4, $port) } | ForEach-Object { Write-Host "  opens ${port}: ports=$($_.LocalPorts) app=$($_.Application) profiles=$($_.Profiles)" } }
 $broken = $svc.CheckHost(); Dump $broken
 Set-Service Spooler -StartupType Automatic; Start-Service Spooler
 $broken = $svc.CheckHost()
