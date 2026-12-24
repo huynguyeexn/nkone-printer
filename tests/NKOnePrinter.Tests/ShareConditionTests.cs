@@ -88,7 +88,8 @@ namespace NKOnePrinter.Tests
 
             // The rules above only cover private networks.
             var onPublic = Broken(Host(new FakePc { Networks = { new NetworkInfo { Name = "Wi-Fi", Category = NetworkInfo.Public } } }));
-            Assert.Equal(new[] { ShareFix.SetNetworkPrivate, ShareFix.OpenFirewall, ShareFix.OpenFirewall }, onPublic);
+            Assert.Equal(new[] { ShareFix.OpenFirewall, ShareFix.OpenFirewall }, onPublic);
+            Assert.Equal(new[] { ShareFix.StartSpooler, ShareFix.None }, Broken(Host(new FakePc { Stopped = { "Spooler" }, Printers = new List<SharedPrinterInfo>() })));
         }
 
         [Fact]

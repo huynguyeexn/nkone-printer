@@ -88,9 +88,9 @@ namespace NKOnePrinter.App.ViewModels
             try
             {
                 var found = await Task.Run(() => asHost ? _shareConditions.CheckHost() : _shareConditions.CheckClient(target));
-                foreach (var condition in found) ShareConditions.Add(condition);
-                SelectedShareCondition = found.FirstOrDefault(c => c.Status == CheckStatus.Error)
-                    ?? found.FirstOrDefault(c => c.Status == CheckStatus.Warning) ?? found.FirstOrDefault();
+                // What needs work goes first, in the order that the checks ran.
+                foreach (var condition in found.OrderBy(c => c.Status == CheckStatus.Error ? 0 : c.Status == CheckStatus.Warning ? 1 : 2)) ShareConditions.Add(condition);
+                SelectedShareCondition = ShareConditions.FirstOrDefault();
                 ShareSummary = ShareConditionService.Summarize(found, asHost);
                 Log("[ĐIỀU KIỆN SHARE] " + ShareSummary);
                 foreach (var c in found.Where(c => c.Status == CheckStatus.Error)) Log("[ĐIỀU KIỆN SHARE] " + c.Title + ": " + c.Finding);

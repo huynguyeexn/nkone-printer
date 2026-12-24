@@ -25,7 +25,7 @@ Add-PrinterDriver -Name 'Generic / Text Only'; Add-PrinterPort -Name "$tmp\out.t
 Add-Printer -Name 'NK Smoke' -DriverName 'Generic / Text Only' -PortName "$tmp\out.txt" -Shared -ShareName NKSMOKE
 Get-NetConnectionProfile | ForEach-Object { Write-Host "  $($_.Name) $($_.NetworkCategory)" }
 Get-NetConnectionProfile | Set-NetConnectionProfile -NetworkCategory Public
-Get-NetFirewallRule -Group '@FirewallAPI.dll,-28502' | Set-NetFirewallRule -Enabled False
+Get-NetFirewallPortFilter -Protocol TCP | Where-Object LocalPort -In 445, 'RPC', 'RPCEPMap' | Get-NetFirewallRule | Where-Object Direction -eq 'Inbound' | Disable-NetFirewallRule
 Get-NetFirewallPortFilter -Protocol TCP | Where-Object LocalPort -In 445, 'RPC', 'RPCEPMap' | Get-NetFirewallRule | Where-Object { $_.Enabled -eq 'True' -and $_.Direction -eq 'Inbound' } | ForEach-Object { Write-Host "  still on: $($_.DisplayName) [$($_.DisplayGroup)] $($_.Profile)" }
 powercfg /change standby-timeout-ac 30
 New-Item 'HKLM:\SOFTWARE\Policies\Microsoft\Windows NT\Printers' -Force | Out-Null

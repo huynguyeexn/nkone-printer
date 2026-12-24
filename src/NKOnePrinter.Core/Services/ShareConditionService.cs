@@ -66,7 +66,7 @@ namespace NKOnePrinter.Core.Services
                 () => One(Service("Dịch vụ chia sẻ (Server)", "LanmanServer", ShareFix.StartServer)),
                 () => One(CheckPrintEnvironment()),
                 CheckSharedPrinters,
-                () => One(CheckNetworkCategory(true)),
+                () => One(CheckNetworkCategory()),
                 CheckFirewall,
                 () => One(CheckClientsAccepted()),
                 () => One(CheckPasswordSharing()),
@@ -83,6 +83,11 @@ namespace NKOnePrinter.Core.Services
         {
             const string title = "Máy in đã bật Share";
             const string howTo = "Mở Printer properties của máy in, tab Sharing, tick Share this printer và đặt tên share ngắn, không dấu.";
+            if (!_pc.IsServiceRunning("Spooler"))
+            {
+                yield return Missing(title, "Chưa đọc được vì Print Spooler đang dừng.", "Bật Print Spooler rồi kiểm tra lại.", ShareFix.None);
+                yield break;
+            }
             var printers = _pc.ListSharedPrinters();
             if (printers.Count == 0)
             {
@@ -101,7 +106,7 @@ namespace NKOnePrinter.Core.Services
         private IEnumerable<ShareCondition> CheckFirewall()
         {
             var profiles = _pc.ListNetworks().Select(n => ProfileOf(n.Category)).Distinct().Where(_pc.IsFirewallOn).ToList();
-            const string advice = "Bật nhóm rule File and Printer Sharing trong Windows Firewall cho mạng Private. Nếu dùng phần mềm diệt virus có firewall riêng, mở thêm trong phần mềm đó.";
+            const string advice = "Bật nhóm rule File and Printer Sharing trong Windows Firewall cho mạng Private. Nếu mạng đang là Public thì đổi sang Private trước. Nếu dùng phần mềm diệt virus có firewall riêng, mở thêm trong phần mềm đó.";
             if (profiles.Count == 0)
             {
                 yield return Met("Firewall", "Windows Firewall đang tắt nên không chặn máy trạm.", "Nên bật lại Firewall, chỉ mở nhóm File and Printer Sharing.");
@@ -203,7 +208,7 @@ namespace NKOnePrinter.Core.Services
             {
                 checks.Add(() => CheckReachHost(host, share, target, out login));
             }
-            checks.Add(() => One(CheckNetworkCategory(false)));
+            checks.Add(() => One(CheckNetworkCategory()));
             checks.Add(() => One(CheckDiscovery()));
             checks.Add(() => One(CheckRpcConnection()));
             checks.Add(() => One(CheckDriverInstall()));
@@ -317,19 +322,15 @@ namespace NKOnePrinter.Core.Services
                 : Preset(Missing(title, "Thiếu khóa Registry của Local Port hoặc môi trường x64, thường gây lỗi 0x0000070d.", "Khôi phục các khóa này.", ShareFix.ApplyPreset), FixPresetId.Fix0x0000070d);
         }
 
-        private ShareCondition CheckNetworkCategory(bool isHost)
+        private ShareCondition CheckNetworkCategory()
         {
             const string title = "Loại mạng là Private";
             const string advice = "Đổi mạng nội bộ sang Private. Không đổi khi đang dùng Wi-Fi công cộng.";
             var networks = _pc.ListNetworks();
-            var need = isHost ? ShareNeed.Required : ShareNeed.Recommended;
             if (networks.Count == 0) return Missing(title, "Máy chưa kết nối mạng.", "Cắm dây mạng hoặc kết nối Wi-Fi nội bộ.", ShareFix.None);
             var open = networks.Where(n => n.Category == NetworkInfo.Public).Select(n => n.Name).ToList();
-            if (open.Count == 0) return Met(title, "Mạng \"" + string.Join(", ", networks.Select(n => n.Name)) + "\" là Private hoặc Domain.", advice, ShareFix.None, need);
-            string finding = "Mạng \"" + string.Join(", ", open) + "\" đang là Public.";
-            return isHost
-                ? Missing(title, finding + " Windows ẩn máy này và chặn máy khác vào.", advice, ShareFix.SetNetworkPrivate)
-                : Advised(title, finding + " Vẫn vào Host theo tên hoặc IP được, nhưng không thấy máy trong Network.", advice, ShareFix.SetNetworkPrivate);
+            if (open.Count == 0) return Met(title, "Mạng \"" + string.Join(", ", networks.Select(n => n.Name)) + "\" là Private hoặc Domain.", advice, ShareFix.None, ShareNeed.Recommended);
+            return Advised(title, "Mạng \"" + string.Join(", ", open) + "\" đang là Public nên Windows ẩn máy này, và Firewall chặn máy khác nhiều hơn.", advice, ShareFix.SetNetworkPrivate);
         }
 
         private ShareCondition CheckDiscovery()

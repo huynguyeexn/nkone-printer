@@ -4,6 +4,7 @@ Công cụ **True Single-File (1 file `.exe` duy nhất, ~600 KB, không cần D
 
 ## Tính năng chính
 - **Sửa theo triệu chứng**: chọn *Không thấy máy in*, *Bị hỏi mật khẩu liên tục* hoặc *In không ra giấy*. App kiểm tra từng bước, dừng ở nguyên nhân đầu tiên, cho biết phải sửa ở máy này hay máy Host và có nút sửa.
+- **Điều kiện share máy in**: liệt kê mọi thứ máy Host và máy trạm cần có (dịch vụ, Firewall, loại mạng, quyền in, tài khoản, policy, chế độ ngủ...), mục nào thiếu, cần bật hay tắt gì, và sửa một lượt các mục an toàn.
 - **File kết nối (`.nkprinter`)**: máy Host xuất file (hoặc cả thư mục kèm app và driver). Máy trạm mở file, nhập mật khẩu rồi bấm một nút để thêm máy in. File không chứa mật khẩu.
 - **Host đổi IP**: phát hiện máy in đang trỏ sai địa chỉ, tìm lại đúng máy theo tên và địa chỉ MAC, rồi trỏ lại.
 - **Canh Spooler trên máy Host**: chạy nền dưới khay hệ thống, tự bật lại Spooler khi bị dừng, báo khi lệnh in kẹt quá 3 phút, có nút tắt để hoàn tác.
