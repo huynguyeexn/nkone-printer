@@ -80,7 +80,7 @@ namespace NKOnePrinter.Core.Services
 
                             if (open445 || open9100)
                             {
-                                string hostName = await ResolveHostNameAsync(ip);
+                                string hostName = await ResolveHostNameAsync(ip, 400);
                                 string sharedSummary = string.Empty;
                                 string suggestedTarget = open9100 ? ip : @"\\" + (string.IsNullOrEmpty(hostName) ? ip : hostName);
 
@@ -174,12 +174,12 @@ namespace NKOnePrinter.Core.Services
             }
         }
 
-        private static async Task<string> ResolveHostNameAsync(string ip)
+        internal static async Task<string> ResolveHostNameAsync(string ip, int timeoutMs)
         {
             try
             {
                 var dnsTask = Dns.GetHostEntryAsync(ip);
-                var finished = await Task.WhenAny(dnsTask, Task.Delay(400));
+                var finished = await Task.WhenAny(dnsTask, Task.Delay(timeoutMs));
                 if (finished == dnsTask && dnsTask.Status == TaskStatus.RanToCompletion && dnsTask.Result != null)
                 {
                     string name = dnsTask.Result.HostName;

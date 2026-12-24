@@ -39,6 +39,8 @@ namespace NKOnePrinter.Core.Models
         public FixPresetId RecommendedFix { get; set; }
         public string RecommendationText { get; set; }
         public long ElapsedMs { get; set; }
+        /// <summary>Path of a share that works and is not added on this PC yet. Null when there is nothing to add.</summary>
+        public string PrinterToAdd { get; set; }
         public bool CanFix { get { return RecommendedFix != FixPresetId.None; } }
         public string FixText { get { return FixPresetCatalog.Get(RecommendedFix).ButtonText; } }
 

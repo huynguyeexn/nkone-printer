@@ -313,7 +313,7 @@ namespace NKOnePrinter.App.ViewModels
             SymptomCauses.Clear();
             SymptomPassed.Clear();
             OnPropertyChanged("SymptomPassedText");
-            SymptomSummary = "Đang kiểm tra " + TargetUncPath + "...";
+            SymptomSummary = string.IsNullOrWhiteSpace(TargetUncPath) ? "Đang kiểm tra..." : "Đang kiểm tra " + TargetUncPath + "...";
             try
             {
                 var steps = await _symptoms.RunAsync(symptom, TargetUncPath, step => Dispatch(() =>

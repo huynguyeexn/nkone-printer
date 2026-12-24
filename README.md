@@ -38,6 +38,7 @@ Menu có 6 mục, xếp theo việc cần làm:
   - Tự nhận dải mạng `/24`, quét nhanh cổng `445` (Windows Share Host + tự liệt kê máy in đang Share) và `9100` (máy in IP).
   - Đọc `printers.json` cục bộ hoặc từ UNC share, hỗ trợ cài hàng loạt 1 chạm (tự cài `.inf` đi kèm nếu máy chưa có driver).
 - **Driver Inspector, Manual Add Driver & Gỡ Driver Cứng Đầu**: Quét driver hiện có (x64/x86), tự parse file `.inf`, duyệt kho `.\drivers\` / UNC, cài bằng `pnputil` + `printui.dll`, và **Force Remove Driver** ("Driver is in use").
+- **Chọn máy in share từ danh sách**: ô "Đường dẫn máy in share" gợi ý các máy trong mạng (tên/IP), chọn máy xong thì tự lấy danh sách máy in của máy đó. Vẫn nhập thủ công `\\Host\Share` được.
 - **Manual Add Printer (3 chế độ) & Chuyển đổi WSD Port → TCP/IP**: SMB Share, Local Port Fallback (`\\Host\Share` đặc trị Canon LBP2900), Standard TCP/IP, và chuyển máy in dùng cổng `WSD` sang TCP/IP cố định để trị lỗi *Printer Offline*.
 - **Mạng LAN & tài khoản share**:
   - Cảnh báo **trùng Machine SID** (ghost Windows không Sysprep) khi đối chiếu P2P.

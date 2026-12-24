@@ -224,10 +224,11 @@ namespace NKOnePrinter.Core.Native
             uint cbNeeded;
             uint cReturned;
 
-            EnumPrinters(flags, serverName, 2, IntPtr.Zero, 0, out cbNeeded, out cReturned);
+            bool isEmptyList = EnumPrinters(flags, serverName, 2, IntPtr.Zero, 0, out cbNeeded, out cReturned);
             if (cbNeeded == 0)
             {
-                lastError = Marshal.GetLastWin32Error();
+                // A call that succeeds leaves an old error code behind.
+                lastError = isEmptyList ? 0 : Marshal.GetLastWin32Error();
                 return result;
             }
 

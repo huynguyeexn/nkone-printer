@@ -90,7 +90,7 @@ namespace NKOnePrinter.App.ViewModels
             WindowsTools = new ObservableCollection<WindowsToolItem>(_windowsToolsService.ListAvailableTools());
             MachineIdentityText = Environment.MachineName + " — SID: " + (MachineSidService.GetMachineSid() ?? "(không đọc được)");
 
-            TargetUncPath = @"\\YN-SHICB-RUANSX\Canon LBP2900";
+            TargetUncPath = string.Empty;
             TcpPortNumber = 9100;
             P2PPort = 19100;
             HostPinDisplay = "(chưa bật)";
@@ -104,6 +104,7 @@ namespace NKOnePrinter.App.ViewModels
             AppLogBus.ActiveCommandChanged += OnActiveCommandChanged;
 
             InitCommands();
+            InitSharePathPickers();
             InitNavigation();
             InitFeatures();
             RefreshInitialData();
@@ -178,7 +179,7 @@ namespace NKOnePrinter.App.ViewModels
         public string ErrorSearchQuery { get { return _errorSearchQuery; } set { _errorSearchQuery = value; OnPropertyChanged(); } }
 
         private string _targetUncPath;
-        public string TargetUncPath { get { return _targetUncPath; } set { _targetUncPath = value; OnPropertyChanged(); } }
+        public string TargetUncPath { get { return _targetUncPath; } set { _targetUncPath = value; OnPropertyChanged(); SyncTracePath(); } }
 
         private ErrorCodeInfo _errorResult;
         public ErrorCodeInfo ErrorResult { get { return _errorResult; } set { _errorResult = value; OnPropertyChanged(); OnPropertyChanged("CanFixError"); OnPropertyChanged("ErrorFixText"); OnPropertyChanged("IsErrorFixRisky"); OnPropertyChanged("IsErrorFixSafe"); } }
@@ -221,12 +222,10 @@ namespace NKOnePrinter.App.ViewModels
         public InfDriverModelEntry SelectedInfModel { get { return _selectedInfModel; } set { _selectedInfModel = value; OnPropertyChanged(); } }
 
         // Manual Add Printer & WSD Migration
-        private string _addSmbPath;
-        public string AddSmbPath { get { return _addSmbPath; } set { _addSmbPath = value; OnPropertyChanged(); } }
+        public SharePathPickerViewModel SmbPathPicker { get; private set; }
+        public SharePathPickerViewModel LocalPortPathPicker { get; private set; }
         private string _localPortPrinterName;
         public string LocalPortPrinterName { get { return _localPortPrinterName; } set { _localPortPrinterName = value; OnPropertyChanged(); } }
-        private string _localPortUncName;
-        public string LocalPortUncName { get { return _localPortUncName; } set { _localPortUncName = value; OnPropertyChanged(); } }
         private string _tcpPrinterName;
         public string TcpPrinterName { get { return _tcpPrinterName; } set { _tcpPrinterName = value; OnPropertyChanged(); } }
         private string _tcpIpAddress;
@@ -294,6 +293,7 @@ namespace NKOnePrinter.App.ViewModels
         public ICommand SearchErrorCodeCommand { get; private set; }
         public ICommand RunFullTraceCommand { get; private set; }
         public ICommand SendTestPrintTraceCommand { get; private set; }
+        public ICommand AddTracedPrinterCommand { get; private set; }
         public ICommand FixErrorCodeCommand { get; private set; }
 
         public ICommand RefreshRegistryCommand { get; private set; }
@@ -359,6 +359,13 @@ namespace NKOnePrinter.App.ViewModels
             SearchErrorCodeCommand = new RelayCommand(SearchErrorCode);
             RunFullTraceCommand = new RelayCommand(async () => await RunFullTraceAsync());
             SendTestPrintTraceCommand = new RelayCommand(async () => await SendTestPrintAndTraceAsync());
+            AddTracedPrinterCommand = new RelayCommand(async path =>
+            {
+                var res = await RunExclusiveAsync("Đang thêm máy in...", () => AddSharedPrinter((string)path));
+                if (res == null || !res.Success) return;
+                RefreshAvailablePrinterPaths();
+                await RunFullTraceAsync();
+            });
             FixErrorCodeCommand = new RelayCommand(() =>
             {
                 if (!CanFixError) return;
@@ -421,13 +428,13 @@ namespace NKOnePrinter.App.ViewModels
 
             AddSmbPrinterCommand = new RelayCommand(async () =>
             {
-                string path = (AddSmbPath ?? string.Empty).Trim();
+                string path = SmbPathPicker.Text.Trim();
                 await RunExclusiveAsync("Đang thêm máy in...", () => AddSharedPrinter(path));
             });
             AddLocalPortPrinterCommand = new RelayCommand(() =>
             {
                 string drv = SelectedDriverForAdd != null ? SelectedDriverForAdd.Name : string.Empty;
-                NotifyResult(_printerProvision.AddLocalPortSharePrinter(LocalPortPrinterName, LocalPortUncName, drv));
+                NotifyResult(_printerProvision.AddLocalPortSharePrinter(LocalPortPrinterName, LocalPortPathPicker.Text.Trim(), drv));
             });
             AddTcpIpPrinterCommand = new RelayCommand(() =>
             {
@@ -562,8 +569,8 @@ namespace NKOnePrinter.App.ViewModels
             NetworkTraceService.ParseUncPrinterPath(TargetUncPath, out host, out share);
             CredHost = host;
             P2PTargetHost = host;
-            AddSmbPath = TargetUncPath;
-            LocalPortUncName = TargetUncPath;
+            SmbPathPicker.Text = TargetUncPath;
+            LocalPortPathPicker.Text = TargetUncPath;
             LocalPortPrinterName = string.IsNullOrEmpty(share) ? "Canon LBP2900 (Local Port)" : share + " (Local Port)";
         }
 
@@ -620,8 +627,9 @@ namespace NKOnePrinter.App.ViewModels
             if (IsBusy) return;
             IsBusy = true;
             TraceSteps.Clear();
-            StatusBanner = "Đang chạy Trace 7 tầng tới " + TargetUncPath + "...";
-            Log("Bắt đầu Trace 7 tầng tới " + TargetUncPath);
+            string target = string.IsNullOrWhiteSpace(TargetUncPath) ? "máy này (chưa chọn Host)" : TargetUncPath.Trim();
+            StatusBanner = "Đang kiểm tra 7 tầng tới " + target + "...";
+            Log("Bắt đầu kiểm tra 7 tầng tới " + target);
 
             try
             {
@@ -629,7 +637,7 @@ namespace NKOnePrinter.App.ViewModels
                 int errCount = TraceSteps.Count(s => s.Status == CheckStatus.Error);
                 StatusBanner = errCount > 0
                     ? string.Format("Đã kiểm tra xong: có {0} tầng bị lỗi.", errCount)
-                    : "Đã kiểm tra xong: không có tầng nào bị lỗi.";
+                    : "Đã kiểm tra xong, không có tầng nào bị lỗi. " + TraceSteps.Last().Summary; // The last line can be below the fold.
                 Log(StatusBanner);
             }
             finally
@@ -645,8 +653,19 @@ namespace NKOnePrinter.App.ViewModels
             StatusBanner = "Đang gửi Test Page & theo dõi vòng đời Job...";
             try
             {
+                string target = (TargetUncPath ?? string.Empty).Trim();
+                if (target.StartsWith(@"\\"))
+                {
+                    var installed = await Task.Run(() => NetworkTraceService.FindInstalled(target));
+                    if (installed == null)
+                    {
+                        NotifyResult(OperationResult.Fail("Máy in này chưa được thêm vào máy này nên chưa in thử được. Bấm \"Chạy kiểm tra\", rồi \"Thêm máy in\"."));
+                        return;
+                    }
+                    target = installed.Name;
+                }
                 var res = await _spoolerService.SendTestPrintAndTraceAsync(
-                    TargetUncPath,
+                    target,
                     P2PTargetHost,
                     P2PPort,
                     P2PTargetPin,
@@ -1011,8 +1030,8 @@ namespace NKOnePrinter.App.ViewModels
             if (path.StartsWith(@"\\"))
             {
                 TargetUncPath = path;
-                AddSmbPath = path;
-                LocalPortUncName = path;
+                SmbPathPicker.Text = path;
+                LocalPortPathPicker.Text = path;
                 SelectedManualKind = (int)ManualKind.Share;
                 StatusBanner = path.TrimStart('\\').Contains("\\")
                     ? "Đã chọn " + path + ". Bấm \"Thêm máy in\" để kết nối."
