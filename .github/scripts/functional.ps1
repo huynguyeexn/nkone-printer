@@ -34,8 +34,8 @@ $ways = [ordered]@{
 foreach ($shared in $false, $true) { foreach ($from in 'Microsoft PCL6 Class Driver', 'Microsoft IPP Class Driver') { foreach ($w in $ways.Keys) {
   Add-Printer T -DriverName $from -PortName "$tmp\out.txt" -Shared:$shared -ShareName T -ErrorAction SilentlyContinue
   if (-not (Get-Printer T -ErrorAction SilentlyContinue)) { Write-Host "  cannot add with $from"; continue }
-  $m = & $ways[$w] 'Generic / Text Only'
-  Write-Host "  SWITCH $from shared=$shared $w => $m => $((Get-Printer T).DriverName)"; Remove-Printer T
+  $sd = (Get-Printer T -Full).PermissionSDDL; $m = & $ways[$w] 'Generic / Text Only'
+  Write-Host "  SWITCH $from shared=$shared $w => $m => $((Get-Printer T).DriverName) shared=$((Get-Printer T).Shared) $((Get-Printer T).ShareName) | sddl same=$($sd -eq (Get-Printer T -Full).PermissionSDDL)"; Remove-Printer T
 } } }
 $sp.SwitchDriver('HP Ke Toan', 'Microsoft PCL6 Class Driver') | Out-Null; $want = 'Microsoft PCL6 Class Driver'
 $g = Get-Printer 'HP Ke Toan'; Check "switched ($($g.DriverName), $($g.PortName), $($g.ShareName))" ($want -and $g.DriverName -eq $want -and $g.PortName -eq "$tmp\out.txt" -and $g.Shared)
