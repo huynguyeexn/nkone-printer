@@ -41,6 +41,8 @@ namespace NKOnePrinter.App.ViewModels
         private readonly LanSharingService _lanSharingService;
         private readonly WindowsToolsService _windowsToolsService;
 
+        private const string ExampleTarget = @"\\YN-SHICB-RUANSX\Canon LBP2900";
+
         public event Action RequestShutdownForUpdate;
 
         private CancellationTokenSource _lanScanCts;
@@ -90,7 +92,7 @@ namespace NKOnePrinter.App.ViewModels
             WindowsTools = new ObservableCollection<WindowsToolItem>(_windowsToolsService.ListAvailableTools());
             MachineIdentityText = Environment.MachineName + " — SID: " + (MachineSidService.GetMachineSid() ?? "(không đọc được)");
 
-            TargetUncPath = @"\\YN-SHICB-RUANSX\Canon LBP2900";
+            TargetUncPath = ExampleTarget;
             TcpPortNumber = 9100;
             P2PPort = 19100;
             HostPinDisplay = "(chưa bật)";
@@ -104,6 +106,7 @@ namespace NKOnePrinter.App.ViewModels
             AppLogBus.ActiveCommandChanged += OnActiveCommandChanged;
 
             InitCommands();
+            InitSharePathPickers();
             InitNavigation();
             InitFeatures();
             RefreshInitialData();
@@ -221,12 +224,10 @@ namespace NKOnePrinter.App.ViewModels
         public InfDriverModelEntry SelectedInfModel { get { return _selectedInfModel; } set { _selectedInfModel = value; OnPropertyChanged(); } }
 
         // Manual Add Printer & WSD Migration
-        private string _addSmbPath;
-        public string AddSmbPath { get { return _addSmbPath; } set { _addSmbPath = value; OnPropertyChanged(); } }
+        public SharePathPickerViewModel SmbPathPicker { get; private set; }
+        public SharePathPickerViewModel LocalPortPathPicker { get; private set; }
         private string _localPortPrinterName;
         public string LocalPortPrinterName { get { return _localPortPrinterName; } set { _localPortPrinterName = value; OnPropertyChanged(); } }
-        private string _localPortUncName;
-        public string LocalPortUncName { get { return _localPortUncName; } set { _localPortUncName = value; OnPropertyChanged(); } }
         private string _tcpPrinterName;
         public string TcpPrinterName { get { return _tcpPrinterName; } set { _tcpPrinterName = value; OnPropertyChanged(); } }
         private string _tcpIpAddress;
@@ -413,13 +414,13 @@ namespace NKOnePrinter.App.ViewModels
 
             AddSmbPrinterCommand = new RelayCommand(async () =>
             {
-                string path = (AddSmbPath ?? string.Empty).Trim();
+                string path = SmbPathPicker.Text.Trim();
                 await RunExclusiveAsync("Đang thêm máy in...", () => AddSharedPrinter(path));
             });
             AddLocalPortPrinterCommand = new RelayCommand(() =>
             {
                 string drv = SelectedDriverForAdd != null ? SelectedDriverForAdd.Name : string.Empty;
-                NotifyResult(_printerProvision.AddLocalPortSharePrinter(LocalPortPrinterName, LocalPortUncName, drv));
+                NotifyResult(_printerProvision.AddLocalPortSharePrinter(LocalPortPrinterName, LocalPortPathPicker.Text.Trim(), drv));
             });
             AddTcpIpPrinterCommand = new RelayCommand(() =>
             {
@@ -542,8 +543,8 @@ namespace NKOnePrinter.App.ViewModels
             NetworkTraceService.ParseUncPrinterPath(TargetUncPath, out host, out share);
             CredHost = host;
             P2PTargetHost = host;
-            AddSmbPath = TargetUncPath;
-            LocalPortUncName = TargetUncPath;
+            SmbPathPicker.Text = TargetUncPath;
+            LocalPortPathPicker.Text = TargetUncPath;
             LocalPortPrinterName = string.IsNullOrEmpty(share) ? "Canon LBP2900 (Local Port)" : share + " (Local Port)";
         }
 
@@ -978,8 +979,8 @@ namespace NKOnePrinter.App.ViewModels
             if (path.StartsWith(@"\\"))
             {
                 TargetUncPath = path;
-                AddSmbPath = path;
-                LocalPortUncName = path;
+                SmbPathPicker.Text = path;
+                LocalPortPathPicker.Text = path;
                 SelectedManualKind = (int)ManualKind.Share;
                 StatusBanner = path.TrimStart('\\').Contains("\\")
                     ? "Đã chọn " + path + ". Bấm \"Thêm máy in\" để kết nối."
