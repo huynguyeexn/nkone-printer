@@ -153,6 +153,22 @@ namespace NKOnePrinter.Core.Services
                 IsTurnedOn = rpcPipe != null && Convert.ToInt32(rpcPipe) == 1
             });
 
+            object rpcListen = _registry.GetValue(KeyPolicyRpc, "RpcProtocols");
+            items.Add(new RegistryCheckItem
+            {
+                Id = "RPC_LISTENER",
+                Category = "0x00000709 / Nhận qua Named Pipes",
+                KeyPath = @"HKLM\" + KeyPolicyRpc,
+                ValueName = "RpcProtocols",
+                ExpectedValue = "Mặc định hoặc 7 (Host Win11 22H2+)",
+                ActualValue = rpcListen == null ? "(Chưa đặt)" : rpcListen.ToString(),
+                Status = CheckStatus.Ok,
+                Description = "Chỉ bật trên máy Host Windows 11 22H2 trở lên, khi máy trạm cũ báo 0x00000709. Host nhận lệnh in qua cả TCP và Named Pipes.",
+                RelatedPreset = FixPresetId.ListenRpcNamedPipes,
+                IsOptional = true,
+                IsTurnedOn = rpcListen != null && Convert.ToInt32(rpcListen) == 7
+            });
+
             // 7. Point and Print (0x00000bcb)
             object restrictDrv = _registry.GetValue(KeyPolicyPointAndPrint, "RestrictDriverInstallationToAdministrators");
             bool allowNonAdminDrv = restrictDrv != null && Convert.ToInt32(restrictDrv) == 0;
@@ -278,6 +294,17 @@ namespace NKOnePrinter.Core.Services
                         _registry.SetDwordValue(KeyPolicyRpc, "RpcProtocols", 7);
                         return OperationResult.Ok("Đã cho Print Spooler nhận lệnh in qua cả TCP và Named Pipes (RpcProtocols = 7)." + backupNote);
 
+                    case FixPresetId.Fix0x0000011bRestoreDefault:
+                        return RestoreDefault(KeyControlPrint, "RpcAuthnLevelPrivacyEnabled", backupNote);
+                    case FixPresetId.Fix0x00000bcbRestoreDefault:
+                        return RestoreDefault(KeyPolicyPointAndPrint, "RestrictDriverInstallationToAdministrators", backupNote);
+                    case FixPresetId.GuestAuthRestoreDefault:
+                        return RestoreDefault(KeyLanmanParams, "AllowInsecureGuestAuth", backupNote);
+                    case FixPresetId.SmbSigningRestoreDefault:
+                        return RestoreDefault(KeyLanmanParams, "RequireSecuritySignature", backupNote);
+                    case FixPresetId.ListenRpcRestoreDefault:
+                        return RestoreDefault(KeyPolicyRpc, "RpcProtocols", backupNote);
+
                     default:
                         return OperationResult.Fail("Preset không được hỗ trợ: " + preset);
                 }
@@ -286,6 +313,15 @@ namespace NKOnePrinter.Core.Services
             {
                 return OperationResult.Fail("Lỗi ghi Registry: " + ex.Message);
             }
+        }
+
+        /// <summary>Windows uses its own default as soon as the value is gone, whatever that is in this version.</summary>
+        private OperationResult RestoreDefault(string key, string name, string backupNote)
+        {
+            _registry.DeleteValueIfExists(key, name);
+            return _registry.GetValue(key, name) == null
+                ? OperationResult.Ok("Đã đưa " + name + " về mặc định của Windows." + backupNote)
+                : OperationResult.Fail("Windows chưa xóa được " + name + ". Có thể máy đang bị Group Policy của công ty quản lý.");
         }
 
         private static string ConvertToString(object value)

@@ -125,6 +125,44 @@ namespace NKOnePrinter.Core.Services
             return matching.Any(r => r.Allow) && matching.All(r => r.Allow);
         }
 
+        /// <summary>The firewall profiles that decide what other PCs reach on the given networks.</summary>
+        public static List<int> ProfilesOf(IEnumerable<NetworkInfo> networks)
+        {
+            var active = networks.Select(n => n.Category == NetworkInfo.Public ? PublicProfile : n.Category == NetworkInfo.Private ? PrivateProfile : DomainProfile).ToList();
+            // The advice for a public network is to make it private, and each profile has rules of its own.
+            if (active.Contains(PublicProfile)) active.Add(PrivateProfile);
+            return active.Distinct().ToList();
+        }
+
+        /// <summary>
+        /// Whether other PCs get through the ports used for sharing (SMB) and printing (RPC) on the networks in use now.
+        /// Null when Windows does not say.
+        /// </summary>
+        public static void ReadSharingPorts(out bool? smb, out bool? rpc)
+        {
+            smb = rpc = null;
+            try
+            {
+                var profiles = ProfilesOf(NetworkCategoryService.List());
+                if (profiles.Count == 0) return; // Not on any network.
+                profiles = profiles.Where(IsFirewallOn).ToList();
+                bool blocked = profiles.Any(BlocksAllInbound);
+                var rules = ReadInboundRules();
+                Func<string, bool> open = port => !blocked && profiles.All(p => IsOpen(rules, p, port));
+                smb = open(SmbPort);
+                rpc = open(RpcMapperPort) && open(RpcDynamicPort);
+            }
+            catch (Exception ex)
+            {
+                AppLogBus.Emit("FIREWALL", "Không đọc được Windows Firewall: " + ex.Message);
+            }
+        }
+
+        public static string Describe(bool? open)
+        {
+            return open == null ? "Không đọc được" : open.Value ? "Mở" : "Đang chặn";
+        }
+
         private static bool CoversPort(string ports, string wanted)
         {
             if (string.IsNullOrEmpty(ports) || ports == "*") return true;

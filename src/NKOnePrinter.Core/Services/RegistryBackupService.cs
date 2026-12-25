@@ -10,18 +10,19 @@ namespace NKOnePrinter.Core.Services
 {
     public class RegistryBackupService
     {
+        private const string IndexName = "backups.json";
+
         private readonly string _backupDir;
+        private readonly string _oldBackupDir;
         private readonly string _indexFile;
         private readonly IRegistryProvider _registry;
 
-        public RegistryBackupService(string baseDir = null, IRegistryProvider registry = null)
+        public RegistryBackupService(string baseDir = null, IRegistryProvider registry = null, string oldBackupDir = null)
         {
             _registry = registry ?? new WindowsRegistryProvider();
-            string root = string.IsNullOrWhiteSpace(baseDir)
-                ? AppDomain.CurrentDomain.BaseDirectory
-                : baseDir;
-            _backupDir = Path.Combine(root, "backups");
-            _indexFile = Path.Combine(_backupDir, "backups.json");
+            _backupDir = AppDataStore.BackupsFolder(baseDir);
+            _oldBackupDir = oldBackupDir ?? AppDataStore.OldBackupsFolder;
+            _indexFile = Path.Combine(_backupDir, IndexName);
         }
 
         public string BackupDirectory
@@ -33,8 +34,15 @@ namespace NKOnePrinter.Core.Services
         {
             Directory.CreateDirectory(_backupDir);
             var now = DateTime.Now;
-            string id = now.ToString("yyyyMMdd_HHmmss");
-            string filePath = Path.Combine(_backupDir, "print_backup_" + id + ".reg");
+            string second = now.ToString("yyyyMMdd_HHmmss");
+            string id = second;
+            string filePath = PathOf(id);
+            // Two repairs in one second must not share a file, or the second would replace the original values.
+            for (int n = 2; File.Exists(filePath); n++)
+            {
+                id = second + "_" + n;
+                filePath = PathOf(id);
+            }
 
             var tempParts = new List<string>();
             string[] keysToExport =
@@ -47,6 +55,7 @@ namespace NKOnePrinter.Core.Services
             var combined = new StringBuilder();
             combined.AppendLine("Windows Registry Editor Version 5.00");
             combined.AppendLine("; NKOne Printer Doctor Backup - " + now.ToString("yyyy-MM-dd HH:mm:ss"));
+            combined.AppendLine("; Computer: " + Environment.MachineName);
             combined.AppendLine("; Reason: " + (reason ?? "Manual"));
             combined.AppendLine();
 
@@ -81,10 +90,11 @@ namespace NKOnePrinter.Core.Services
                 Id = id,
                 Timestamp = now,
                 Reason = reason ?? "Backup tự động",
-                FilePath = filePath
+                FilePath = filePath,
+                MachineName = Environment.MachineName
             };
 
-            var records = ListBackups();
+            var records = ReadIndex(_backupDir);
             records.Insert(0, record);
             SaveIndex(records);
             return record;
@@ -143,6 +153,8 @@ namespace NKOnePrinter.Core.Services
 
         public OperationResult RestoreBackup(BackupRecord record)
         {
+            if (record != null && record.IsFromOtherMachine)
+                return OperationResult.Fail("Bản backup này của máy " + record.MachineName + ", không khôi phục lên máy này được.");
             if (record == null || !File.Exists(record.FilePath))
             {
                 return OperationResult.Fail("Không tìm thấy file backup .reg để khôi phục.");
@@ -165,18 +177,30 @@ namespace NKOnePrinter.Core.Services
             return OperationResult.Ok("Đã khôi phục Registry từ " + Path.GetFileName(record.FilePath) + ". Nên khởi động lại Print Spooler.");
         }
 
+        /// <summary>The backups of this PC, then those that an older version left next to the exe without a computer name.</summary>
         public List<BackupRecord> ListBackups()
+        {
+            var old = ReadIndex(_oldBackupDir);
+            // The stick may have had another drive letter when the path was written.
+            foreach (var record in old) record.FilePath = Path.Combine(_oldBackupDir, Path.GetFileName(record.FilePath));
+            return ReadIndex(_backupDir).Concat(old.Where(r => File.Exists(r.FilePath))).ToList();
+        }
+
+        private string PathOf(string id)
+        {
+            return Path.Combine(_backupDir, "print_backup_" + id + ".reg");
+        }
+
+        private static List<BackupRecord> ReadIndex(string folder)
         {
             try
             {
-                if (!File.Exists(_indexFile))
-                    return new List<BackupRecord>();
-
-                string json = File.ReadAllText(_indexFile, Encoding.UTF8);
-                var list = SimpleJson.Deserialize<List<BackupRecord>>(json);
-                return list == null
-                    ? new List<BackupRecord>()
-                    : list.Where(r => !string.IsNullOrEmpty(r.FilePath)).ToList();
+                string index = Path.Combine(folder, IndexName);
+                if (!File.Exists(index)) return new List<BackupRecord>();
+                var list = SimpleJson.Deserialize<List<BackupRecord>>(File.ReadAllText(index, Encoding.UTF8));
+                if (list == null) return new List<BackupRecord>();
+                foreach (var record in list) record.Timestamp = record.Timestamp.ToLocalTime(); // JSON dates are read back as UTC.
+                return list.Where(r => !string.IsNullOrEmpty(r.FilePath)).ToList();
             }
             catch
             {

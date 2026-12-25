@@ -37,6 +37,8 @@ namespace NKOnePrinter.Tests
             public bool? UsbSuspend = false;
             public bool? SpoolWritable = true;
             public bool? IsUsbSuspendOn() { return UsbSuspend; }
+            public bool? GuestSpoolWritable = true;
+            public bool? IsSpoolFolderWritableByGuest() { return GuestSpoolWritable; }
             public bool? IsSpoolFolderWritable() { return SpoolWritable; }
             public bool IsPrintEnvironmentIntact() { return true; }
         }
@@ -90,7 +92,7 @@ namespace NKOnePrinter.Tests
         public void Host_ReportsEachMissingCondition()
         {
             Assert.Equal(new[] { ShareFix.StartServer }, Broken(Host(new FakePc { Stopped = { "LanmanServer" } })));
-            Assert.Equal(new[] { ShareFix.OpenPrinters }, Broken(Host(new FakePc { Printers = new List<SharedPrinterInfo>() })));
+            Assert.Equal(new[] { ShareFix.OpenPrinterShares }, Broken(Host(new FakePc { Printers = new List<SharedPrinterInfo>() })));
             Assert.Equal(new[] { ShareFix.OpenFirewall }, Broken(Host(new FakePc { Rules = { Rule("445", null, allow: false) } })));
             Assert.Equal(new[] { ShareFix.ApplyPreset }, Broken(Host(new FakePc { Registry = { { "RegisterSpoolerRemoteRpcEndPoint", 2 } } })));
             Assert.Equal(new[] { ShareFix.RepairSpoolFolder }, Broken(Host(new FakePc { SpoolWritable = false })));
@@ -115,6 +117,24 @@ namespace NKOnePrinter.Tests
             Assert.Empty(Broken(Host(new FakePc { PasswordRequired = false, IsHomeEdition = true })));
             Assert.Empty(Broken(Host(new FakePc { PasswordRequired = false, IsServerEdition = true })));
             Assert.Empty(Broken(Host(new FakePc { PasswordRequired = false, WindowsBuild = 19045 })));
+        }
+
+        [Fact]
+        public void Host_GuestNeedsTheSpoolFolder_OnlyWhenNoPasswordIsRequired()
+        {
+            Assert.Equal(new[] { ShareFix.RepairSpoolFolder }, Broken(Host(new FakePc { PasswordRequired = false, WindowsBuild = 19045, GuestSpoolWritable = false })));
+            Assert.Empty(Broken(Host(new FakePc { GuestSpoolWritable = false })));
+        }
+
+        [Theory]
+        [InlineData("D:(A;CI;0x10008e;;;BU)(A;;0x1f01df;;;SY)", false)]
+        [InlineData("D:(A;CI;0x10008e;;;BU)(A;CI;0x10008e;;;BG)", true)]
+        [InlineData("D:(A;OICI;0x1301bf;;;WD)", true)]
+        public void SpoolFolder_GuestIsNotAnOrdinaryUser(string sddl, bool expected)
+        {
+            var security = new DirectorySecurity();
+            security.SetSecurityDescriptorSddlForm(sddl);
+            Assert.Equal(expected, SpoolFolderService.AllowsGuest(security));
         }
 
         [Fact]
@@ -147,6 +167,15 @@ namespace NKOnePrinter.Tests
         }
 
         [Fact]
+        public void Client_OffersOnlyTheGuestRepairsItStillNeeds()
+        {
+            Func<FakePc, List<FixPresetId>> missing = pc => new ShareConditionService(pc, new FakeLan()).MissingGuestPresets();
+            Assert.Equal(new[] { FixPresetId.FixAllowInsecureGuestAuth, FixPresetId.FixSmbSigningWin11 }, missing(new FakePc()));
+            Assert.Equal(new[] { FixPresetId.FixAllowInsecureGuestAuth }, missing(new FakePc { WindowsBuild = 19045 }));
+            Assert.Empty(missing(new FakePc { Registry = { { "AllowInsecureGuestAuth", 1 }, { "RequireSecuritySignature", 0 } } }));
+        }
+
+        [Fact]
         public void Client_WithoutTargetOrHost()
         {
             Assert.Empty(Broken(Client(new FakePc(), new FakeLan(), "")));
@@ -173,6 +202,28 @@ namespace NKOnePrinter.Tests
             Assert.DoesNotContain(Host(pc), c => c.Fix == ShareFix.RemoveBidiFiles);
             pc.Printers[0].SendsBidiFile = true;
             Assert.False(Host(pc).Single(c => c.Fix == ShareFix.RemoveBidiFiles).CanFixInBulk);
+        }
+
+        [Fact]
+        public void PrintRightForAShareAccountIsEnough()
+        {
+            var pc = new FakePc();
+            pc.Printers[0].EveryoneCanPrint = false;
+            Assert.Contains(Host(pc), c => c.Fix == ShareFix.OpenPrinterShares && c.Status == CheckStatus.Warning && !c.CanFixInBulk);
+            pc.Printers[0].ShareAccountCanPrint = true;
+            Assert.DoesNotContain(Host(pc), c => c.Fix == ShareFix.OpenPrinterShares);
+        }
+
+        [Fact]
+        public void SettingsThatWereTurnedOn_OfferTheWayBack()
+        {
+            var pc = new FakePc { Registry = { { "RpcAuthnLevelPrivacyEnabled", 0 }, { "RpcProtocols", 7 }, { "RestrictDriverInstallationToAdministrators", 0 }, { "AllowInsecureGuestAuth", 1 }, { "RequireSecuritySignature", 0 } } };
+            Func<IEnumerable<ShareCondition>, List<string>> undos = list => list.Where(c => FixPresetCatalog.IsUndo(c.Preset)).Select(c => c.Preset + " " + c.StatusText + " " + c.IsRisky).ToList();
+            Assert.Equal(new[] { "ListenRpcRestoreDefault ● Đang bật False", "Fix0x0000011bRestoreDefault ● Đang bật False" }, undos(Host(pc)));
+            Assert.Equal(new[] { "Fix0x00000bcbRestoreDefault ● Đang bật False", "GuestAuthRestoreDefault ● Đang bật False", "SmbSigningRestoreDefault ● Đang bật False" }, undos(Client(pc, new FakeLan())));
+
+            // Windows 10 has this value at 0 from the start.
+            Assert.DoesNotContain(Client(new FakePc { WindowsBuild = 19045, Registry = { { "RequireSecuritySignature", 0 } } }, new FakeLan()), c => c.Preset == FixPresetId.SmbSigningRestoreDefault);
         }
 
         [Fact]

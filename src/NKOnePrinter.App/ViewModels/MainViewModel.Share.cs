@@ -17,7 +17,7 @@ namespace NKOnePrinter.App.ViewModels
 
         private void InitShareConditions(ISymptomProbe lan)
         {
-            _shareConditions = new ShareConditionService(new SystemShareProbe(_registryProvider, _registryAudit, _lanSharingService), lan);
+            _shareConditions = new ShareConditionService(new SystemShareProbe(_registryProvider, _registryAudit, _lanSharingService, _printerSharing), lan);
             _shareFixes = new ShareFixService(_registryAudit, _lanSharingService, _spoolerService, _backupService);
             HostRole = new ShareRoleViewModel(true, () => CheckShareAsync(HostRole), () => FixAllShareAsync(HostRole), c => FixShareConditionAsync(HostRole, c));
             ClientRole = new ShareRoleViewModel(false, () => CheckShareAsync(ClientRole), () => FixAllShareAsync(ClientRole), c => FixShareConditionAsync(ClientRole, c));
@@ -59,8 +59,9 @@ namespace NKOnePrinter.App.ViewModels
             {
                 case ShareFix.None:
                     return;
-                case ShareFix.OpenPrinters:
-                    Process.Start("control.exe", "printers");
+                case ShareFix.OpenPrinterShares:
+                    RefreshPrinterShares();
+                    Open(HostTab.Printers);
                     return;
                 case ShareFix.OpenPrinterSettings:
                     Process.Start(new ProcessStartInfo("ms-settings:printers") { UseShellExecute = true });
@@ -107,7 +108,31 @@ namespace NKOnePrinter.App.ViewModels
             var info = FixPresetCatalog.Get(preset);
             return Confirm(info.Effect
                 + (info.WeakensSecurity ? "\n\nKÉM AN TOÀN HƠN: " + info.Risk : string.Empty)
-                + "\n\nApp backup Registry trước rồi khởi động lại dịch vụ in. Hoàn tác ở \"Nâng cao\", tab \"Registry\". Tiếp tục?", info.WeakensSecurity);
+                + "\n\nApp backup Registry trước rồi khởi động lại dịch vụ in."
+                + (FixPresetCatalog.IsUndo(preset) ? string.Empty : " Hoàn tác ở \"Nâng cao\", tab \"Registry\".") + " Tiếp tục?", info.WeakensSecurity);
+        }
+
+        /// <summary>
+        /// When this PC refused to enter a host as Guest, asks to lift what blocks it. Returns true when the login is worth another try.
+        /// </summary>
+        private bool OfferGuestAccess(OperationResult login)
+        {
+            if (login.Success || login.Win32ErrorCode != ShareConditionService.GuestBlocked) return false;
+            var presets = _shareConditions.MissingGuestPresets();
+            if (presets.Count == 0) return false;
+            string changes = string.Join("\n\n", presets.Select(FixPresetCatalog.Get).Select(i => "- " + i.Effect + " " + i.Risk));
+            if (!Confirm("Host nhận tài khoản này như Guest (không mật khẩu), còn Windows trên máy này đang chặn. Cho phép rồi kết nối lại?\n\nKÉM AN TOÀN HƠN:\n" + changes
+                + "\n\nApp backup Registry trước. Hoàn tác ở \"Nâng cao\", tab \"Registry\".", true)) return false;
+
+            foreach (var preset in presets)
+            {
+                var res = _registryAudit.ApplyPreset(preset);
+                NotifyResult(res);
+                if (!res.Success) return false;
+            }
+            RefreshRegistry();
+            RefreshBackups();
+            return true;
         }
 
         /// <summary>Adds a shared printer for the person at the keyboard, also when the app runs as another administrator.</summary>

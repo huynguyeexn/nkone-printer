@@ -25,8 +25,10 @@ namespace NKOnePrinter.App.ViewModels
         private HostWatchService _hostWatch;
         private SymptomWizardService _symptoms;
         private WindowsUpdateService _updates;
+        private TestPrintService _testPrint;
         private Timer _watchTimer;
         private int _watchBusy;
+        private string _watchError;
         private HostConnectionFile _connectionFile;
         private string _connectionFilePath;
         private SymptomId _lastSymptom;
@@ -47,8 +49,10 @@ namespace NKOnePrinter.App.ViewModels
             _relocation = new HostRelocationService(probe, identity, _credentialService, _desktopUser);
             var symptomProbe = new SystemSymptomProbe(probe, _credentialService, _spoolerService, _driverService, _desktopUser);
             _symptoms = new SymptomWizardService(symptomProbe);
+            InitHostShare();
             InitShareConditions(symptomProbe);
             _updates = new WindowsUpdateService();
+            _testPrint = new TestPrintService();
             _hostWatch = new HostWatchService(store, _spoolerService);
             _hostWatch.Alert += (title, text) =>
             {
@@ -60,7 +64,7 @@ namespace NKOnePrinter.App.ViewModels
             PrintersToConnect = new ObservableCollection<HostConnectionPrinter>();
             SymptomCauses = new ObservableCollection<SymptomStep>();
             SymptomPassed = new ObservableCollection<SymptomStep>();
-            RelocationItems = new ObservableCollection<RelocationItem>();
+            RelocationItems = new ObservableCollection<AddressRow<RelocationItem>>();
             InstalledUpdates = new ObservableCollection<InstalledUpdateItem>();
             ConnectionFileText = "Chưa mở file kết nối nào.";
             SymptomSummary = "Chọn điều bạn đang gặp ở trên để bắt đầu.";
@@ -68,7 +72,7 @@ namespace NKOnePrinter.App.ViewModels
             RefreshWatchText();
 
             RefreshSharedPrintersCommand = new RelayCommand(RefreshSharedPrinters);
-            ExportConnectionFileCommand = new RelayCommand(ExportConnectionFile);
+            ExportConnectionFileCommand = new RelayCommand(async () => await ExportConnectionFileAsync());
             ExportConnectionFolderCommand = new RelayCommand(async () => await ExportConnectionFolderAsync());
             BrowseConnectionFileCommand = new RelayCommand(BrowseConnectionFile);
             ConnectFromFileCommand = new RelayCommand(async () => await ConnectFromFileAsync());
@@ -87,7 +91,7 @@ namespace NKOnePrinter.App.ViewModels
             FixSymptomCommand = new RelayCommand(async step => await FixSymptomAsync((SymptomStep)step));
 
             CheckMovedHostsCommand = new RelayCommand(async () => await CheckMovedHostsAsync());
-            RepointPrinterCommand = new RelayCommand(async item => await RepointPrinterAsync((RelocationItem)item));
+            RepointPrinterCommand = new RelayCommand(async item => await RepointPrinterAsync((AddressRow<RelocationItem>)item));
 
             CheckUpdatesHistoryCommand = new RelayCommand(async () => await CheckUpdateHistoryAsync(FailureDate));
             FindFailureDateCommand = new RelayCommand(async () => await FindFailureDateAsync());
@@ -103,8 +107,17 @@ namespace NKOnePrinter.App.ViewModels
         {
             // A slow restart must not overlap with the next tick.
             if (Interlocked.Exchange(ref _watchBusy, 1) == 1) return;
-            try { _hostWatch.Tick(DateTime.UtcNow); }
-            catch (Exception ex) { AppLogBus.Emit("WATCH", "Lỗi khi canh Host: " + ex.Message); }
+            try
+            {
+                _hostWatch.Tick(DateTime.UtcNow);
+                _watchError = null;
+            }
+            catch (Exception ex)
+            {
+                // The same error every 5 seconds would fill the log file.
+                if (ex.Message != _watchError) AppLogBus.Emit("WATCH", "Lỗi khi canh Host: " + ex.Message);
+                _watchError = ex.Message;
+            }
             finally { Interlocked.Exchange(ref _watchBusy, 0); }
         }
 
@@ -176,14 +189,23 @@ namespace NKOnePrinter.App.ViewModels
         {
             if (SharedPrintersToExport.Any(p => p.IsSelected)) return true;
             StatusBanner = SharedPrintersToExport.Count == 0
-                ? "Máy này chưa share máy in nào. Share máy in rồi bấm \"Làm mới\"."
+                ? "Máy này chưa share máy in nào. Vào tab \"Máy in\" để share."
                 : "Hãy tick ít nhất một máy in để xuất.";
             return false;
         }
 
-        private void ExportConnectionFile()
+        /// <summary>A file that names Guest is useless while this PC keeps Guest out, so offers to let Guest in first.</summary>
+        private async Task OfferGuestOnThisPcAsync()
+        {
+            if (!CredentialService.IsGuest(ExportShareUser) || _lanSharingService.IsPasswordRequired() != true) return;
+            await DisablePasswordSharingAsync("File này cho máy khác vào bằng tài khoản guest không mật khẩu, nhưng máy này đang chặn guest nên máy khác sẽ không in được."
+                + "\n\nBấm Yes để cho guest vào. Bấm No thì app vẫn xuất file.\n\n");
+        }
+
+        private async Task ExportConnectionFileAsync()
         {
             if (!HasPrintersToExport()) return;
+            await OfferGuestOnThisPcAsync();
             var dlg = new SaveFileDialog
             {
                 Title = "Lưu file kết nối máy in",
@@ -197,6 +219,7 @@ namespace NKOnePrinter.App.ViewModels
         private async Task ExportConnectionFolderAsync()
         {
             if (!HasPrintersToExport()) return;
+            await OfferGuestOnThisPcAsync();
             using (var dlg = new Forms.FolderBrowserDialog { Description = "Chọn nơi lưu thư mục kết nối, ví dụ USB" })
             {
                 if (dlg.ShowDialog() != Forms.DialogResult.OK) return;
@@ -239,11 +262,14 @@ namespace NKOnePrinter.App.ViewModels
                 p.IsSelected = true;
                 PrintersToConnect.Add(p);
             }
-            ConnectUser = file.ShareUser;
+            // Without a name in the file, an account already saved for this host stays in use.
+            ConnectUser = !string.IsNullOrEmpty(file.ShareUser) ? file.ShareUser
+                : _credentialService.ListCredentials(file.HostName).Count > 0 ? string.Empty : CredentialService.Guest;
+            OnPropertyChanged("ConnectUsers");
             string other = _desktopUser.OtherUserName;
             ConnectionFileText = "Host " + file.HostName + " (" + string.Join(", ", file.IpAddresses) + "), xuất lúc " + file.CreatedAt + "."
                 + (other == null ? string.Empty : " Máy in sẽ được thêm cho người dùng " + other + ".");
-            StatusBanner = "Đã đọc file kết nối. Kiểm tra tên Host, nhập mật khẩu rồi bấm \"Kết nối\".";
+            StatusBanner = "Đã đọc file kết nối. Kiểm tra tên Host, nhập mật khẩu nếu tài khoản có, rồi bấm \"Kết nối\".";
         }
 
         private async Task ConnectFromFileAsync()
@@ -254,18 +280,16 @@ namespace NKOnePrinter.App.ViewModels
                 StatusBanner = "Hãy mở file kết nối trước.";
                 return;
             }
-            if (!string.IsNullOrWhiteSpace(ConnectUser) && string.IsNullOrEmpty(ConnectPassword))
-            {
-                StatusBanner = "Hãy nhập mật khẩu của tài khoản " + ConnectUser + " trên Host.";
-                return;
-            }
 
             IsBusy = true;
             StatusBanner = "Đang kết nối tới Host " + _connectionFile.HostName + "...";
+            bool? paperOut = null;
             try
             {
-                var res = await _connectionFiles.ConnectAsync(_connectionFile, _connectionFilePath, ConnectUser, ConnectPassword,
+                Func<Task<OperationResult>> connect = () => _connectionFiles.ConnectAsync(_connectionFile, _connectionFilePath, ConnectUser, ConnectPassword,
                     line => Dispatch(() => Log("[KẾT NỐI] " + line)));
+                var res = await connect();
+                if (OfferGuestAccess(res)) res = await connect();
                 NotifyResult(res);
                 RefreshCredentials();
                 RefreshAvailablePrinterPaths();
@@ -277,9 +301,10 @@ namespace NKOnePrinter.App.ViewModels
                 TargetUncPath = res.Details + @"\" + first.ShareName;
                 var ans = MessageBox.Show(res.Message + "\n\nIn một trang thử trên \"" + first.DisplayName + "\" ngay bây giờ?",
                     "Kết nối máy in", MessageBoxButton.YesNo, MessageBoxImage.Question);
-                if (ans == MessageBoxResult.Yes) NotifyResult(await PrintTestPageAsync(FindInstalledName(TargetUncPath)));
+                if (ans == MessageBoxResult.Yes) paperOut = await PrintTestPageAsync(FindInstalledName(TargetUncPath));
             }
             finally { IsBusy = false; }
+            if (paperOut == false) await FindWhyNoPaperAsync();
         }
 
         /// <summary>A printer added through a Local Port has a name of its own, and only its port shows the path.</summary>
@@ -290,9 +315,27 @@ namespace NKOnePrinter.App.ViewModels
             return match == null ? uncPath : match.Name;
         }
 
-        private Task<OperationResult> PrintTestPageAsync(string printerName)
+        /// <summary>Prints a test page and asks whether paper came out. Null when Windows already reported why it did not.</summary>
+        private async Task<bool?> PrintTestPageAsync(string printerName, string p2pHost = null, string p2pPin = null)
         {
-            return _spoolerService.SendTestPrintAndTraceAsync(printerName, onLog: line => Dispatch(() => Log("[TEST PRINT] " + line)));
+            var seen = await _testPrint.SendAsync(printerName, p2pHost, P2PPort, p2pPin, line => Dispatch(() => Log("[IN THỬ] " + line)));
+            var res = TestPrintService.Describe(seen);
+            NotifyResult(res);
+            if (!res.Success) return null;
+
+            bool paperOut = MessageBox.Show(res.Message + "\n\nWindows không biết máy in có ra giấy hay không. Nhìn máy in: trang thử đã ra chưa?\n\nBấm No để app tìm nguyên nhân.",
+                "In trang thử", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes;
+            NotifyResult(paperOut
+                ? OperationResult.Ok("In thử thành công trên \"" + seen.PrinterName + "\".")
+                : OperationResult.Fail("Trang thử không ra giấy trên \"" + seen.PrinterName + "\"."));
+            return paperOut;
+        }
+
+        /// <summary>Goes on to the checks for a printer that prints nothing. The printer is the one in the box on that page.</summary>
+        private async Task FindWhyNoPaperAsync()
+        {
+            Open(FixTab.Symptom);
+            await CheckSymptomAsync(SymptomId.NotPrinting);
         }
         #endregion
 
@@ -316,7 +359,7 @@ namespace NKOnePrinter.App.ViewModels
             SymptomCauses.Clear();
             SymptomPassed.Clear();
             OnPropertyChanged("SymptomPassedText");
-            SymptomSummary = "Đang kiểm tra " + TargetUncPath + "...";
+            SymptomSummary = string.IsNullOrWhiteSpace(TargetUncPath) ? "Đang kiểm tra..." : "Đang kiểm tra " + TargetUncPath + "...";
             try
             {
                 var steps = await _symptoms.RunAsync(symptom, TargetUncPath, step => Dispatch(() =>
@@ -366,8 +409,19 @@ namespace NKOnePrinter.App.ViewModels
                     return;
                 case SymptomFix.PrintTestPage:
                     IsBusy = true;
-                    try { NotifyResult(await PrintTestPageAsync(step.PrinterName)); }
+                    bool? paperOut;
+                    try { paperOut = await PrintTestPageAsync(step.PrinterName); }
                     finally { IsBusy = false; }
+                    if (paperOut != false) return;
+                    if (_lastSymptom != SymptomId.NotPrinting)
+                    {
+                        await FindWhyNoPaperAsync();
+                        return;
+                    }
+                    // Every check on this PC has just passed, so what is left is the printer itself.
+                    SelectedGuide = null;
+                    Open(FixTab.Guides);
+                    StatusBanner = "Windows trên máy này không có lỗi. Chọn hướng dẫn đúng với những gì bạn thấy ở máy in.";
                     return;
                 case SymptomFix.ApplyPreset:
                     if (!ConfirmPreset(step.Preset)) return;
@@ -433,7 +487,7 @@ namespace NKOnePrinter.App.ViewModels
         #endregion
 
         #region Moved hosts
-        public ObservableCollection<RelocationItem> RelocationItems { get; private set; }
+        public ObservableCollection<AddressRow<RelocationItem>> RelocationItems { get; private set; }
         public ICommand CheckMovedHostsCommand { get; private set; }
         public ICommand RepointPrinterCommand { get; private set; }
 
@@ -449,13 +503,14 @@ namespace NKOnePrinter.App.ViewModels
                 foreach (var printer in printers)
                 {
                     var item = await Task.Run(() => _relocation.Check(printer));
-                    RelocationItems.Add(item);
+                    var kind = printer.Kind == PrinterAddressKind.TcpIp ? PickerKind.NetworkPrinter : PickerKind.Host;
+                    RelocationItems.Add(new AddressRow<RelocationItem>(item, NewPicker(kind, item.NewAddress)));
                     if (item.Status != CheckStatus.Ok) Log("[HOST ĐỔI IP] " + item.PrinterName + ": " + item.Message);
                 }
-                int moved = RelocationItems.Count(i => i.Status == CheckStatus.Error);
+                int moved = RelocationItems.Count(i => i.Item.Status == CheckStatus.Error);
                 StatusBanner = printers.Count == 0 ? "Máy này không có máy in mạng nào."
                     : moved > 0 ? "Có " + moved + " máy in đang trỏ sai địa chỉ và đã tìm được địa chỉ mới."
-                    : RelocationItems.Any(i => i.Status == CheckStatus.Warning) ? "Có máy in không liên lạc được, xem chi tiết từng dòng."
+                    : RelocationItems.Any(i => i.Item.Status == CheckStatus.Warning) ? "Có máy in không liên lạc được, xem chi tiết từng dòng."
                     : "Mọi máy in mạng đều trỏ đúng địa chỉ.";
             }
             catch (Exception ex)
@@ -465,14 +520,14 @@ namespace NKOnePrinter.App.ViewModels
             finally { IsBusy = false; }
         }
 
-        private async Task RepointPrinterAsync(RelocationItem item)
+        private async Task RepointPrinterAsync(AddressRow<RelocationItem> row)
         {
             if (IsBusy) return;
-            var printer = item.Printer;
-            string address = (item.NewAddress ?? string.Empty).Trim();
+            var printer = row.Item.Printer;
+            string address = row.Address.Text.Trim();
             if (address.Length == 0)
             {
-                StatusBanner = "Hãy nhập địa chỉ mới cho \"" + printer.PrinterName + "\".";
+                StatusBanner = "Hãy chọn hoặc nhập địa chỉ mới cho \"" + printer.PrinterName + "\".";
                 return;
             }
             if (!Confirm("Trỏ \"" + printer.PrinterName + "\" từ " + printer.Address + " sang " + address + "?"

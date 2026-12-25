@@ -8,6 +8,17 @@ namespace NKOnePrinter.Core.Services
 {
     public class CredentialService
     {
+        /// <summary>The account the app fills in for printing, used without a password.</summary>
+        public const string Guest = "guest";
+
+        /// <summary>How Windows Credentials for other computers are labelled in the list.</summary>
+        public const string DomainType = "Domain/SMB";
+
+        public static bool IsGuest(string userName)
+        {
+            return Guest.Equals((userName ?? string.Empty).Trim(), StringComparison.OrdinalIgnoreCase);
+        }
+
         public List<CredentialInfo> ListCredentials(string hostFilter = null)
         {
             int err;
@@ -19,6 +30,15 @@ namespace NKOnePrinter.Core.Services
             return all.Where(c =>
                 !string.IsNullOrEmpty(c.TargetName) &&
                 c.TargetName.IndexOf(cleanHost, StringComparison.OrdinalIgnoreCase) >= 0).ToList();
+        }
+
+        /// <summary>The accounts saved for one computer, or for any computer while none is named.</summary>
+        public static IEnumerable<string> UsersFor(IEnumerable<CredentialInfo> saved, string host)
+        {
+            string name = (host ?? string.Empty).Trim().TrimStart('\\');
+            return saved.Where(c => c.CredentialType == DomainType && !string.IsNullOrWhiteSpace(c.UserName))
+                .Where(c => name.Length == 0 || name.Equals((c.TargetName ?? string.Empty).Split('=').Last(), StringComparison.OrdinalIgnoreCase))
+                .Select(c => c.UserName).Distinct(StringComparer.OrdinalIgnoreCase);
         }
 
         public OperationResult SaveCredential(string host, string userName, string password)

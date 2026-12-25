@@ -73,18 +73,17 @@
                     <StackPanel Margin="0,14,10,10">
                         <DockPanel Margin="0,0,0,12">
                             <TextBlock Text="Máy in cần kiểm tra:" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,10,0" />
-                            <ComboBox IsEditable="True" IsTextSearchEnabled="True" ItemsSource="{Binding AvailablePrinterPaths}"
-                                      Text="{Binding TargetUncPath, UpdateSourceTrigger=PropertyChanged}"
-                                      ToolTip="Chọn máy in từ danh sách hoặc nhập dạng \\TenMayHost\TenMayIn." />
+                            <c:SharePathBox DataContext="{Binding TracePathPicker}"
+                                            Description="Bấm để chọn máy Host rồi chọn máy in, hoặc nhập \\TenMayHost hay \\TenMayHost\TenMayIn. Không cần thêm máy in trước." />
                         </DockPanel>
                         <DockPanel Margin="0,0,0,6">
                             <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="12,0,0,0">
                                 <Button Content="In trang thử" Style="{StaticResource SecondaryButton}" Command="{Binding SendTestPrintTraceCommand}" Margin="0,0,8,0"
-                                        ToolTip="In một trang thử tới máy in ở ô phía trên, rồi theo dõi lệnh in vài giây để phát hiện lệnh bị kẹt (Size = 0)." />
+                                        ToolTip="In một trang thử tới máy in ở ô phía trên, rồi theo dõi lệnh in vài giây. App báo lệnh đã gửi xong, đang chờ máy in hay bị kẹt." />
                                 <Button Content="Chạy kiểm tra" Style="{StaticResource PrimaryButton}" Command="{Binding RunFullTraceCommand}"
                                         ToolTip="Kiểm tra lần lượt 7 tầng. Chỉ đọc, không thay đổi gì." />
                             </StackPanel>
-                            <TextBlock Text="Dành cho kỹ thuật. Kiểm tra lần lượt Registry, dịch vụ in, tên máy, cổng mạng, đăng nhập, kết nối máy in và driver." Style="{StaticResource PageHint}" />
+                            <TextBlock Text="Không cần thêm máy in trước, chỉ cần chọn máy Host. Kiểm tra lần lượt Registry, dịch vụ in, tên máy, cổng mạng, đăng nhập, kết nối máy in và driver." Style="{StaticResource PageHint}" />
                         </DockPanel>
                         <ItemsControl ItemsSource="{Binding TraceSteps}" Focusable="False">
                             <ItemsControl.ItemTemplate>
@@ -96,6 +95,8 @@
                                             <TextBlock Text="{Binding RecommendationText}" TextWrapping="Wrap" FontSize="12" Margin="0,2,0,4" Visibility="{Binding RecommendationText, Converter={StaticResource PresenceToVisibilityConverter}}" />
                                             <Button Content="{Binding FixText}" Style="{StaticResource SecondaryButton}" Command="{Binding DataContext.ApplyPresetCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding RecommendedFix}" HorizontalAlignment="Right" Visibility="{Binding CanFix, Converter={StaticResource BoolToVisibilityConverter}}"
                                                     ToolTip="Áp dụng bản sửa được đề xuất cho lỗi này. App nói rõ thay đổi gì, hỏi trước và tự backup Registry." />
+                                            <Button Content="Thêm máy in" Style="{StaticResource PrimaryButton}" Command="{Binding DataContext.AddTracedPrinterCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding PrinterToAdd}" HorizontalAlignment="Right" Visibility="{Binding PrinterToAdd, Converter={StaticResource PresenceToVisibilityConverter}}"
+                                                    ToolTip="Thêm máy in share này vào máy của bạn, rồi kiểm tra lại." />
                                         </StackPanel>
                                     </c:InfoRow>
                                 </DataTemplate>
@@ -108,15 +109,25 @@
             <TabItem Header="Tra mã lỗi">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
                     <StackPanel Margin="0,14,10,10">
-                        <TextBlock Text="Nhập mã lỗi Windows báo, ví dụ 0x0000011b, 0x00000709 hoặc 24H2." Style="{StaticResource PageHint}" />
+                        <TextBlock Text="Nhập hoặc chọn mã lỗi Windows báo, ví dụ 0x0000011b, 0x00000709 hoặc 24H2." Style="{StaticResource PageHint}" />
                         <DockPanel Margin="0,0,0,10">
                             <Button Content="Tra" Style="{StaticResource PrimaryButton}" Command="{Binding SearchErrorCodeCommand}" DockPanel.Dock="Right" Margin="8,0,0,0"
                                     ToolTip="Tra mã lỗi vừa nhập: xem nguyên nhân và cách sửa." />
-                            <TextBox Text="{Binding ErrorSearchQuery, UpdateSourceTrigger=PropertyChanged}" ToolTip="Nhập mã lỗi rồi nhấn Enter.">
-                                <TextBox.InputBindings>
+                            <ComboBox IsEditable="True" IsTextSearchEnabled="False" ItemsSource="{Binding KnownErrors}" SelectedItem="{Binding ChosenError}"
+                                      Text="{Binding ErrorSearchQuery, UpdateSourceTrigger=PropertyChanged}" TextSearch.TextPath="HexCode" MaxDropDownHeight="360"
+                                      ToolTip="Nhập mã lỗi rồi nhấn Enter, hoặc bấm mũi tên để chọn mã trong danh sách.">
+                                <ComboBox.InputBindings>
                                     <KeyBinding Key="Return" Command="{Binding SearchErrorCodeCommand}" />
-                                </TextBox.InputBindings>
-                            </TextBox>
+                                </ComboBox.InputBindings>
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="{Binding HexCode}" FontWeight="SemiBold" Width="90" />
+                                            <TextBlock Text="{Binding SummaryVi}" TextTrimming="CharacterEllipsis" MaxWidth="640" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ComboBox.ItemTemplate>
+                            </ComboBox>
                         </DockPanel>
                         <TextBlock Text="{Binding ErrorSearchText}" TextWrapping="Wrap" />
                         <c:InfoRow State="{Binding ErrorResult.HexCode}" Title="{Binding ErrorResult.SummaryVi}" Detail="{Binding ErrorResult.RootCauseVi}" Note="{Binding ErrorResult.Name}"

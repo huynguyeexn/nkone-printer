@@ -15,32 +15,30 @@ namespace NKOnePrinter.Core.Services
     {
         public static string DetectLocalSubnetPrefix()
         {
+            return ListLocalSubnetPrefixes().FirstOrDefault() ?? "192.168.1";
+        }
+
+        /// <summary>The first three numbers of every network this PC is on, the ones with a gateway first.</summary>
+        public static List<string> ListLocalSubnetPrefixes()
+        {
             try
             {
-                foreach (var ni in NetworkInterface.GetAllNetworkInterfaces())
-                {
-                    if (ni.OperationalStatus != OperationalStatus.Up) continue;
-                    if (ni.NetworkInterfaceType == NetworkInterfaceType.Loopback ||
-                        ni.NetworkInterfaceType == NetworkInterfaceType.Tunnel) continue;
-
-                    var props = ni.GetIPProperties();
-                    if (props.GatewayAddresses.Count == 0) continue;
-
-                    foreach (var unicast in props.UnicastAddresses)
-                    {
-                        if (unicast.Address.AddressFamily == AddressFamily.InterNetwork)
-                        {
-                            byte[] bytes = unicast.Address.GetAddressBytes();
-                            if (bytes[0] == 169 && bytes[1] == 254) continue; // APIPA
-                            return string.Format("{0}.{1}.{2}", bytes[0], bytes[1], bytes[2]);
-                        }
-                    }
-                }
+                return NetworkInterface.GetAllNetworkInterfaces()
+                    .Where(ni => ni.OperationalStatus == OperationalStatus.Up
+                        && ni.NetworkInterfaceType != NetworkInterfaceType.Loopback && ni.NetworkInterfaceType != NetworkInterfaceType.Tunnel)
+                    .Select(ni => ni.GetIPProperties())
+                    .OrderByDescending(p => p.GatewayAddresses.Count > 0)
+                    .SelectMany(p => p.UnicastAddresses)
+                    .Where(u => u.Address.AddressFamily == AddressFamily.InterNetwork)
+                    .Select(u => u.Address.GetAddressBytes())
+                    .Where(b => !(b[0] == 169 && b[1] == 254)) // APIPA
+                    .Select(b => string.Format("{0}.{1}.{2}", b[0], b[1], b[2]))
+                    .Distinct().ToList();
             }
-            catch
+            catch (NetworkInformationException)
             {
+                return new List<string>();
             }
-            return "192.168.1";
         }
 
         public async Task<List<LanDiscoveredDevice>> ScanSubnetAsync(
@@ -80,7 +78,7 @@ namespace NKOnePrinter.Core.Services
 
                             if (open445 || open9100)
                             {
-                                string hostName = await ResolveHostNameAsync(ip);
+                                string hostName = await ResolveHostNameAsync(ip, 400);
                                 string sharedSummary = string.Empty;
                                 string suggestedTarget = open9100 ? ip : @"\\" + (string.IsNullOrEmpty(hostName) ? ip : hostName);
 
@@ -174,12 +172,12 @@ namespace NKOnePrinter.Core.Services
             }
         }
 
-        private static async Task<string> ResolveHostNameAsync(string ip)
+        internal static async Task<string> ResolveHostNameAsync(string ip, int timeoutMs)
         {
             try
             {
                 var dnsTask = Dns.GetHostEntryAsync(ip);
-                var finished = await Task.WhenAny(dnsTask, Task.Delay(400));
+                var finished = await Task.WhenAny(dnsTask, Task.Delay(timeoutMs));
                 if (finished == dnsTask && dnsTask.Status == TaskStatus.RanToCompletion && dnsTask.Result != null)
                 {
                     string name = dnsTask.Result.HostName;

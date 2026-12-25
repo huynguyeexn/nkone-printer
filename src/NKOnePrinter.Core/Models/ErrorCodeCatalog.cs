@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 
 namespace NKOnePrinter.Core.Models
 {
@@ -225,7 +226,7 @@ namespace NKOnePrinter.Core.Models
                     HexCode = "0x0000052f",
                     Name = "ERROR_ACCOUNT_RESTRICTION",
                     SummaryVi = "Tài khoản bị hạn chế, thường do mật khẩu trống",
-                    RootCauseVi = "Windows không cho tài khoản không có mật khẩu đăng nhập qua mạng. Hãy đặt mật khẩu cho tài khoản trên Host.",
+                    RootCauseVi = "Windows trên Host đang chặn tài khoản không mật khẩu vào qua mạng. Trên Host, mở \"Máy này share máy in\", tab \"Tài khoản share\" và bấm \"Cho phép\" ở mục \"Tài khoản không mật khẩu\", hoặc đặt mật khẩu cho tài khoản.",
                     RecommendedPreset = FixPresetId.None
                 }
             },
@@ -249,7 +250,7 @@ namespace NKOnePrinter.Core.Models
                     HexCode = "0x00000533",
                     Name = "ERROR_ACCOUNT_DISABLED",
                     SummaryVi = "Tài khoản trên Host đang bị vô hiệu hóa",
-                    RootCauseVi = "Hãy bật lại tài khoản trên Host, hoặc dùng tài khoản khác.",
+                    RootCauseVi = "Hãy bật lại tài khoản trên Host, hoặc dùng tài khoản khác. Nếu đang dùng guest: trên Host, mở \"Máy này share máy in\", tab \"Tài khoản share\" và bấm \"Tắt\" ở mục \"Hỏi mật khẩu khi vào share\".",
                     RecommendedPreset = FixPresetId.None
                 }
             },
@@ -260,7 +261,7 @@ namespace NKOnePrinter.Core.Models
                     HexCode = "0x00000569",
                     Name = "ERROR_LOGON_TYPE_NOT_GRANTED",
                     SummaryVi = "Tài khoản không được phép đăng nhập qua mạng",
-                    RootCauseVi = "Chính sách trên Host chặn tài khoản này vào từ mạng. Trên Host, mở \"Máy này share máy in\", tab \"Tài khoản share\" và tạo một tài khoản để dùng.",
+                    RootCauseVi = "Chính sách trên Host chặn tài khoản này vào từ mạng. Trên Host, mở \"Máy này share máy in\", tab \"Tài khoản share\" và tạo một tài khoản để dùng. Nếu đang dùng guest thì bấm \"Tắt\" ở mục \"Hỏi mật khẩu khi vào share\" trong tab đó.",
                     RecommendedPreset = FixPresetId.None
                 }
             },
@@ -288,6 +289,12 @@ namespace NKOnePrinter.Core.Models
                 }
             }
         };
+
+        /// <summary>Every code the app can explain, in the order of the codes.</summary>
+        public static IReadOnlyList<ErrorCodeInfo> All
+        {
+            get { return Map.Values.OrderBy(i => i.Code).ToList(); }
+        }
 
         /// <summary>
         /// Normalizes both Win32 error codes (e.g. 0x0000070d) and HRESULTs (e.g. 0x8007070d -> 0x0000070d).

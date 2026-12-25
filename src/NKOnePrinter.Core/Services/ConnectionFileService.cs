@@ -91,7 +91,7 @@ namespace NKOnePrinter.Core.Services
                 string problem = Validate(file, Path.GetDirectoryName(path));
                 if (problem != null) return OperationResult.Fail("Chưa xuất được file kết nối: " + problem);
                 File.WriteAllText(path, SimpleJson.Serialize(file, true), Encoding.UTF8);
-                return OperationResult.Ok("Đã xuất file kết nối: " + path, "File không chứa mật khẩu, hãy báo mật khẩu cho người dùng riêng.");
+                return OperationResult.Ok("Đã xuất file kết nối: " + path, "File không chứa mật khẩu, nếu tài khoản có mật khẩu thì hãy báo riêng cho người dùng.");
             }
             catch (Exception ex)
             {

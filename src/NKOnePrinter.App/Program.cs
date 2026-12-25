@@ -5,6 +5,7 @@ using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using NKOnePrinter.App.Infrastructure;
+using NKOnePrinter.Core.Services;
 
 namespace NKOnePrinter.App
 {
@@ -26,6 +27,7 @@ namespace NKOnePrinter.App
         private static int Start(string[] args)
         {
             var options = StartupOptions.Parse(args);
+            FileLog.Default.Start();
             if (options != null) return RunWpfEntryPoint(options);
             AttachConsole(-1); // Attach to parent cmd/powershell console if invoked from CLI
             return RunCliEntryPoint(args);

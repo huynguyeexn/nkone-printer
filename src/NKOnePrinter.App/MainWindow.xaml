@@ -92,8 +92,10 @@
                     <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
                         <Button Content="Sao chép" Style="{StaticResource SecondaryButton}" Command="{Binding CopyLogsCommand}" Margin="0,0,6,0"
                                 ToolTip="Sao chép toàn bộ nhật ký lệnh để gửi cho người hỗ trợ." />
+                        <Button Content="Mở thư mục nhật ký" Style="{StaticResource SecondaryButton}" Command="{Binding OpenLogFolderCommand}" Margin="0,0,6,0"
+                                ToolTip="Mở nơi app lưu nhật ký, mỗi ngày một file, giữ 30 ngày. Xem lại được cả khi app đã đóng." />
                         <Button Content="Xóa nhật ký" Style="{StaticResource SecondaryButton}" Command="{Binding ClearLogsCommand}"
-                                ToolTip="Xóa nhật ký đang hiển thị. Không ảnh hưởng đến máy in." />
+                                ToolTip="Xóa nhật ký đang hiển thị. File nhật ký đã lưu vẫn còn." />
                     </StackPanel>
                     <TextBlock Text="{Binding ActiveCommandText}" Foreground="{StaticResource TerminalRunningBrush}" FontFamily="Consolas" FontSize="12"
                                TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />

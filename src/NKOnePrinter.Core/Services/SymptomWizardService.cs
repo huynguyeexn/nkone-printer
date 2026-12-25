@@ -235,7 +235,7 @@ namespace NKOnePrinter.Core.Services
             }
             if (shares.Count == 0)
             {
-                yield return WithGuide(GuideId.SharePrinter, OnHost(Error(title, "Host chưa share máy in nào.", "Trên Host, mở Printer properties, tab Sharing, rồi chọn Share this printer.")));
+                yield return WithGuide(GuideId.SharePrinter, OnHost(Error(title, "Host chưa share máy in nào.", "Mở app trên máy Host, vào \"Máy này share máy in\", tab \"Máy in\" và bấm \"Share\".")));
                 yield break;
             }
             if (share.Length > 0 && !shares.Contains(share, StringComparer.OrdinalIgnoreCase))
@@ -437,7 +437,7 @@ namespace NKOnePrinter.Core.Services
             int code = _probe.OpenPrinter(path);
             if (code == 0) return Ok(title, "Mở được " + path + ".");
             if (code == 5)
-                return WithGuide(GuideId.SharePrinter, OnHost(Error(title, "Host từ chối tài khoản này dùng máy in.", "Trên Host, mở Printer properties, tab Security, rồi cho tài khoản share hoặc Everyone quyền Print.")));
+                return WithGuide(GuideId.SharePrinter, OnHost(Error(title, "Host từ chối tài khoản này dùng máy in.", "Mở app trên máy Host, vào \"Máy này share máy in\", tab \"Máy in\" và bấm \"Cho phép in\".")));
             return DescribeAccessError(title, code);
         }
 

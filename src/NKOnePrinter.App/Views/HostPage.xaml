@@ -87,30 +87,117 @@
                 </ScrollViewer>
             </TabItem>
 
+            <TabItem Header="Máy in">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+                    <StackPanel Margin="0,14,10,10">
+                        <DockPanel Margin="0,0,0,2">
+                            <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="12,0,0,0">
+                                <Button Content="Đọc lại" Style="{StaticResource SecondaryButton}" Command="{Binding RefreshPrinterSharesCommand}" Margin="0,0,8,0"
+                                        ToolTip="Đọc lại danh sách máy in của máy này. Không thay đổi gì." />
+                                <Button Content="Mở danh sách của Windows" Style="{StaticResource SecondaryButton}" Command="{Binding OpenWindowsPrintersCommand}"
+                                        ToolTip="Mở Devices and Printers, dùng khi cần chỉnh kỹ hơn trong Printer properties." />
+                            </StackPanel>
+                            <TextBlock Text="Máy in của máy này" Style="{StaticResource SectionTitle}" />
+                        </DockPanel>
+                        <TextBlock Text="Máy in phải được share thì máy khác mới thấy. Nên đặt tên share ngắn, không dấu, không khoảng trắng." Style="{StaticResource PageHint}" />
+                        <StackPanel Visibility="{Binding HasRestrictedPrinter, Converter={StaticResource BoolToVisibilityConverter}}" Margin="0,0,0,8">
+                            <TextBlock Text="Ai được in khi bấm &quot;Cho phép in&quot;" Style="{StaticResource FieldLabel}" />
+                            <ComboBox ItemsSource="{Binding PrintAudience}" SelectedItem="{Binding SelectedAudience}" Width="280" HorizontalAlignment="Left"
+                                      ToolTip="Chọn mọi tài khoản, hoặc một tài khoản share do app tạo để giữ giới hạn người in." />
+                        </StackPanel>
+                        <TextBlock Text="Máy này chưa có máy in nào share được. Cài máy in trước, rồi bấm &quot;Đọc lại&quot;." Foreground="{StaticResource TextSecondaryBrush}" Visibility="{Binding PrinterShares.Count, Converter={StaticResource IntToVisibilityConverter}, ConverterParameter=0}" />
+                        <ItemsControl ItemsSource="{Binding PrinterShares}" Focusable="False">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <c:InfoRow State="{Binding StateText}" StateBrush="{Binding Status, Converter={StaticResource StatusToBrushConverter}}"
+                                               Title="{Binding PrinterName}" Detail="{Binding Detail}">
+                                        <StackPanel>
+                                            <StackPanel Orientation="Horizontal" Visibility="{Binding IsShared, Converter={StaticResource BoolToVisibilityConverter}, ConverterParameter=Invert}">
+                                                <ComboBox IsEditable="True" IsTextSearchEnabled="False" ItemsSource="{Binding SuggestedNames}" Text="{Binding ShareName, UpdateSourceTrigger=PropertyChanged}" Width="230" Margin="0,0,8,0"
+                                                          ToolTip="Tên mà máy khác sẽ thấy. Bấm mũi tên để chọn tên gợi ý, hoặc tự nhập, ví dụ LBP2900." />
+                                                <Button Content="Share" Style="{StaticResource SecondaryButton}" Command="{Binding DataContext.SharePrinterCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"
+                                                        ToolTip="Cho máy khác thấy và in qua máy in này, với tên ở ô bên trái." />
+                                            </StackPanel>
+                                            <StackPanel Orientation="Horizontal" Visibility="{Binding IsShared, Converter={StaticResource BoolToVisibilityConverter}}">
+                                                <Button Content="Cho phép in" Style="{StaticResource SecondaryButton}" Margin="0,0,8,0" Command="{Binding DataContext.AllowPrintingCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" Visibility="{Binding IsRestricted, Converter={StaticResource BoolToVisibilityConverter}}"
+                                                        ToolTip="Thêm quyền in cho người đã chọn ở ô phía trên. Các quyền đang có được giữ nguyên." />
+                                                <Button Content="Tắt share" Style="{StaticResource SecondaryButton}" Command="{Binding DataContext.StopSharingCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"
+                                                        ToolTip="Ngừng cho máy khác in qua máy in này. App hỏi trước khi làm." />
+                                            </StackPanel>
+                                        </StackPanel>
+                                    </c:InfoRow>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
             <TabItem Header="Tài khoản share">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
                     <StackPanel Margin="0,14,10,10">
-                        <TextBlock Text="Tạo tài khoản cho máy khác vào in" Style="{StaticResource SectionTitle}" />
-                        <TextBlock Text="Tài khoản này chỉ dùng qua mạng, không có quyền quản trị. Hãy ghi lại mật khẩu để nhập trên máy trạm." Style="{StaticResource PageHint}" />
-                        <Grid Margin="0,0,0,8">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-                            <StackPanel Grid.Column="0" Margin="0,0,10,0">
-                                <TextBlock Text="Tên tài khoản" Style="{StaticResource FieldLabel}" />
-                                <TextBox Text="{Binding NewShareUser, UpdateSourceTrigger=PropertyChanged}"
-                                         ToolTip="Tên tài khoản mới, ví dụ mayin. Tối đa 20 ký tự." />
-                            </StackPanel>
-                            <StackPanel Grid.Column="1" Margin="0,0,10,0">
-                                <TextBlock Text="Mật khẩu (từ 8 ký tự)" Style="{StaticResource FieldLabel}" />
-                                <PasswordBox x:Name="NewSharePasswordBox" PasswordChanged="NewSharePasswordBox_PasswordChanged"
-                                             ToolTip="Ít nhất 8 ký tự, không chứa tên tài khoản." />
-                            </StackPanel>
-                            <Button Content="Tạo tài khoản" Style="{StaticResource PrimaryButton}" Command="{Binding CreateShareUserCommand}" Grid.Column="2" VerticalAlignment="Bottom"
-                                    ToolTip="Tạo tài khoản Windows chỉ dùng để vào share qua mạng, không đăng nhập được tại máy, mật khẩu không hết hạn." />
-                        </Grid>
+                        <StackPanel Visibility="{Binding IsChangingPassword, Converter={StaticResource BoolToVisibilityConverter}, ConverterParameter=Invert}">
+                            <TextBlock Text="Tạo tài khoản cho máy khác vào in" Style="{StaticResource SectionTitle}" />
+                            <TextBlock Text="Tài khoản này chỉ dùng qua mạng, không có quyền quản trị. Nếu đặt mật khẩu, hãy ghi lại để nhập trên máy trạm." Style="{StaticResource PageHint}" />
+                            <Grid Margin="0,0,0,8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0" Margin="0,0,10,0">
+                                    <TextBlock Text="Tên tài khoản" Style="{StaticResource FieldLabel}" />
+                                    <TextBox Text="{Binding NewShareUser, UpdateSourceTrigger=PropertyChanged}"
+                                             ToolTip="Tên tài khoản mới, ví dụ mayin. Tối đa 20 ký tự." />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Margin="0,0,10,0">
+                                    <TextBlock Text="Mật khẩu (không bắt buộc)" Style="{StaticResource FieldLabel}" />
+                                    <PasswordBox x:Name="NewSharePasswordBox" PasswordChanged="SharePassword_PasswordChanged"
+                                                 ToolTip="Ít nhất 8 ký tự, không chứa tên tài khoản. Để trống để tạo tài khoản không mật khẩu, app hỏi lại trước khi làm." />
+                                </StackPanel>
+                                <Button Content="Tạo tài khoản" Style="{StaticResource PrimaryButton}" Command="{Binding CreateShareUserCommand}" Grid.Column="2" VerticalAlignment="Bottom"
+                                        ToolTip="Tạo tài khoản Windows chỉ dùng để vào share qua mạng, không đăng nhập được tại máy, mật khẩu không hết hạn." />
+                            </Grid>
+                        </StackPanel>
+                        <StackPanel Visibility="{Binding IsChangingPassword, Converter={StaticResource BoolToVisibilityConverter}}">
+                            <TextBlock Text="{Binding PasswordChangeTitle}" Style="{StaticResource SectionTitle}" />
+                            <TextBlock Text="Sau khi đổi, phải nhập lại mật khẩu mới trên từng máy trạm đang dùng tài khoản này." Style="{StaticResource PageHint}" />
+                            <DockPanel Margin="0,0,0,8">
+                                <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Bottom">
+                                    <Button Content="Lưu mật khẩu mới" Style="{StaticResource PrimaryButton}" Command="{Binding SaveSharePasswordCommand}" Margin="10,0,8,0"
+                                            ToolTip="Đổi mật khẩu của tài khoản này trên máy này." />
+                                    <Button Content="Bỏ qua" Style="{StaticResource SecondaryButton}" Command="{Binding CancelPasswordChangeCommand}"
+                                            ToolTip="Giữ mật khẩu cũ." />
+                                </StackPanel>
+                                <StackPanel>
+                                    <TextBlock Text="Mật khẩu mới" Style="{StaticResource FieldLabel}" />
+                                    <PasswordBox x:Name="ChangedPasswordBox" PasswordChanged="SharePassword_PasswordChanged"
+                                                 ToolTip="Ít nhất 8 ký tự, không chứa tên tài khoản. Để trống để bỏ mật khẩu, app hỏi lại trước khi làm." />
+                                </StackPanel>
+                            </DockPanel>
+                        </StackPanel>
+                        <StackPanel Visibility="{Binding ShareAccounts.Count, Converter={StaticResource PresenceToVisibilityConverter}}" Margin="0,14,0,0">
+                            <TextBlock Text="Tài khoản app đã tạo" Style="{StaticResource SectionTitle}" />
+                            <ItemsControl ItemsSource="{Binding ShareAccounts}" Focusable="False">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <c:InfoRow State="{Binding StateText}" StateBrush="{Binding Status, Converter={StaticResource StatusToBrushConverter}}"
+                                                   Title="{Binding Name}" Detail="{Binding Detail}">
+                                            <StackPanel Orientation="Horizontal">
+                                                <Button Content="Đổi mật khẩu" Style="{StaticResource SecondaryButton}" Margin="0,0,6,0" Command="{Binding DataContext.StartPasswordChangeCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"
+                                                        ToolTip="Nhập mật khẩu mới ở phía trên. Chưa đổi gì cho đến khi bấm lưu." />
+                                                <Button Content="Tắt" Style="{StaticResource SecondaryButton}" Margin="0,0,6,0" Command="{Binding DataContext.ToggleShareAccountCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" Visibility="{Binding IsDisabled, Converter={StaticResource BoolToVisibilityConverter}, ConverterParameter=Invert}"
+                                                        ToolTip="Tạm ngừng tài khoản này, giữ nguyên mật khẩu. App hỏi trước khi làm." />
+                                                <Button Content="Bật lại" Style="{StaticResource SecondaryButton}" Margin="0,0,6,0" Command="{Binding DataContext.ToggleShareAccountCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" Visibility="{Binding IsDisabled, Converter={StaticResource BoolToVisibilityConverter}}"
+                                                        ToolTip="Cho tài khoản này vào máy trở lại với mật khẩu cũ." />
+                                                <Button Content="Xóa" Style="{StaticResource DangerButton}" Command="{Binding DataContext.DeleteShareAccountCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"
+                                                        ToolTip="Xóa hẳn tài khoản khỏi Windows. App hỏi trước khi làm." />
+                                            </StackPanel>
+                                        </c:InfoRow>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
                         <TextBlock Text="Khi máy khác đăng nhập" Style="{StaticResource SectionTitle}" Margin="0,14,0,2" />
                         <c:InfoRow State="{Binding PasswordSharingText}" Title="Hỏi mật khẩu khi vào share" Detail="Nên giữ bật. Khi tắt, ai cùng mạng cũng vào được share trên máy này.">
                             <StackPanel>
@@ -118,6 +205,14 @@
                                         ToolTip="Cho mọi người cùng mạng vào share mà không cần mật khẩu. Không an toàn. Máy trạm Windows 11 24H2 còn phải cho phép Guest và bỏ bắt buộc SMB Signing. App hỏi trước khi làm." />
                                 <Button Content="Bật lại" Style="{StaticResource SecondaryButton}" Command="{Binding EnablePasswordSharingCommand}" Visibility="{Binding IsPasswordSharingOff, Converter={StaticResource BoolToVisibilityConverter}}"
                                         ToolTip="Bắt buộc có tài khoản và mật khẩu mới vào được share: khóa Guest và chặn Guest qua mạng." />
+                            </StackPanel>
+                        </c:InfoRow>
+                        <c:InfoRow State="{Binding BlankPasswordText}" Title="Tài khoản không mật khẩu" Detail="Windows mặc định chặn tài khoản không mật khẩu vào qua mạng. Chỉ cho phép trong mạng tin cậy.">
+                            <StackPanel>
+                                <Button Content="Cho phép" Style="{StaticResource DangerButton}" Command="{Binding AllowBlankPasswordCommand}" Visibility="{Binding IsBlankPasswordAllowed, Converter={StaticResource BoolToVisibilityConverter}, ConverterParameter=Invert}"
+                                        ToolTip="Cho mọi tài khoản không mật khẩu trên máy này vào qua mạng. Kém an toàn hơn. App hỏi trước khi làm." />
+                                <Button Content="Chặn lại" Style="{StaticResource SecondaryButton}" Command="{Binding BlockBlankPasswordCommand}" Visibility="{Binding IsBlankPasswordAllowed, Converter={StaticResource BoolToVisibilityConverter}}"
+                                        ToolTip="Trả về mặc định của Windows: tài khoản không mật khẩu chỉ dùng được ngay tại máy này." />
                             </StackPanel>
                         </c:InfoRow>
                         <c:InfoRow State="Khóa tạm" Title="Khi nhập sai mật khẩu nhiều lần" Detail="{Binding LockoutPolicyText}" Note="Nếu máy trạm còn lưu mật khẩu cũ thì tài khoản sẽ bị khóa lại. Hãy sửa mật khẩu đã lưu trên máy trạm.">
@@ -144,7 +239,7 @@
                             </StackPanel>
                             <TextBlock Text="Chọn máy in muốn gửi" Style="{StaticResource SectionTitle}" />
                         </DockPanel>
-                        <TextBlock Text="App tạo file kết nối. Máy khác mở file, nhập mật khẩu và bấm một nút là có máy in. File không chứa mật khẩu." Style="{StaticResource PageHint}" />
+                        <TextBlock Text="App tạo file kết nối. Máy khác mở file, nhập mật khẩu nếu có và bấm một nút là có máy in. File không chứa mật khẩu." Style="{StaticResource PageHint}" />
                         <ItemsControl ItemsSource="{Binding SharedPrintersToExport}" Focusable="False">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
@@ -170,8 +265,8 @@
                             </Grid.ColumnDefinitions>
                             <StackPanel Grid.Column="0" Margin="0,0,10,0">
                                 <TextBlock Text="Tài khoản share máy khác sẽ dùng" Style="{StaticResource FieldLabel}" />
-                                <TextBox Text="{Binding ExportShareUser, UpdateSourceTrigger=PropertyChanged}"
-                                         ToolTip="Tên tài khoản máy khác dùng để vào máy này, app điền sẵn khi mở file. Mật khẩu không được ghi vào file." />
+                                <ComboBox IsEditable="True" IsTextSearchEnabled="False" ItemsSource="{Binding ExportUsers}" Text="{Binding ExportShareUser, UpdateSourceTrigger=PropertyChanged}"
+                                         ToolTip="Tên tài khoản máy khác dùng để vào máy này. Mặc định là guest, không cần mật khẩu. Bấm mũi tên để chọn tài khoản share đã tạo. Mật khẩu không được ghi vào file." />
                             </StackPanel>
                             <CheckBox Grid.Column="1" Content="Kèm driver" IsChecked="{Binding ExportDrivers}" VerticalAlignment="Bottom" Margin="0,0,0,8"
                                       ToolTip="Chép driver của các máy in đã tick vào thư mục, để máy khác không cần tải driver. Chỉ có tác dụng với nút Xuất kèm app." />

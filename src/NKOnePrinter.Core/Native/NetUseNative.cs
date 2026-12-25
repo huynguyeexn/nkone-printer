@@ -74,6 +74,10 @@ namespace NKOnePrinter.Core.Native
             }
         }
 
+        /// <summary>
+        /// Signs in with the given account, or with the current one when no user name is given. An empty password is sent as
+        /// it is, because null makes Windows use the password of the current user instead.
+        /// </summary>
         public static int TestSmbConnection(string uncPath, string userName = null, string password = null)
         {
             var nr = new NETRESOURCE
@@ -84,7 +88,7 @@ namespace NKOnePrinter.Core.Native
 
             return WNetAddConnection2(
                 ref nr,
-                string.IsNullOrEmpty(password) ? null : password,
+                string.IsNullOrEmpty(userName) ? null : password ?? string.Empty,
                 string.IsNullOrEmpty(userName) ? null : userName,
                 0);
         }

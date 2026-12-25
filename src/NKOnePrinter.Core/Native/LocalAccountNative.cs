@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Security.Principal;
 using NKOnePrinter.Core.Models;
@@ -45,6 +46,13 @@ namespace NKOnePrinter.Core.Native
             public string usri1_comment;
             public uint usri1_flags;
             public string usri1_script_path;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct USER_INFO_1003
+        {
+            [MarshalAs(UnmanagedType.LPWStr)]
+            public string usri1003_password;
         }
 
         [StructLayout(LayoutKind.Sequential)]
@@ -95,6 +103,12 @@ namespace NKOnePrinter.Core.Native
 
         [DllImport("netapi32.dll", CharSet = CharSet.Unicode)]
         private static extern int NetUserSetInfo(string servername, string username, uint level, ref USER_INFO_1008 buf, out uint parmErr);
+
+        [DllImport("netapi32.dll", CharSet = CharSet.Unicode, EntryPoint = "NetUserSetInfo")]
+        private static extern int NetUserSetPassword(string servername, string username, uint level, ref USER_INFO_1003 buf, out uint parmErr);
+
+        [DllImport("netapi32.dll", CharSet = CharSet.Unicode)]
+        private static extern int NetUserDel(string servername, string username);
 
         [DllImport("netapi32.dll", CharSet = CharSet.Unicode)]
         private static extern int NetUserModalsGet(string servername, uint level, out IntPtr bufptr);
@@ -162,6 +176,48 @@ namespace NKOnePrinter.Core.Native
             };
             uint parmErr;
             return NetUserAdd(null, 1, ref info, out parmErr);
+        }
+
+        /// <summary>Returns a Windows error code, 0 when done.</summary>
+        public static int SetPassword(string userName, string password)
+        {
+            var info = new USER_INFO_1003 { usri1003_password = password };
+            uint parmErr;
+            return NetUserSetPassword(null, userName, 1003, ref info, out parmErr);
+        }
+
+        /// <summary>Returns a Windows error code, 0 when done.</summary>
+        public static int DeleteUser(string userName)
+        {
+            return NetUserDel(null, userName);
+        }
+
+        /// <summary>The local accounts whose comment is exactly the given one.</summary>
+        public static List<ShareAccountInfo> ListUsers(string comment)
+        {
+            return EnumerateUsers().Where(u => u.usri1_comment == comment).Select(u => new ShareAccountInfo
+            {
+                Name = u.usri1_name,
+                IsDisabled = (u.usri1_flags & UF_ACCOUNTDISABLE) != 0,
+                IsLocked = (u.usri1_flags & UF_LOCKOUT) != 0,
+                PasswordSetAt = DateTime.Now.AddSeconds(-(double)u.usri1_password_age)
+            }).ToList();
+        }
+
+        private static List<USER_INFO_1> EnumerateUsers()
+        {
+            IntPtr buf;
+            uint read, total;
+            ThrowOnError(NetUserEnum(null, 1, FILTER_NORMAL_ACCOUNT, out buf, MAX_PREFERRED_LENGTH, out read, out total, IntPtr.Zero));
+            try
+            {
+                int size = Marshal.SizeOf(typeof(USER_INFO_1));
+                return Enumerable.Range(0, (int)read).Select(i => (USER_INFO_1)Marshal.PtrToStructure(IntPtr.Add(buf, i * size), typeof(USER_INFO_1))).ToList();
+            }
+            finally
+            {
+                NetApiBufferFree(buf);
+            }
         }
 
         public static SecurityIdentifier GetLocalAccountSid(string userName)
@@ -288,27 +344,14 @@ namespace NKOnePrinter.Core.Native
         public static List<string> UnlockLockedAccounts()
         {
             var unlocked = new List<string>();
-            IntPtr buf;
-            uint read, total;
-            ThrowOnError(NetUserEnum(null, 1, FILTER_NORMAL_ACCOUNT, out buf, MAX_PREFERRED_LENGTH, out read, out total, IntPtr.Zero));
-            try
+            foreach (var user in EnumerateUsers().Where(u => (u.usri1_flags & UF_LOCKOUT) != 0))
             {
-                int size = Marshal.SizeOf(typeof(USER_INFO_1));
-                for (int i = 0; i < read; i++)
-                {
-                    var user = (USER_INFO_1)Marshal.PtrToStructure(IntPtr.Add(buf, i * size), typeof(USER_INFO_1));
-                    if ((user.usri1_flags & UF_LOCKOUT) == 0) continue;
-                    var info = new USER_INFO_1008 { usri1008_flags = user.usri1_flags & ~UF_LOCKOUT };
-                    uint parmErr;
-                    ThrowOnError(NetUserSetInfo(null, user.usri1_name, 1008, ref info, out parmErr));
-                    unlocked.Add(user.usri1_name);
-                }
-                return unlocked;
+                var info = new USER_INFO_1008 { usri1008_flags = user.usri1_flags & ~UF_LOCKOUT };
+                uint parmErr;
+                ThrowOnError(NetUserSetInfo(null, user.usri1_name, 1008, ref info, out parmErr));
+                unlocked.Add(user.usri1_name);
             }
-            finally
-            {
-                NetApiBufferFree(buf);
-            }
+            return unlocked;
         }
 
         private static string AccountName(SecurityIdentifier sid)

@@ -22,7 +22,7 @@ namespace NKOnePrinter.Core.Models
         RepairSpoolFolder,
         RemoveBidiFiles,
         ApplyPreset,
-        OpenPrinters,
+        OpenPrinterShares,
         OpenPrinterSettings,
         OpenHostPage,
         OpenCredentialPage,
@@ -48,7 +48,7 @@ namespace NKOnePrinter.Core.Models
             get
             {
                 return Need != ShareNeed.Situational && (Status == CheckStatus.Error || Status == CheckStatus.Warning)
-                    && Fix != ShareFix.None && Fix < ShareFix.OpenPrinters;
+                    && Fix != ShareFix.None && Fix < ShareFix.OpenPrinterShares;
             }
         }
 
@@ -78,7 +78,7 @@ namespace NKOnePrinter.Core.Models
                     case ShareFix.RepairSpoolFolder: return "Sửa quyền";
                     case ShareFix.RemoveBidiFiles: return "Bỏ file BIDI";
                     case ShareFix.ApplyPreset: return FixPresetCatalog.Get(Preset).ButtonText;
-                    case ShareFix.OpenPrinters: return "Mở danh sách máy in";
+                    case ShareFix.OpenPrinterShares: return "Chọn máy in";
                     case ShareFix.OpenPrinterSettings: return "Mở Settings";
                     case ShareFix.OpenHostPage: return "Xem cài đặt";
                     case ShareFix.OpenCredentialPage: return "Nhập tài khoản";
@@ -98,6 +98,7 @@ namespace NKOnePrinter.Core.Models
         {
             get
             {
+                if (Fix == ShareFix.ApplyPreset && Status == CheckStatus.Ok && FixPresetCatalog.IsUndo(Preset)) return "● Đang bật";
                 return Status == CheckStatus.Ok ? "✓ Đạt" : Status == CheckStatus.Error ? "✕ Chưa đạt"
                     : Status == CheckStatus.Warning ? "⚠ Nên sửa" : "– Tùy chọn";
             }
@@ -128,6 +129,8 @@ namespace NKOnePrinter.Core.Models
         public string Name { get; set; }
         /// <summary>Null when the permissions could not be read.</summary>
         public bool? EveryoneCanPrint { get; set; }
+        /// <summary>A share account made by this app may print, although not everyone may.</summary>
+        public bool ShareAccountCanPrint { get; set; }
         /// <summary>Clients are told to copy a two-way communication file, which can fail with 0x0000007e.</summary>
         public bool SendsBidiFile { get; set; }
     }

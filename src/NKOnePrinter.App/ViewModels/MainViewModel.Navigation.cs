@@ -14,7 +14,7 @@ namespace NKOnePrinter.App.ViewModels
     }
 
     public enum FixTab { Symptom, Trace, ErrorCode, Guides }
-    public enum HostTab { Conditions, Account, Export, Watch }
+    public enum HostTab { Conditions, Printers, Account, Export, Watch }
     public enum ClientTab { AddPrinter, Conditions, Credentials, MovedHost }
     public enum QueueTab { Jobs, Driver }
     public enum AdvancedTab { Registry, Compare, Profiles, Network, Windows }

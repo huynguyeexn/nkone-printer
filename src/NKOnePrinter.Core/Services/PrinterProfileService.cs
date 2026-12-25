@@ -48,6 +48,37 @@ namespace NKOnePrinter.Core.Services
             File.WriteAllText(target, json, Encoding.UTF8);
         }
 
+        public bool HasProfiles(string path)
+        {
+            return File.Exists(string.IsNullOrWhiteSpace(path) ? DefaultProfilePath : path.Trim());
+        }
+
+        /// <summary>Writes the sample list. A list that is already there is kept next to it under another name.</summary>
+        public OperationResult ReplaceWithSample(string path)
+        {
+            try
+            {
+                string target = TargetOf(path);
+                string kept = null;
+                if (File.Exists(target))
+                {
+                    kept = Path.Combine(Path.GetDirectoryName(target), Path.GetFileNameWithoutExtension(target) + "_cu_" + DateTime.Now.ToString("yyyyMMdd_HHmmss") + Path.GetExtension(target));
+                    File.Copy(target, kept);
+                }
+                CreateSampleProfiles(target);
+                return OperationResult.Ok("Đã tạo danh sách mẫu tại " + target + (kept == null ? "." : ". Bản cũ được giữ ở " + kept + "."));
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is ArgumentException || ex is NotSupportedException)
+            {
+                return OperationResult.Fail("Không tạo được danh sách mẫu: " + ex.Message);
+            }
+        }
+
+        private static string TargetOf(string path)
+        {
+            return Path.GetFullPath(string.IsNullOrWhiteSpace(path) ? DefaultProfilePath : path.Trim());
+        }
+
         public List<PrinterProfileEntry> CreateSampleProfiles(string path = null)
         {
             var samples = new List<PrinterProfileEntry>
