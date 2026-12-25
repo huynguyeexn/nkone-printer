@@ -120,6 +120,7 @@ namespace NKOnePrinter.App.ViewModels
             PrintAudience.Clear();
             foreach (string who in new List<string> { Everyone }.Concat(ShareAccounts.Where(a => !a.IsDisabled).Select(a => a.Name))) PrintAudience.Add(who);
             SelectedAudience = PrintAudience.Contains(chosen) ? chosen : Everyone;
+            OnPropertyChanged("ExportUsers");
         }
 
         private void ClearSharePassword()

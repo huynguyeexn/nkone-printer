@@ -20,18 +20,40 @@ namespace NKOnePrinter.App.ViewModels
         public bool IsHost { get { return Path.EndsWith("\\"); } }
     }
 
-    /// <summary>A box for \\host\printer that suggests computers first, then the printers of the chosen one. Any text can be typed.</summary>
+    /// <summary>What a box asks for.</summary>
+    public enum PickerKind
+    {
+        SharedPrinter,
+        Host,
+        NetworkPrinter
+    }
+
+    /// <summary>A row with a box for the address of a computer or a printer.</summary>
+    public class AddressRow<T>
+    {
+        public AddressRow(T item, SharePathPickerViewModel address)
+        {
+            Item = item;
+            Address = address;
+        }
+
+        public T Item { get; private set; }
+        public SharePathPickerViewModel Address { get; private set; }
+    }
+
+    /// <summary>A box for \\host\printer that suggests computers first, then the printers of the chosen one. It can also ask only for a computer or a network printer. Any text can be typed.</summary>
     public class SharePathPickerViewModel : INotifyPropertyChanged
     {
         private readonly ShareHostDirectory _directory;
+        private readonly PickerKind _kind;
         private readonly DispatcherTimer _typingPause;
         /// <summary>Lists every computer, whatever the box holds.</summary>
         private bool _browsingHosts;
 
-        public SharePathPickerViewModel(ShareHostDirectory directory, Action<string> openCredentials)
+        public SharePathPickerViewModel(ShareHostDirectory directory, Action<string> openCredentials, PickerKind kind = PickerKind.SharedPrinter)
         {
             _directory = directory;
-            _directory.Changed += () => { if (IsOpen) Refresh(); };
+            _kind = kind;
             // The computer's name may still be half typed, so wait before asking it.
             _typingPause = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
             _typingPause.Tick += (s, e) => { _typingPause.Stop(); if (IsOpen) LoadPrinters(); };
@@ -45,6 +67,9 @@ namespace NKOnePrinter.App.ViewModels
         public ICommand ScanCommand { get; private set; }
         public ICommand ChangeHostCommand { get; private set; }
         public ICommand OpenCredentialsCommand { get; private set; }
+
+        /// <summary>Whether Enter takes the only row left. An address is complete as typed, even when it is the start of another one.</summary>
+        public bool TakesOnlyRow { get { return _kind == PickerKind.SharedPrinter && IsChoosingHost; } }
 
         private string _text = string.Empty;
         public string Text { get { return _text; } set { _text = value ?? string.Empty; OnPropertyChanged(); } }
@@ -65,7 +90,7 @@ namespace NKOnePrinter.App.ViewModels
         {
             // With a finished path in the box, the person wants another one: start again from the computers.
             var query = SharePathQuery.Parse(Text);
-            _browsingHosts = query.Host == null || query.Filter.Length > 0;
+            _browsingHosts = _kind != PickerKind.SharedPrinter || query.Host == null || query.Filter.Length > 0;
             Show();
             if (!_browsingHosts) LoadPrinters();
         }
@@ -82,6 +107,7 @@ namespace NKOnePrinter.App.ViewModels
         public void Close()
         {
             _typingPause.Stop();
+            _directory.Changed -= Refresh;
             IsOpen = false;
         }
 
@@ -108,6 +134,8 @@ namespace NKOnePrinter.App.ViewModels
         private void Show()
         {
             Selected = null;
+            _directory.Changed -= Refresh;
+            _directory.Changed += Refresh; // Only while open, because rows with a box come and go.
             _directory.Open();
             Refresh();
             IsOpen = true;
@@ -122,16 +150,19 @@ namespace NKOnePrinter.App.ViewModels
         private void Refresh()
         {
             var query = SharePathQuery.Parse(Text);
-            IsChoosingHost = _browsingHosts || string.IsNullOrEmpty(query.Host);
+            IsChoosingHost = _kind != PickerKind.SharedPrinter || _browsingHosts || string.IsNullOrEmpty(query.Host);
             NeedsLogin = false;
             string chosen = Selected == null ? null : Selected.Path;
             List<SharePathSuggestion> rows;
             if (IsChoosingHost)
             {
-                rows = HostRows(_browsingHosts ? string.Empty : query.Filter);
-                Header = "Chọn máy đang share máy in";
-                Status = _directory.IsScanning ? "Đang tìm máy trong mạng..."
-                    : rows.Count == 0 ? "Không tìm thấy máy nào. Bạn có thể nhập tên hoặc IP của máy." : string.Empty;
+                rows = HostRows(_browsingHosts ? string.Empty : _kind == PickerKind.SharedPrinter ? query.Filter : Text.Trim());
+                bool printers = _kind == PickerKind.NetworkPrinter;
+                Header = printers ? "Chọn máy in trong mạng" : _kind == PickerKind.Host ? "Chọn máy trong mạng" : "Chọn máy đang share máy in";
+                Status = _directory.IsScanning ? (printers ? "Đang tìm máy in trong mạng..." : "Đang tìm máy trong mạng...")
+                    : rows.Count > 0 ? string.Empty
+                    : printers ? "Không có máy in nào khớp. Bạn có thể nhập IP in trên trang cấu hình của máy in."
+                    : "Không có máy nào khớp. Bạn có thể nhập tên hoặc IP của máy.";
             }
             else
             {
@@ -156,8 +187,10 @@ namespace NKOnePrinter.App.ViewModels
                 {
                     Title = string.IsNullOrEmpty(h.Name) ? h.IpAddress : h.Name,
                     Detail = string.IsNullOrEmpty(h.Name) ? string.Empty : h.IpAddress,
-                    Path = @"\\" + SharePathQuery.AddressOf(h, filter) + "\\"
+                    Path = _kind == PickerKind.SharedPrinter ? @"\\" + SharePathQuery.AddressOf(h, filter) + "\\"
+                        : _kind == PickerKind.NetworkPrinter ? h.IpAddress ?? h.Name : SharePathQuery.AddressOf(h, filter)
                 }).ToList();
+            if (_kind != PickerKind.SharedPrinter) return rows;
             string typed = @"\\" + filter + "\\";
             if (filter.Length > 0 && !rows.Any(r => r.Path.Equals(typed, StringComparison.OrdinalIgnoreCase)))
                 rows.Add(new SharePathSuggestion { Title = "Lấy máy in trên \"" + filter + "\"", Detail = "Dùng đúng tên hoặc IP vừa nhập", Path = typed });

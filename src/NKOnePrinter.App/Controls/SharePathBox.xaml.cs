@@ -7,7 +7,7 @@ using NKOnePrinter.App.ViewModels;
 
 namespace NKOnePrinter.App.Controls
 {
-    /// <summary>A text box for \\host\printer with a list of computers and their printers. The keyboard focus stays in the text box.</summary>
+    /// <summary>A text box with a list of computers, their printers, or network printers. The keyboard focus stays in the text box.</summary>
     public partial class SharePathBox : UserControl
     {
         /// <summary>Shown when hovering the text box. A ToolTip on the control itself would also cover the list.</summary>
@@ -103,7 +103,7 @@ namespace NKOnePrinter.App.Controls
                 case Key.Enter:
                     if (!Picker.IsOpen) return;
                     // Without a highlighted row, a typed computer name is the choice and a typed printer name stays as it is.
-                    var row = Picker.Selected ?? (Picker.IsChoosingHost && Picker.Suggestions.Count == 1 ? Picker.Suggestions[0] : null);
+                    var row = Picker.Selected ?? (Picker.TakesOnlyRow && Picker.Suggestions.Count == 1 ? Picker.Suggestions[0] : null);
                     if (row != null) Choose(row); else Picker.Close();
                     e.Handled = true;
                     break;

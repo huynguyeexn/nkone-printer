@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 
 namespace NKOnePrinter.Core.Models
 {
@@ -288,6 +289,12 @@ namespace NKOnePrinter.Core.Models
                 }
             }
         };
+
+        /// <summary>Every code the app can explain, in the order of the codes.</summary>
+        public static IReadOnlyList<ErrorCodeInfo> All
+        {
+            get { return Map.Values.OrderBy(i => i.Code).ToList(); }
+        }
 
         /// <summary>
         /// Normalizes both Win32 error codes (e.g. 0x0000070d) and HRESULTs (e.g. 0x8007070d -> 0x0000070d).

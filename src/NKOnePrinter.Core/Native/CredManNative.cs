@@ -134,7 +134,7 @@ namespace NKOnePrinter.Core.Native
 
         private static string FormatCredType(uint type)
         {
-            if (type == CRED_TYPE_DOMAIN_PASSWORD) return "Domain/SMB";
+            if (type == CRED_TYPE_DOMAIN_PASSWORD) return Services.CredentialService.DomainType;
             if (type == CRED_TYPE_GENERIC) return "Generic";
             return "Type(" + type + ")";
         }

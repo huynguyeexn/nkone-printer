@@ -64,7 +64,7 @@ namespace NKOnePrinter.App.ViewModels
             PrintersToConnect = new ObservableCollection<HostConnectionPrinter>();
             SymptomCauses = new ObservableCollection<SymptomStep>();
             SymptomPassed = new ObservableCollection<SymptomStep>();
-            RelocationItems = new ObservableCollection<RelocationItem>();
+            RelocationItems = new ObservableCollection<AddressRow<RelocationItem>>();
             InstalledUpdates = new ObservableCollection<InstalledUpdateItem>();
             ConnectionFileText = "Chưa mở file kết nối nào.";
             SymptomSummary = "Chọn điều bạn đang gặp ở trên để bắt đầu.";
@@ -91,7 +91,7 @@ namespace NKOnePrinter.App.ViewModels
             FixSymptomCommand = new RelayCommand(async step => await FixSymptomAsync((SymptomStep)step));
 
             CheckMovedHostsCommand = new RelayCommand(async () => await CheckMovedHostsAsync());
-            RepointPrinterCommand = new RelayCommand(async item => await RepointPrinterAsync((RelocationItem)item));
+            RepointPrinterCommand = new RelayCommand(async item => await RepointPrinterAsync((AddressRow<RelocationItem>)item));
 
             CheckUpdatesHistoryCommand = new RelayCommand(async () => await CheckUpdateHistoryAsync(FailureDate));
             FindFailureDateCommand = new RelayCommand(async () => await FindFailureDateAsync());
@@ -265,6 +265,7 @@ namespace NKOnePrinter.App.ViewModels
             // Without a name in the file, an account already saved for this host stays in use.
             ConnectUser = !string.IsNullOrEmpty(file.ShareUser) ? file.ShareUser
                 : _credentialService.ListCredentials(file.HostName).Count > 0 ? string.Empty : CredentialService.Guest;
+            OnPropertyChanged("ConnectUsers");
             string other = _desktopUser.OtherUserName;
             ConnectionFileText = "Host " + file.HostName + " (" + string.Join(", ", file.IpAddresses) + "), xuất lúc " + file.CreatedAt + "."
                 + (other == null ? string.Empty : " Máy in sẽ được thêm cho người dùng " + other + ".");
@@ -486,7 +487,7 @@ namespace NKOnePrinter.App.ViewModels
         #endregion
 
         #region Moved hosts
-        public ObservableCollection<RelocationItem> RelocationItems { get; private set; }
+        public ObservableCollection<AddressRow<RelocationItem>> RelocationItems { get; private set; }
         public ICommand CheckMovedHostsCommand { get; private set; }
         public ICommand RepointPrinterCommand { get; private set; }
 
@@ -502,13 +503,14 @@ namespace NKOnePrinter.App.ViewModels
                 foreach (var printer in printers)
                 {
                     var item = await Task.Run(() => _relocation.Check(printer));
-                    RelocationItems.Add(item);
+                    var kind = printer.Kind == PrinterAddressKind.TcpIp ? PickerKind.NetworkPrinter : PickerKind.Host;
+                    RelocationItems.Add(new AddressRow<RelocationItem>(item, NewPicker(kind, item.NewAddress)));
                     if (item.Status != CheckStatus.Ok) Log("[HOST ĐỔI IP] " + item.PrinterName + ": " + item.Message);
                 }
-                int moved = RelocationItems.Count(i => i.Status == CheckStatus.Error);
+                int moved = RelocationItems.Count(i => i.Item.Status == CheckStatus.Error);
                 StatusBanner = printers.Count == 0 ? "Máy này không có máy in mạng nào."
                     : moved > 0 ? "Có " + moved + " máy in đang trỏ sai địa chỉ và đã tìm được địa chỉ mới."
-                    : RelocationItems.Any(i => i.Status == CheckStatus.Warning) ? "Có máy in không liên lạc được, xem chi tiết từng dòng."
+                    : RelocationItems.Any(i => i.Item.Status == CheckStatus.Warning) ? "Có máy in không liên lạc được, xem chi tiết từng dòng."
                     : "Mọi máy in mạng đều trỏ đúng địa chỉ.";
             }
             catch (Exception ex)
@@ -518,14 +520,14 @@ namespace NKOnePrinter.App.ViewModels
             finally { IsBusy = false; }
         }
 
-        private async Task RepointPrinterAsync(RelocationItem item)
+        private async Task RepointPrinterAsync(AddressRow<RelocationItem> row)
         {
             if (IsBusy) return;
-            var printer = item.Printer;
-            string address = (item.NewAddress ?? string.Empty).Trim();
+            var printer = row.Item.Printer;
+            string address = row.Address.Text.Trim();
             if (address.Length == 0)
             {
-                StatusBanner = "Hãy nhập địa chỉ mới cho \"" + printer.PrinterName + "\".";
+                StatusBanner = "Hãy chọn hoặc nhập địa chỉ mới cho \"" + printer.PrinterName + "\".";
                 return;
             }
             if (!Confirm("Trỏ \"" + printer.PrinterName + "\" từ " + printer.Address + " sang " + address + "?"

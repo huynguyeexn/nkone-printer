@@ -55,7 +55,7 @@
                                     </Grid.ColumnDefinitions>
                                     <StackPanel Grid.Column="0" Margin="0,0,10,0">
                                         <TextBlock Text="Tài khoản trên Host" Style="{StaticResource FieldLabel}" />
-                                        <TextBox Text="{Binding ConnectUser, UpdateSourceTrigger=PropertyChanged}"
+                                        <ComboBox IsEditable="True" IsTextSearchEnabled="False" ItemsSource="{Binding ConnectUsers}" Text="{Binding ConnectUser, UpdateSourceTrigger=PropertyChanged}"
                                                  ToolTip="Mặc định là guest, không cần mật khẩu. Đổi thành tài khoản share nếu Host có tạo. Để trống để dùng tài khoản máy này đã lưu." />
                                     </StackPanel>
                                     <StackPanel Grid.Column="1" Margin="0,0,10,0">
@@ -71,8 +71,8 @@
                         <StackPanel Margin="0,8,0,0" Visibility="{Binding SelectedAddMode, Converter={StaticResource IntToVisibilityConverter}, ConverterParameter=2}">
                             <DockPanel Margin="0,0,0,8">
                                 <TextBlock Text="Dải mạng:" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,8,0" />
-                                <TextBox Text="{Binding LanSubnetPrefix, UpdateSourceTrigger=PropertyChanged}" Width="120" Margin="0,0,8,0"
-                                         ToolTip="Ba số đầu của dải mạng cần quét, ví dụ 192.168.1." />
+                                <ComboBox IsEditable="True" IsTextSearchEnabled="False" ItemsSource="{Binding SubnetChoices}" Text="{Binding LanSubnetPrefix, UpdateSourceTrigger=PropertyChanged}" Width="140" Margin="0,0,8,0"
+                                         ToolTip="Ba số đầu của dải mạng cần quét, ví dụ 192.168.1. Bấm mũi tên để chọn mạng máy này đang nối." />
                                 <Button Content="Quét mạng" Style="{StaticResource PrimaryButton}" Command="{Binding ScanLanCommand}" Margin="0,0,12,0"
                                         ToolTip="Quét 254 địa chỉ để tìm máy đang share (cổng 445) và máy in mạng (cổng 9100)." />
                                 <TextBlock Text="{Binding LanScanProgressText}" VerticalAlignment="Center" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" />
@@ -156,13 +156,13 @@
                                     </StackPanel>
                                     <StackPanel Grid.Column="1" Margin="0,0,10,0">
                                         <TextBlock Text="Địa chỉ IP" Style="{StaticResource FieldLabel}" />
-                                        <TextBox Text="{Binding TcpIpAddress, UpdateSourceTrigger=PropertyChanged}"
-                                                 ToolTip="Địa chỉ IP của máy in, ví dụ 192.168.1.200." />
+                                        <c:SharePathBox DataContext="{Binding TcpIpPicker}"
+                                                        Description="Địa chỉ IP của máy in. Bấm để chọn máy in tìm thấy trong mạng, hoặc tự nhập, ví dụ 192.168.1.200." />
                                     </StackPanel>
                                     <StackPanel Grid.Column="2" Margin="0,0,10,0">
                                         <TextBlock Text="Cổng" Style="{StaticResource FieldLabel}" />
-                                        <TextBox Text="{Binding TcpPortNumber, UpdateSourceTrigger=PropertyChanged}"
-                                                 ToolTip="Cổng in của máy in. Hầu hết máy in dùng 9100." />
+                                        <ComboBox IsEditable="True" IsTextSearchEnabled="False" ItemsSource="{Binding PrinterPorts}" Text="{Binding TcpPortNumber, UpdateSourceTrigger=PropertyChanged}"
+                                                 ToolTip="Cổng in của máy in. Hầu hết máy in dùng 9100. 9101 và 9102 dành cho hộp in có nhiều cổng." />
                                     </StackPanel>
                                 </Grid>
                                 <WrapPanel Margin="0,10,0,0">
@@ -180,9 +180,8 @@
                     <StackPanel Margin="0,14,10,10">
                         <DockPanel Margin="0,0,0,12">
                             <TextBlock Text="Máy in share cần dùng:" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,10,0" />
-                            <ComboBox IsEditable="True" IsTextSearchEnabled="True" ItemsSource="{Binding AvailablePrinterPaths}"
-                                      Text="{Binding TargetUncPath, UpdateSourceTrigger=PropertyChanged}"
-                                      ToolTip="Chọn máy in từ danh sách hoặc nhập dạng \\TenMayHost\TenMayIn." />
+                            <c:SharePathBox DataContext="{Binding CheckPathPicker}"
+                                            Description="Bấm để chọn máy trong mạng rồi chọn máy in, hoặc nhập dạng \\TenMayHost\TenMayIn." />
                         </DockPanel>
                         <DockPanel Margin="0,0,0,6">
                             <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="12,0,0,0">
@@ -274,12 +273,12 @@
                             </Grid.ColumnDefinitions>
                             <StackPanel Grid.Column="0" Margin="0,0,10,0">
                                 <TextBlock Text="Máy Host (tên hoặc IP)" Style="{StaticResource FieldLabel}" />
-                                <TextBox Text="{Binding CredHost, UpdateSourceTrigger=PropertyChanged}"
-                                         ToolTip="Tên hoặc địa chỉ IP của máy đang share máy in." />
+                                <c:SharePathBox DataContext="{Binding CredHostPicker}"
+                                                Description="Tên hoặc địa chỉ IP của máy đang share máy in. Bấm để chọn máy trong mạng." />
                             </StackPanel>
                             <StackPanel Grid.Column="1" Margin="0,0,10,0">
                                 <TextBlock Text="Tài khoản" Style="{StaticResource FieldLabel}" />
-                                <TextBox Text="{Binding CredUser, UpdateSourceTrigger=PropertyChanged}"
+                                <ComboBox IsEditable="True" IsTextSearchEnabled="False" ItemsSource="{Binding CredUsers}" Text="{Binding CredUser, UpdateSourceTrigger=PropertyChanged}"
                                          ToolTip="Mặc định là guest, không cần mật khẩu. Nếu Host có tài khoản share thì nhập dạng TENMAYHOST\mayin." />
                             </StackPanel>
                             <StackPanel Grid.Column="2" Margin="0,0,10,0">
@@ -323,11 +322,11 @@
                         <ItemsControl ItemsSource="{Binding RelocationItems}" Focusable="False">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <c:InfoRow State="{Binding Status, Converter={StaticResource StatusToLabelConverter}}" StateBrush="{Binding Status, Converter={StaticResource StatusToBrushConverter}}"
-                                               Title="{Binding PrinterName}" Detail="{Binding Message}" Note="{Binding OldAddress, StringFormat='Đang trỏ tới {0}'}">
+                                    <c:InfoRow State="{Binding Item.Status, Converter={StaticResource StatusToLabelConverter}}" StateBrush="{Binding Item.Status, Converter={StaticResource StatusToBrushConverter}}"
+                                               Title="{Binding Item.PrinterName}" Detail="{Binding Item.Message}" Note="{Binding Item.OldAddress, StringFormat='Đang trỏ tới {0}'}">
                                         <StackPanel Orientation="Horizontal">
-                                            <TextBox Text="{Binding NewAddress, UpdateSourceTrigger=PropertyChanged}" Width="150" Margin="0,0,8,0"
-                                                     ToolTip="Tên máy hoặc IP mới. App tự điền nếu tìm được, bạn có thể sửa lại." />
+                                            <c:SharePathBox DataContext="{Binding Address}" Width="190" Margin="0,0,8,0"
+                                                            Description="Tên máy hoặc IP mới. App tự điền nếu tìm được. Bấm để chọn trong mạng, hoặc tự nhập." />
                                             <Button Content="Trỏ sang đây" Style="{StaticResource SecondaryButton}" Command="{Binding DataContext.RepointPrinterCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"
                                                     ToolTip="Trỏ máy in này sang địa chỉ bên trái. App thử địa chỉ mới trước, chỉ bỏ kết nối cũ khi kết nối mới chạy được." />
                                         </StackPanel>

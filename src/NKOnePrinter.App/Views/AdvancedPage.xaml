@@ -84,8 +84,8 @@
                             </Grid.ColumnDefinitions>
                             <StackPanel Grid.Column="0" Margin="0,0,10,0">
                                 <TextBlock Text="Máy Host" Style="{StaticResource FieldLabel}" />
-                                <TextBox Text="{Binding P2PTargetHost, UpdateSourceTrigger=PropertyChanged}"
-                                         ToolTip="Tên hoặc địa chỉ IP của máy Host đang mở cổng." />
+                                <c:SharePathBox DataContext="{Binding P2PHostPicker}"
+                                                Description="Tên hoặc địa chỉ IP của máy Host đang mở cổng. Bấm để chọn máy trong mạng." />
                             </StackPanel>
                             <StackPanel Grid.Column="1" Margin="0,0,10,0">
                                 <TextBlock Text="Mã PIN" Style="{StaticResource FieldLabel}" />
@@ -138,6 +138,8 @@
                         <TextBlock Text="Danh sách nằm trong file printers.json, có thể để trên thư mục share chung." Style="{StaticResource PageHint}" />
                         <DockPanel Margin="0,0,0,8">
                             <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
+                                <Button Content="Chọn file..." Style="{StaticResource SecondaryButton}" Command="{Binding BrowseProfilesCommand}" Margin="8,0,0,0"
+                                        ToolTip="Chọn file printers.json trên máy này hoặc trên thư mục share, rồi đọc luôn." />
                                 <Button Content="Đọc file" Style="{StaticResource SecondaryButton}" Command="{Binding LoadProfilesCommand}" Margin="8,0,8,0"
                                         ToolTip="Đọc danh sách máy in từ file ở đường dẫn bên trái." />
                                 <Button Content="Tạo file mẫu" Style="{StaticResource SecondaryButton}" Command="{Binding CreateSampleProfilesCommand}"
@@ -203,10 +205,10 @@
                         <ItemsControl ItemsSource="{Binding WsdPrinters}" Focusable="False">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <c:InfoRow State="WSD" Title="{Binding PrinterName}" Detail="{Binding StatusText}" Note="{Binding CurrentPort}">
+                                    <c:InfoRow State="WSD" Title="{Binding Item.PrinterName}" Detail="{Binding Item.StatusText}" Note="{Binding Item.CurrentPort}">
                                         <StackPanel Orientation="Horizontal">
-                                            <TextBox Text="{Binding ResolvedIp, UpdateSourceTrigger=PropertyChanged}" Width="130" Margin="0,0,8,0"
-                                                     ToolTip="Địa chỉ IP của máy in. App tự điền nếu tìm được." />
+                                            <c:SharePathBox DataContext="{Binding Address}" Width="190" Margin="0,0,8,0"
+                                                            Description="Địa chỉ IP của máy in. App tự điền nếu tìm được. Bấm để chọn máy in trong mạng, hoặc tự nhập." />
                                             <Button Content="Chuyển sang TCP/IP" Style="{StaticResource SecondaryButton}" Command="{Binding DataContext.MigrateWsdToTcpIpCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"
                                                     ToolTip="Chuyển máy in này từ cổng WSD sang cổng TCP/IP 9100 với địa chỉ IP bên trái." />
                                         </StackPanel>

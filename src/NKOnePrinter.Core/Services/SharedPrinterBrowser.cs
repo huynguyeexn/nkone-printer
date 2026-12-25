@@ -13,8 +13,11 @@ namespace NKOnePrinter.Core.Services
     /// <summary>Finds computers that share something, and the printers one of them shares. Only reads.</summary>
     public class SharedPrinterBrowser
     {
-        /// <summary>Reports every other computer of the subnet that answers on the file and printer sharing port.</summary>
-        public async Task FindHostsAsync(string subnetPrefix, IProgress<LanHost> found)
+        public const int SharingPort = 445;
+        public const int RawPrintPort = 9100;
+
+        /// <summary>Reports every other device of the subnet that answers on a port: computers that share, or printers with an address of their own.</summary>
+        public async Task FindHostsAsync(string subnetPrefix, int port, IProgress<LanHost> found)
         {
             string prefix = (subnetPrefix ?? string.Empty).Trim().TrimEnd('.');
             IPAddress valid;
@@ -29,7 +32,7 @@ namespace NKOnePrinter.Core.Services
                     await gate.WaitAsync().ConfigureAwait(false);
                     try
                     {
-                        if (!await LanDiscoveryService.ProbeTcpAsync(ip, 445, 500).ConfigureAwait(false)) return;
+                        if (!await LanDiscoveryService.ProbeTcpAsync(ip, port, 500).ConfigureAwait(false)) return;
                         found.Report(new LanHost { IpAddress = ip, Name = await LanDiscoveryService.ResolveHostNameAsync(ip, 1500).ConfigureAwait(false) });
                     }
                     finally
@@ -42,7 +45,7 @@ namespace NKOnePrinter.Core.Services
 
         public async Task<SharedPrinterList> ListPrintersAsync(string host)
         {
-            if (!await LanDiscoveryService.ProbeTcpAsync(host, 445, 2000).ConfigureAwait(false))
+            if (!await LanDiscoveryService.ProbeTcpAsync(host, SharingPort, 2000).ConfigureAwait(false))
             {
                 return new SharedPrinterList { Error = "Không vào được máy " + host + " qua mạng. Kiểm tra máy đó đã bật, cùng mạng và đã bật chia sẻ." };
             }

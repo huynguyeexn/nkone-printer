@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.IO;
@@ -82,7 +83,7 @@ namespace NKOnePrinter.App.ViewModels
             PrintEvents = new ObservableCollection<EventLogEntryModel>();
             P2PComparisons = new ObservableCollection<P2PComparisonItem>();
             HostSharedPrinters = new ObservableCollection<PrinterInfoModel>();
-            WsdPrinters = new ObservableCollection<WsdPrinterItem>();
+            WsdPrinters = new ObservableCollection<AddressRow<WsdPrinterItem>>();
             DiscoveredDevices = new ObservableCollection<LanDiscoveredDevice>();
             OfficeProfiles = new ObservableCollection<PrinterProfileEntry>();
             AvailablePrinterPaths = new ObservableCollection<string>();
@@ -126,7 +127,7 @@ namespace NKOnePrinter.App.ViewModels
         public ObservableCollection<EventLogEntryModel> PrintEvents { get; private set; }
         public ObservableCollection<P2PComparisonItem> P2PComparisons { get; private set; }
         public ObservableCollection<PrinterInfoModel> HostSharedPrinters { get; private set; }
-        public ObservableCollection<WsdPrinterItem> WsdPrinters { get; private set; }
+        public ObservableCollection<AddressRow<WsdPrinterItem>> WsdPrinters { get; private set; }
         public ObservableCollection<LanDiscoveredDevice> DiscoveredDevices { get; private set; }
         public ObservableCollection<PrinterProfileEntry> OfficeProfiles { get; private set; }
         public ObservableCollection<string> AvailablePrinterPaths { get; private set; }
@@ -189,12 +190,27 @@ namespace NKOnePrinter.App.ViewModels
         public string ErrorFixText { get { return CanFixError ? ErrorResult.FixText : string.Empty; } }
         public bool IsErrorFixRisky { get { return CanFixError && FixPresetCatalog.Get(ErrorResult.RecommendedPreset).WeakensSecurity; } }
         public bool IsErrorFixSafe { get { return CanFixError && !IsErrorFixRisky; } }
+        public IReadOnlyList<ErrorCodeInfo> KnownErrors { get { return ErrorCodeCatalog.All; } }
+        private ErrorCodeInfo _chosenError;
+        /// <summary>The code picked from the list. Picking one looks it up right away.</summary>
+        public ErrorCodeInfo ChosenError
+        {
+            get { return _chosenError; }
+            set
+            {
+                _chosenError = value;
+                OnPropertyChanged();
+                if (value == null) return;
+                ErrorSearchQuery = value.HexCode;
+                SearchErrorCode();
+            }
+        }
+
         private string _errorSearchText;
         public string ErrorSearchText { get { return _errorSearchText; } set { _errorSearchText = value; OnPropertyChanged(); } }
 
         // Credentials
-        private string _credHost;
-        public string CredHost { get { return _credHost; } set { _credHost = value; OnPropertyChanged(); } }
+        public string CredHost { get { return CredHostPicker.Text; } set { CredHostPicker.Text = value; } }
         private string _credUser;
         public string CredUser { get { return _credUser; } set { _credUser = value; OnPropertyChanged(); } }
         private string _credPassword;
@@ -230,8 +246,7 @@ namespace NKOnePrinter.App.ViewModels
         public string LocalPortPrinterName { get { return _localPortPrinterName; } set { _localPortPrinterName = value; OnPropertyChanged(); } }
         private string _tcpPrinterName;
         public string TcpPrinterName { get { return _tcpPrinterName; } set { _tcpPrinterName = value; OnPropertyChanged(); } }
-        private string _tcpIpAddress;
-        public string TcpIpAddress { get { return _tcpIpAddress; } set { _tcpIpAddress = value; OnPropertyChanged(); OnPropertyChanged("TcpNames"); } }
+        public string TcpIpAddress { get { return TcpIpPicker.Text; } set { TcpIpPicker.Text = value; } }
         private int _tcpPortNumber;
         public int TcpPortNumber { get { return _tcpPortNumber; } set { _tcpPortNumber = value; OnPropertyChanged(); } }
         private DriverInfoModel _selectedDriverForAdd;
@@ -260,8 +275,7 @@ namespace NKOnePrinter.App.ViewModels
         public string HostPinDisplay { get { return _hostPinDisplay; } set { _hostPinDisplay = value; OnPropertyChanged(); } }
         private bool _isHostListenerRunning;
         public bool IsHostListenerRunning { get { return _isHostListenerRunning; } set { _isHostListenerRunning = value; OnPropertyChanged(); } }
-        private string _p2pTargetHost;
-        public string P2PTargetHost { get { return _p2pTargetHost; } set { _p2pTargetHost = value; OnPropertyChanged(); } }
+        public string P2PTargetHost { get { return P2PHostPicker.Text; } set { P2PHostPicker.Text = value; } }
         private string _p2pTargetPin;
         public string P2PTargetPin { get { return _p2pTargetPin; } set { _p2pTargetPin = value; OnPropertyChanged(); } }
 
@@ -311,6 +325,7 @@ namespace NKOnePrinter.App.ViewModels
         public ICommand RefreshDriversCommand { get; private set; }
         public ICommand BrowseInfCommand { get; private set; }
         public ICommand ScanCatalogCommand { get; private set; }
+        public ICommand BrowseCatalogCommand { get; private set; }
         public ICommand InstallDriverCommand { get; private set; }
         public ICommand ForceRemoveDriverCommand { get; private set; }
 
@@ -334,6 +349,7 @@ namespace NKOnePrinter.App.ViewModels
         public ICommand ScanLanCommand { get; private set; }
         public ICommand UseDiscoveredDeviceCommand { get; private set; }
         public ICommand LoadProfilesCommand { get; private set; }
+        public ICommand BrowseProfilesCommand { get; private set; }
         public ICommand CreateSampleProfilesCommand { get; private set; }
         public ICommand InstallSelectedProfilesCommand { get; private set; }
         public ICommand ClearLogsCommand { get; private set; }
@@ -429,6 +445,7 @@ namespace NKOnePrinter.App.ViewModels
             RefreshDriversCommand = new RelayCommand(RefreshDrivers);
             BrowseInfCommand = new RelayCommand(BrowseInfFile);
             ScanCatalogCommand = new RelayCommand(RefreshDriverCatalog);
+            BrowseCatalogCommand = new RelayCommand(BrowseDriverCatalog);
             InstallDriverCommand = new RelayCommand(async () => await InstallSelectedDriverAsync());
             ForceRemoveDriverCommand = new RelayCommand(async driver => await ForceRemoveDriverAsync((DriverInfoModel)driver));
 
@@ -450,8 +467,8 @@ namespace NKOnePrinter.App.ViewModels
             RefreshWsdPrintersCommand = new RelayCommand(RefreshWsdPrinters);
             MigrateWsdToTcpIpCommand = new RelayCommand(param =>
             {
-                var printer = (WsdPrinterItem)param;
-                NotifyResult(_wsdService.MigrateWsdPrinterToTcpIp(printer.PrinterName, printer.ResolvedIp, 9100));
+                var row = (AddressRow<WsdPrinterItem>)param;
+                NotifyResult(_wsdService.MigrateWsdPrinterToTcpIp(row.Item.PrinterName, row.Address.Text.Trim(), 9100));
                 RefreshWsdPrinters();
             });
 
@@ -484,6 +501,7 @@ namespace NKOnePrinter.App.ViewModels
             ScanLanCommand = new RelayCommand(async () => await ScanLanAsync());
             UseDiscoveredDeviceCommand = new RelayCommand(device => UseDiscoveredDevice((LanDiscoveredDevice)device));
             LoadProfilesCommand = new RelayCommand(LoadOfficeProfiles);
+            BrowseProfilesCommand = new RelayCommand(BrowseProfiles);
             CreateSampleProfilesCommand = new RelayCommand(() =>
             {
                 if (_profileService.HasProfiles(ProfileFilePath) &&
@@ -722,6 +740,8 @@ namespace NKOnePrinter.App.ViewModels
         {
             Credentials.Clear();
             foreach (var c in _credentialService.ListCredentials()) Credentials.Add(c);
+            OnPropertyChanged("CredUsers");
+            OnPropertyChanged("ConnectUsers");
         }
 
         private void RefreshDrivers()
@@ -742,6 +762,24 @@ namespace NKOnePrinter.App.ViewModels
         {
             DriverCatalog.Clear();
             foreach (var entry in _driverService.ScanDriverCatalog(CustomDriverCatalogPath)) DriverCatalog.Add(entry);
+        }
+
+        private void BrowseDriverCatalog()
+        {
+            using (var dlg = new System.Windows.Forms.FolderBrowserDialog { Description = "Chọn thư mục chứa driver máy in", SelectedPath = CustomDriverCatalogPath, ShowNewFolderButton = false })
+            {
+                if (dlg.ShowDialog() != System.Windows.Forms.DialogResult.OK) return;
+                CustomDriverCatalogPath = dlg.SelectedPath;
+            }
+            RefreshDriverCatalog();
+        }
+
+        private void BrowseProfiles()
+        {
+            var dlg = new OpenFileDialog { Title = "Chọn danh sách máy in của công ty", Filter = "Danh sách máy in (*.json)|*.json" };
+            if (dlg.ShowDialog() != true) return;
+            ProfileFilePath = dlg.FileName;
+            LoadOfficeProfiles();
         }
 
         private void BrowseInfFile()
@@ -820,7 +858,7 @@ namespace NKOnePrinter.App.ViewModels
         private void RefreshWsdPrinters()
         {
             WsdPrinters.Clear();
-            foreach (var w in _wsdService.DetectWsdPrinters()) WsdPrinters.Add(w);
+            foreach (var w in _wsdService.DetectWsdPrinters()) WsdPrinters.Add(new AddressRow<WsdPrinterItem>(w, NewPicker(PickerKind.NetworkPrinter, w.ResolvedIp)));
         }
 
         private void StartSpoolerMonitorTimer()

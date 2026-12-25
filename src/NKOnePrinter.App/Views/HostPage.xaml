@@ -265,8 +265,8 @@
                             </Grid.ColumnDefinitions>
                             <StackPanel Grid.Column="0" Margin="0,0,10,0">
                                 <TextBlock Text="Tài khoản share máy khác sẽ dùng" Style="{StaticResource FieldLabel}" />
-                                <TextBox Text="{Binding ExportShareUser, UpdateSourceTrigger=PropertyChanged}"
-                                         ToolTip="Tên tài khoản máy khác dùng để vào máy này. Mặc định là guest, không cần mật khẩu. Đổi thành tài khoản share nếu đã tạo. Mật khẩu không được ghi vào file." />
+                                <ComboBox IsEditable="True" IsTextSearchEnabled="False" ItemsSource="{Binding ExportUsers}" Text="{Binding ExportShareUser, UpdateSourceTrigger=PropertyChanged}"
+                                         ToolTip="Tên tài khoản máy khác dùng để vào máy này. Mặc định là guest, không cần mật khẩu. Bấm mũi tên để chọn tài khoản share đã tạo. Mật khẩu không được ghi vào file." />
                             </StackPanel>
                             <CheckBox Grid.Column="1" Content="Kèm driver" IsChecked="{Binding ExportDrivers}" VerticalAlignment="Bottom" Margin="0,0,0,8"
                                       ToolTip="Chép driver của các máy in đã tick vào thư mục, để máy khác không cần tải driver. Chỉ có tác dụng với nút Xuất kèm app." />

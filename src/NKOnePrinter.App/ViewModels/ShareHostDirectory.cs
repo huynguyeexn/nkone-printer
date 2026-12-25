@@ -7,19 +7,21 @@ using NKOnePrinter.Core.Services;
 
 namespace NKOnePrinter.App.ViewModels
 {
-    /// <summary>The computers of the network and their shared printers, kept for every box that asks for one. Used on the UI thread only.</summary>
+    /// <summary>The computers of the network and their shared printers, or the printers with an address of their own, kept for every box that asks for one. Used on the UI thread only.</summary>
     public class ShareHostDirectory
     {
         private readonly SharedPrinterBrowser _browser;
+        private readonly int _port;
         private readonly Func<string> _subnet;
         private readonly Func<IEnumerable<LanHost>> _known;
         private readonly List<LanHost> _hosts = new List<LanHost>();
         private readonly Dictionary<string, SharedPrinterList> _printers = new Dictionary<string, SharedPrinterList>(StringComparer.OrdinalIgnoreCase);
         private bool _scanned;
 
-        public ShareHostDirectory(SharedPrinterBrowser browser, Func<string> subnet, Func<IEnumerable<LanHost>> known)
+        public ShareHostDirectory(SharedPrinterBrowser browser, int port, Func<string> subnet, Func<IEnumerable<LanHost>> known)
         {
             _browser = browser;
+            _port = port;
             _subnet = subnet;
             _known = known;
         }
@@ -49,7 +51,7 @@ namespace NKOnePrinter.App.ViewModels
             {
                 string subnet = _subnet();
                 var found = new Progress<LanHost>(host => { SharePathQuery.Merge(_hosts, host); RaiseChanged(); });
-                await Task.Run(() => _browser.FindHostsAsync(subnet, found));
+                await Task.Run(() => _browser.FindHostsAsync(subnet, _port, found));
             }
             catch (Exception ex)
             {

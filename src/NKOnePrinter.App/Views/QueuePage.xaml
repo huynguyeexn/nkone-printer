@@ -59,6 +59,8 @@
                             <TextBlock Text="Thư mục kho:" Width="110" FontWeight="SemiBold" VerticalAlignment="Center" />
                             <Button Content="Quét kho" Style="{StaticResource SecondaryButton}" Command="{Binding ScanCatalogCommand}" DockPanel.Dock="Right" Width="110" Margin="8,0,0,0"
                                     ToolTip="Tìm các file driver .inf trong thư mục drivers cạnh app và trong đường dẫn đã nhập." />
+                            <Button Content="Chọn thư mục..." Style="{StaticResource SecondaryButton}" Command="{Binding BrowseCatalogCommand}" DockPanel.Dock="Right" Margin="8,0,0,0"
+                                    ToolTip="Chọn thư mục chứa driver trên máy này hoặc trong mạng, rồi quét luôn." />
                             <TextBox Text="{Binding CustomDriverCatalogPath, UpdateSourceTrigger=PropertyChanged}"
                                      ToolTip="Có thể là thư mục share như \\server\drivers. Để trống thì app dùng thư mục drivers cạnh app." />
                         </DockPanel>

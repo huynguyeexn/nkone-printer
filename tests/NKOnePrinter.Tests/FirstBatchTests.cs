@@ -153,6 +153,27 @@ namespace NKOnePrinter.Tests
         }
 
         #region Sharing printers
+        [Fact]
+        public void SavedUsers_BelongToTheHost()
+        {
+            Func<string, string, string, CredentialInfo> saved = (target, user, type) => new CredentialInfo { TargetName = target, UserName = user, CredentialType = type };
+            var all = new[]
+            {
+                saved("KETOAN", @"KETOAN\mayin", CredentialService.DomainType),
+                saved("Domain:target=ketoan", @"ketoan\MAYIN", CredentialService.DomainType),
+                saved("KHO", "kho", CredentialService.DomainType),
+                saved("git:https://github.com", "someone", "Generic")
+            };
+            Assert.Equal(new[] { @"KETOAN\mayin" }, CredentialService.UsersFor(all, @"\\KETOAN"));
+            Assert.Equal(new[] { @"KETOAN\mayin", "kho" }, CredentialService.UsersFor(all, null));
+        }
+
+        [Fact]
+        public void KnownErrors_FindThemselves()
+        {
+            Assert.All(ErrorCodeCatalog.All, e => Assert.Same(e, ErrorCodeCatalog.Search(e.HexCode)));
+        }
+
         [Theory]
         [InlineData("guest", true)]
         [InlineData(" Guest ", true)]

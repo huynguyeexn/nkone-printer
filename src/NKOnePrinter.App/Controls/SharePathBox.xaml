@@ -7,7 +7,7 @@
                  ToolTip="{Binding Description, RelativeSource={RelativeSource AncestorType=UserControl}}"
                  PreviewMouseLeftButtonDown="PathBox_PreviewMouseLeftButtonDown" TextChanged="PathBox_TextChanged"
                  PreviewKeyDown="PathBox_PreviewKeyDown" LostKeyboardFocus="PathBox_LostKeyboardFocus" />
-        <Button Focusable="False" HorizontalAlignment="Right" Width="30" Cursor="Hand" Click="Arrow_Click" ToolTip="Mở danh sách máy trong mạng.">
+        <Button Focusable="False" HorizontalAlignment="Right" Width="30" Cursor="Hand" Click="Arrow_Click" ToolTip="Mở danh sách để chọn.">
             <Button.Template>
                 <ControlTemplate TargetType="Button">
                     <Border Background="Transparent">
@@ -23,7 +23,7 @@
                     <DockPanel DockPanel.Dock="Top" Margin="12,0,12,6">
                         <Button DockPanel.Dock="Right" Content="Quét lại" Style="{StaticResource SecondaryButton}" Focusable="False" Command="{Binding ScanCommand}" Margin="12,0,0,0"
                                 Visibility="{Binding IsChoosingHost, Converter={StaticResource BoolToVisibilityConverter}}"
-                                ToolTip="Tìm lại các máy đang bật chia sẻ trong mạng." />
+                                ToolTip="Tìm lại trong mạng." />
                         <Button DockPanel.Dock="Right" Content="Chọn máy khác" Style="{StaticResource SecondaryButton}" Focusable="False" Command="{Binding ChangeHostCommand}" Margin="12,0,0,0"
                                 Visibility="{Binding IsChoosingHost, Converter={StaticResource BoolToVisibilityConverter}, ConverterParameter=Invert}"
                                 ToolTip="Quay lại danh sách máy trong mạng." />
