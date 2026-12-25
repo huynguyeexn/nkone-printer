@@ -32,10 +32,12 @@ namespace NKOnePrinter.App.ViewModels
         private string _watchError;
         private HostConnectionFile _connectionFile;
         private string _connectionFilePath;
+        private int _addModeBeforeFile;
         private SymptomId _lastSymptom;
 
         /// <summary>Raised with a title and a text to show from the tray.</summary>
         public event Action<string, string> TrayAlert;
+        /// <summary>Raised when the password typed for a connection file is no longer needed.</summary>
         public event Action ConnectionFinished;
 
         private static string ExePath { get { return Assembly.GetExecutingAssembly().Location; } }
@@ -67,7 +69,6 @@ namespace NKOnePrinter.App.ViewModels
             SymptomPassed = new ObservableCollection<SymptomStep>();
             RelocationItems = new ObservableCollection<AddressRow<RelocationItem>>();
             InstalledUpdates = new ObservableCollection<InstalledUpdateItem>();
-            ConnectionFileText = "Chưa mở file kết nối nào.";
             SymptomSummary = "Chọn điều bạn đang gặp ở trên để bắt đầu.";
             UpdateSummary = "Bấm \"Kiểm tra\" để xem các bản cập nhật gần đây.";
             RefreshWatchText();
@@ -76,6 +77,7 @@ namespace NKOnePrinter.App.ViewModels
             ExportConnectionFileCommand = new RelayCommand(async () => await ExportConnectionFileAsync());
             ExportConnectionFolderCommand = new RelayCommand(async () => await ExportConnectionFolderAsync());
             BrowseConnectionFileCommand = new RelayCommand(BrowseConnectionFile);
+            CloseConnectionFileCommand = new RelayCommand(CloseConnectionFile);
             ConnectFromFileCommand = new RelayCommand(async () => await ConnectFromFileAsync());
             EnableWatchCommand = new RelayCommand(async () => await EnableWatchAsync());
             DisableWatchCommand = new RelayCommand(async () =>
@@ -176,6 +178,7 @@ namespace NKOnePrinter.App.ViewModels
         public ICommand ExportConnectionFileCommand { get; private set; }
         public ICommand ExportConnectionFolderCommand { get; private set; }
         public ICommand BrowseConnectionFileCommand { get; private set; }
+        public ICommand CloseConnectionFileCommand { get; private set; }
         public ICommand ConnectFromFileCommand { get; private set; }
 
         private void RefreshSharedPrinters()
@@ -246,6 +249,7 @@ namespace NKOnePrinter.App.ViewModels
         {
             string problem;
             var file = ConnectionFileService.Read(path, out problem);
+            if (SelectedAddMode != (int)AddMode.File) _addModeBeforeFile = SelectedAddMode;
             SelectedAddMode = (int)AddMode.File;
             Open(ClientTab.AddPrinter);
             PrintersToConnect.Clear();
@@ -271,6 +275,20 @@ namespace NKOnePrinter.App.ViewModels
             ConnectionFileText = "Host " + file.HostName + " (" + string.Join(", ", file.IpAddresses) + "), xuất lúc " + file.CreatedAt + "."
                 + (other == null ? string.Empty : " Máy in sẽ được thêm cho người dùng " + other + ".");
             StatusBanner = "Đã đọc file kết nối. Kiểm tra tên Host, nhập mật khẩu nếu tài khoản có, rồi bấm \"Kết nối\".";
+        }
+
+        /// <summary>Goes back to the way of adding a printer that was on screen before the file.</summary>
+        private void CloseConnectionFile()
+        {
+            if (IsBusy) return;
+            _connectionFile = null;
+            _connectionFilePath = null;
+            PrintersToConnect.Clear();
+            ConnectionFileText = null;
+            SelectedAddMode = _addModeBeforeFile;
+            StatusBanner = "Đã đóng file kết nối.";
+            var handler = ConnectionFinished;
+            if (handler != null) handler();
         }
 
         private async Task ConnectFromFileAsync()

@@ -10,22 +10,28 @@
             <TabItem Header="Thêm máy in">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
                     <StackPanel Margin="0,14,10,10">
-                        <UniformGrid Columns="3" Margin="0,0,-10,4">
-                            <RadioButton GroupName="AddMode" Style="{StaticResource ChoiceOption}" Content="Mở file kết nối" Tag="Host đã gửi file .nkprinter"
-                                         IsChecked="{Binding SelectedAddMode, Converter={StaticResource IntEqualsConverter}, ConverterParameter=1}"
-                                         ToolTip="Dùng file do app trên máy Host xuất. Cách nhanh nhất." />
-                            <RadioButton GroupName="AddMode" Style="{StaticResource ChoiceOption}" Content="Tìm trong mạng" Tag="Quét máy Host và máy in có IP"
-                                         IsChecked="{Binding SelectedAddMode, Converter={StaticResource IntEqualsConverter}, ConverterParameter=2}"
-                                         ToolTip="Quét mạng nội bộ để tìm máy đang share và máy in mạng." />
-                            <RadioButton GroupName="AddMode" Style="{StaticResource ChoiceOption}" Content="Nhập đường dẫn hoặc IP" Tag="Khi đã biết tên máy hoặc địa chỉ"
-                                         IsChecked="{Binding SelectedAddMode, Converter={StaticResource IntEqualsConverter}, ConverterParameter=3}"
-                                         ToolTip="Nhập đường dẫn máy in share hoặc địa chỉ IP của máy in." />
-                        </UniformGrid>
+                        <StackPanel Visibility="{Binding SelectedAddMode, Converter={StaticResource IntToVisibilityConverter}, ConverterParameter=0|2|3}">
+                            <UniformGrid Columns="2" Margin="0,0,-10,4">
+                                <RadioButton GroupName="AddMode" Style="{StaticResource ChoiceOption}" Content="Tìm trong mạng" Tag="Quét máy Host và máy in có IP"
+                                             IsChecked="{Binding SelectedAddMode, Converter={StaticResource IntEqualsConverter}, ConverterParameter=2}"
+                                             ToolTip="Quét mạng nội bộ để tìm máy đang share và máy in mạng." />
+                                <RadioButton GroupName="AddMode" Style="{StaticResource ChoiceOption}" Content="Nhập đường dẫn hoặc IP" Tag="Khi đã biết tên máy hoặc địa chỉ"
+                                             IsChecked="{Binding SelectedAddMode, Converter={StaticResource IntEqualsConverter}, ConverterParameter=3}"
+                                             ToolTip="Nhập đường dẫn máy in share hoặc địa chỉ IP của máy in." />
+                            </UniformGrid>
+                            <WrapPanel Margin="0,0,0,8">
+                                <TextBlock Text="Máy Host có gửi file kết nối (.nkprinter)?" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" Margin="0,0,10,0" />
+                                <Button Content="Mở file..." Style="{StaticResource SecondaryButton}" Command="{Binding BrowseConnectionFileCommand}"
+                                        ToolTip="Không bắt buộc. Chọn file .nkprinter do máy Host xuất để thêm máy in nhanh hơn. App chỉ đọc file, chưa kết nối gì." />
+                            </WrapPanel>
+                        </StackPanel>
                         <StackPanel Margin="0,8,0,0" Visibility="{Binding SelectedAddMode, Converter={StaticResource IntToVisibilityConverter}, ConverterParameter=1}">
                             <DockPanel Margin="0,0,0,6">
                                 <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="12,0,0,0">
-                                    <Button Content="Chọn file..." Style="{StaticResource SecondaryButton}" Command="{Binding BrowseConnectionFileCommand}"
-                                            ToolTip="Chọn file .nkprinter do máy Host xuất. App chỉ đọc file, chưa kết nối gì." />
+                                    <Button Content="Chọn file khác..." Style="{StaticResource SecondaryButton}" Command="{Binding BrowseConnectionFileCommand}"
+                                            ToolTip="Chọn file .nkprinter khác do máy Host xuất. App chỉ đọc file, chưa kết nối gì." />
+                                    <Button Content="Đóng file" Style="{StaticResource SecondaryButton}" Command="{Binding CloseConnectionFileCommand}" Margin="8,0,0,0"
+                                            ToolTip="Bỏ file đang mở và quay lại các cách thêm máy in khác. Máy in đã thêm vẫn giữ nguyên." />
                                 </StackPanel>
                                 <TextBlock Text="{Binding ConnectionFileText}" Style="{StaticResource SectionTitle}" />
                             </DockPanel>
