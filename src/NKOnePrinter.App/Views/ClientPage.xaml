@@ -128,8 +128,8 @@
                                     </Grid.ColumnDefinitions>
                                     <StackPanel Grid.Column="0" Margin="0,0,10,0">
                                         <TextBlock Text="Tên máy in sẽ hiện trên máy này" Style="{StaticResource FieldLabel}" />
-                                        <TextBox Text="{Binding LocalPortPrinterName, UpdateSourceTrigger=PropertyChanged}"
-                                                 ToolTip="Tên máy in sẽ hiện trên máy này." />
+                                        <ComboBox IsEditable="True" IsTextSearchEnabled="False" ItemsSource="{Binding LocalPortNames}" Text="{Binding LocalPortPrinterName, UpdateSourceTrigger=PropertyChanged}"
+                                                  ToolTip="Tên máy in sẽ hiện trên máy này. Bấm mũi tên để chọn tên gợi ý, hoặc tự nhập." />
                                     </StackPanel>
                                     <StackPanel Grid.Column="1" Margin="0,0,10,0">
                                         <TextBlock Text="Đường dẫn máy in share" Style="{StaticResource FieldLabel}" />
@@ -151,8 +151,8 @@
                                     </Grid.ColumnDefinitions>
                                     <StackPanel Grid.Column="0" Margin="0,0,10,0">
                                         <TextBlock Text="Tên máy in sẽ hiện trên máy này" Style="{StaticResource FieldLabel}" />
-                                        <TextBox Text="{Binding TcpPrinterName, UpdateSourceTrigger=PropertyChanged}"
-                                                 ToolTip="Tên máy in sẽ hiện trên máy này." />
+                                        <ComboBox IsEditable="True" IsTextSearchEnabled="False" ItemsSource="{Binding TcpNames}" Text="{Binding TcpPrinterName, UpdateSourceTrigger=PropertyChanged}"
+                                                  ToolTip="Tên máy in sẽ hiện trên máy này. Bấm mũi tên để chọn tên gợi ý, hoặc tự nhập." />
                                     </StackPanel>
                                     <StackPanel Grid.Column="1" Margin="0,0,10,0">
                                         <TextBlock Text="Địa chỉ IP" Style="{StaticResource FieldLabel}" />

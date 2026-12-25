@@ -113,8 +113,8 @@
                                                Title="{Binding PrinterName}" Detail="{Binding Detail}">
                                         <StackPanel>
                                             <StackPanel Orientation="Horizontal" Visibility="{Binding IsShared, Converter={StaticResource BoolToVisibilityConverter}, ConverterParameter=Invert}">
-                                                <TextBox Text="{Binding ShareName, UpdateSourceTrigger=PropertyChanged}" Width="190" Margin="0,0,8,0"
-                                                         ToolTip="Nhập tên mà máy khác sẽ thấy, ví dụ LBP2900." />
+                                                <ComboBox IsEditable="True" IsTextSearchEnabled="False" ItemsSource="{Binding SuggestedNames}" Text="{Binding ShareName, UpdateSourceTrigger=PropertyChanged}" Width="230" Margin="0,0,8,0"
+                                                          ToolTip="Tên mà máy khác sẽ thấy. Bấm mũi tên để chọn tên gợi ý, hoặc tự nhập, ví dụ LBP2900." />
                                                 <Button Content="Share" Style="{StaticResource SecondaryButton}" Command="{Binding DataContext.SharePrinterCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"
                                                         ToolTip="Cho máy khác thấy và in qua máy in này, với tên ở ô bên trái." />
                                             </StackPanel>

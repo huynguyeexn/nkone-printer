@@ -231,11 +231,11 @@ namespace NKOnePrinter.App.ViewModels
         private string _tcpPrinterName;
         public string TcpPrinterName { get { return _tcpPrinterName; } set { _tcpPrinterName = value; OnPropertyChanged(); } }
         private string _tcpIpAddress;
-        public string TcpIpAddress { get { return _tcpIpAddress; } set { _tcpIpAddress = value; OnPropertyChanged(); } }
+        public string TcpIpAddress { get { return _tcpIpAddress; } set { _tcpIpAddress = value; OnPropertyChanged(); OnPropertyChanged("TcpNames"); } }
         private int _tcpPortNumber;
         public int TcpPortNumber { get { return _tcpPortNumber; } set { _tcpPortNumber = value; OnPropertyChanged(); } }
         private DriverInfoModel _selectedDriverForAdd;
-        public DriverInfoModel SelectedDriverForAdd { get { return _selectedDriverForAdd; } set { _selectedDriverForAdd = value; OnPropertyChanged(); } }
+        public DriverInfoModel SelectedDriverForAdd { get { return _selectedDriverForAdd; } set { _selectedDriverForAdd = value; OnPropertyChanged(); OnPropertyChanged("LocalPortNames"); OnPropertyChanged("TcpNames"); } }
 
         // Spooler & System Health & CAPT
         private string _spoolerSummary;

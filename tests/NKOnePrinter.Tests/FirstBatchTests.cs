@@ -164,6 +164,23 @@ namespace NKOnePrinter.Tests
         }
 
         [Theory]
+        [InlineData("Canon LBP2900", "Canon LBP2900", "LBP2900|Canon-LBP2900")]
+        [InlineData("Máy in Kế toán (Đen trắng)", "Brother HL-L2366DW", "HL-L2366DW|May-in-Ke-toan-Den-trang|Brother-HL-L2366DW")]
+        [InlineData("佳能", "", "")]
+        public void ShareNames_AreShortAndPlain(string printer, string driver, string expected)
+        {
+            var names = PrinterSharingService.SuggestShareNames(printer, driver, new string[0]);
+            Assert.Equal(expected, string.Join("|", names));
+            Assert.All(names, n => Assert.Null(PrinterSharingService.ValidateShareName(n, new string[0])));
+        }
+
+        [Fact]
+        public void ShareNames_AvoidNamesInUse()
+        {
+            Assert.Equal("LBP2900-2", PrinterSharingService.SuggestShareNames("Canon LBP2900", null, new[] { "lbp2900" })[0]);
+        }
+
+        [Theory]
         [InlineData("", false)]
         [InlineData("HP/1", false)]
         [InlineData("print$", false)]
