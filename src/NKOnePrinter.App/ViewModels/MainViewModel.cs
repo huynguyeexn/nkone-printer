@@ -182,7 +182,7 @@ namespace NKOnePrinter.App.ViewModels
         public string ErrorSearchQuery { get { return _errorSearchQuery; } set { _errorSearchQuery = value; OnPropertyChanged(); } }
 
         private string _targetUncPath;
-        public string TargetUncPath { get { return _targetUncPath; } set { _targetUncPath = value; OnPropertyChanged(); SyncTracePath(); } }
+        public string TargetUncPath { get { return _targetUncPath; } set { _targetUncPath = value; OnPropertyChanged(); OnPropertyChanged("PrinterPlaceText"); SyncTracePath(); } }
 
         private ErrorCodeInfo _errorResult;
         public ErrorCodeInfo ErrorResult { get { return _errorResult; } set { _errorResult = value; OnPropertyChanged(); OnPropertyChanged("CanFixError"); OnPropertyChanged("ErrorFixText"); OnPropertyChanged("IsErrorFixRisky"); OnPropertyChanged("IsErrorFixSafe"); } }
@@ -617,7 +617,8 @@ namespace NKOnePrinter.App.ViewModels
             AvailablePrinterPaths.Clear();
 
             // 1. Installed local & network shared printers on this PC
-            foreach (var p in _spoolerService.ListLocalAndConnectedPrinters())
+            _installedPrinters = _spoolerService.ListLocalAndConnectedPrinters();
+            foreach (var p in _installedPrinters)
             {
                 addIfNew(p.Name);
                 if (!string.IsNullOrWhiteSpace(p.PortName) && p.PortName.StartsWith(@"\\"))

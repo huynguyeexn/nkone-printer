@@ -10,7 +10,7 @@ namespace NKOnePrinter.Tests
 {
     public class ShareConditionTests
     {
-        private class FakePc : IShareProbe
+        internal class FakePc : IShareProbe
         {
             public HashSet<string> Stopped = new HashSet<string>();
             public Dictionary<string, int> Registry = new Dictionary<string, int>();
@@ -63,6 +63,7 @@ namespace NKOnePrinter.Tests
             public PrinterAddress GetAddress(PrinterInfoModel printer) { return null; }
             public int CountDuplicateSidEvents() { return 0; }
             public string GetDefaultPrinter() { return null; }
+            public bool IsThisComputer(string host) { return false; }
             public List<string> ListDrivers() { return new List<string>(); }
             public SpoolDisk GetSpoolDisk() { return null; }
             public List<SpoolerCrash> ListSpoolerCrashes() { return new List<SpoolerCrash>(); }
@@ -210,7 +211,7 @@ namespace NKOnePrinter.Tests
             var pc = new FakePc();
             pc.Printers[0].EveryoneCanPrint = false;
             Assert.Contains(Host(pc), c => c.Fix == ShareFix.OpenPrinterShares && c.Status == CheckStatus.Warning && !c.CanFixInBulk);
-            pc.Printers[0].ShareAccountCanPrint = true;
+            pc.Printers[0].AllowedAccounts.Add("in");
             Assert.DoesNotContain(Host(pc), c => c.Fix == ShareFix.OpenPrinterShares);
         }
 
@@ -236,7 +237,7 @@ namespace NKOnePrinter.Tests
             }
             foreach (SymptomFix fix in Enum.GetValues(typeof(SymptomFix)))
             {
-                var step = new SymptomStep { Fix = fix, Preset = FixPresetId.Fix0x0000070d };
+                var step = new SymptomStep { Fix = fix, Preset = FixPresetId.Fix0x0000070d, Condition = new ShareCondition { Fix = ShareFix.OpenFirewall } };
                 Assert.Equal(step.CanFix, step.FixText.Length > 0);
             }
             foreach (FixPresetId preset in Enum.GetValues(typeof(FixPresetId)))

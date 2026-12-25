@@ -27,6 +27,8 @@ namespace NKOnePrinter.Core.Services
         PrinterAddress GetAddress(PrinterInfoModel printer);
         int CountDuplicateSidEvents();
         string GetDefaultPrinter();
+        /// <summary>True when a host name or address is this PC.</summary>
+        bool IsThisComputer(string host);
         List<string> ListDrivers();
         /// <summary>Null when the drive cannot be read.</summary>
         SpoolDisk GetSpoolDisk();
@@ -53,6 +55,7 @@ namespace NKOnePrinter.Core.Services
         }
 
         public string GetDefaultPrinter() { return _desktopUser.GetDefaultPrinter(); }
+        public bool IsThisComputer(string host) { return PrinterLocator.IsThisComputer(host); }
         public SpoolDisk GetSpoolDisk() { return SpoolFolderService.ReadDisk(); }
         public List<SpoolerCrash> ListSpoolerCrashes() { return SpoolerCrashService.ReadRecent(); }
         public List<string> ListBrokenSpoolerDependencies() { return SpoolerCrashService.ListBrokenDependencies(); }
@@ -120,10 +123,12 @@ namespace NKOnePrinter.Core.Services
         private const long DiskLow = 1024L * 1024 * 1024;
 
         private readonly ISymptomProbe _probe;
+        private readonly ShareConditionService _conditions;
 
-        public SymptomWizardService(ISymptomProbe probe)
+        public SymptomWizardService(ISymptomProbe probe, ShareConditionService conditions)
         {
             _probe = probe;
+            _conditions = conditions;
         }
 
         public Task<List<SymptomStep>> RunAsync(SymptomId symptom, string target, Action<SymptomStep> onStep = null)
@@ -133,11 +138,8 @@ namespace NKOnePrinter.Core.Services
 
         public List<SymptomStep> Run(SymptomId symptom, string target, Action<SymptomStep> onStep = null)
         {
-            string host, share;
-            target = (target ?? string.Empty).Trim();
-            NetworkTraceService.ParseUncPrinterPath(target, out host, out share);
             var steps = new List<SymptomStep>();
-            foreach (var step in Checks(symptom, target, host, share))
+            foreach (var step in Checks(symptom, (target ?? string.Empty).Trim()))
             {
                 step.StepNumber = steps.Count + 1;
                 steps.Add(step);
@@ -147,26 +149,93 @@ namespace NKOnePrinter.Core.Services
             return steps;
         }
 
-        private IEnumerable<SymptomStep> Checks(SymptomId symptom, string target, string host, string share)
+        private IEnumerable<SymptomStep> Checks(SymptomId symptom, string target)
         {
             var crashes = CheckSpoolerCrashes();
             if (crashes != null) yield return crashes;
             yield return CheckSpooler();
+
+            // Only now, because a stopped spooler lists no printers.
+            var printers = _probe.ListPrinters();
+            var location = PrinterLocator.Locate(target, printers, _probe.IsThisComputer);
+            foreach (var step in PrinterChecks(symptom, target, location, printers))
+            {
+                step.HostPath = location.HostPath;
+                yield return step;
+            }
+        }
+
+        private IEnumerable<SymptomStep> PrinterChecks(SymptomId symptom, string target, PrinterLocation location, List<PrinterInfoModel> printers)
+        {
             if (symptom == SymptomId.NotPrinting || symptom == SymptomId.WrongOutput || symptom == SymptomId.SlowPrinting)
             {
-                foreach (var step in InstalledPrinter(symptom, target)) yield return step;
+                foreach (var step in InstalledPrinter(symptom, target, location, printers)) yield return step;
                 yield break;
             }
 
-            if (!target.StartsWith(@"\\") || host.Length == 0)
+            if (location.Place == PrinterPlace.Unknown)
             {
-                yield return Error("Máy in cần kiểm tra", "Chưa có đường dẫn máy in share.", @"Nhập đường dẫn dạng \\TenMayHost\TenMayIn ở ô phía trên.");
+                yield return Error("Máy in cần kiểm tra", target.Length == 0 ? "Chưa chọn máy in." : "Máy này không có máy in tên \"" + target + "\".",
+                    @"Chọn máy in trong danh sách ở ô phía trên. Nếu máy in ở máy khác và chưa thêm vào máy này, nhập \\TenMayHost\TenMayIn.");
                 yield break;
             }
-            yield return CheckName(host);
-            yield return CheckPorts(host);
-            var rest = symptom == SymptomId.PasswordLoop ? PasswordLoop(host, share) : PrinterNotFound(target, host, share);
+            if (location.Place == PrinterPlace.ThisComputer)
+            {
+                foreach (var step in SharedFromHere(symptom, location, printers)) yield return step;
+                yield break;
+            }
+            yield return CheckName(location.Host);
+            yield return CheckPorts(location.Host);
+            var rest = symptom == SymptomId.PasswordLoop ? PasswordLoop(location.Host, location.Share) : PrinterNotFound(location);
             foreach (var step in rest) yield return step;
+        }
+
+        /// <summary>This PC is the host, so another computer has the symptom. Checks what this PC has to offer it.</summary>
+        private IEnumerable<SymptomStep> SharedFromHere(SymptomId symptom, PrinterLocation location, List<PrinterInfoModel> printers)
+        {
+            const string title = "Máy in của máy này";
+            const string howTo = "Mở phần Share, đặt tên ngắn, không dấu rồi bấm \"Share\".";
+            var printer = location.Printer;
+            var shared = printers.Where(p => p.IsShared && !p.Name.StartsWith(@"\\")).ToList();
+            if (printer == null && !string.IsNullOrEmpty(location.Share))
+            {
+                yield return Error(title, location.Text, shared.Count > 0 ? "Máy này đang share: " + string.Join(", ", shared.Select(p => p.ShareName)) + ". Chọn lại ở ô phía trên." : howTo,
+                    shared.Count > 0 ? SymptomFix.None : SymptomFix.OpenPrinterShares);
+                yield break;
+            }
+            if (printer != null && !printer.IsShared)
+            {
+                yield return PrinterSharingService.IsVirtual(printer.PortName, printer.DriverName)
+                    ? Error(title, "\"" + printer.Name + "\" chỉ tạo file hoặc fax nên không share cho máy khác được.", "Chọn máy in khác ở ô phía trên.")
+                    : WithGuide(GuideId.SharePrinter, Error(title, "\"" + printer.Name + "\" gắn vào máy này nhưng chưa share, nên máy khác không thấy và không vào được.", howTo, SymptomFix.OpenPrinterShares));
+                yield break;
+            }
+            if (shared.Count == 0)
+            {
+                yield return WithGuide(GuideId.SharePrinter, Error(title, "Máy này chưa share máy in nào.", howTo, SymptomFix.OpenPrinterShares));
+                yield break;
+            }
+            yield return Ok(title, printer != null ? location.Text : "Đang share: " + string.Join(", ", shared.Select(p => p.ShareName)) + ".");
+
+            string name = printer == null ? null : printer.Name;
+            var conditions = symptom == SymptomId.PasswordLoop ? _conditions.CheckSignInFromOthers(name) : _conditions.CheckVisibleToOthers(name);
+            foreach (var condition in conditions.Where(c => c.Status != CheckStatus.Skipped))
+            {
+                yield return new SymptomStep
+                {
+                    Title = condition.Title,
+                    Status = condition.Status,
+                    Finding = condition.Finding,
+                    Advice = condition.Advice,
+                    Guide = condition.Guide,
+                    Condition = condition,
+                    Fix = condition.CanFix && condition.Status != CheckStatus.Ok ? SymptomFix.FixShareCondition : SymptomFix.None
+                };
+            }
+
+            string path = @"\\" + Environment.MachineName + @"\" + (printer ?? shared[0]).ShareName;
+            yield return Warning("Máy đang bị lỗi", "Từ máy này không xem được cài đặt của máy đang bị lỗi.",
+                "Mở app trên máy đó, vào \"Sửa lỗi in\", nhập " + path + " rồi chọn lại triệu chứng này.");
         }
 
         private SymptomStep CheckSpooler()
@@ -223,8 +292,9 @@ namespace NKOnePrinter.Core.Services
             return Ok(title, "Host đang bật và mở các cổng cần thiết.");
         }
 
-        private IEnumerable<SymptomStep> PrinterNotFound(string target, string host, string share)
+        private IEnumerable<SymptomStep> PrinterNotFound(PrinterLocation location)
         {
+            string host = location.Host, share = location.Share, target = location.HostPath;
             const string title = "Danh sách máy in share trên Host";
             int error;
             var shares = _probe.ListShares(host, out error);
@@ -241,7 +311,7 @@ namespace NKOnePrinter.Core.Services
             if (share.Length > 0 && !shares.Contains(share, StringComparer.OrdinalIgnoreCase))
             {
                 yield return Error(title, "Host không có máy in share tên \"" + share + "\". Đang share: " + string.Join(", ", shares) + ".",
-                    "Sửa lại tên máy in ở ô phía trên theo danh sách này rồi kiểm tra lại.");
+                    location.IsThroughPort ? "Cổng của máy in này trỏ tới tên cũ. Thêm lại máy in với tên trong danh sách này." : "Sửa lại tên máy in ở ô phía trên theo danh sách này rồi kiểm tra lại.");
                 yield break;
             }
             yield return Ok(title, "Host đang share: " + string.Join(", ", shares) + ".");
@@ -281,11 +351,16 @@ namespace NKOnePrinter.Core.Services
             yield return CheckOpen(@"\\" + host + @"\" + share);
         }
 
-        private IEnumerable<SymptomStep> InstalledPrinter(SymptomId symptom, string target)
+        private IEnumerable<SymptomStep> InstalledPrinter(SymptomId symptom, string target, PrinterLocation location, List<PrinterInfoModel> printers)
         {
             const string title = "Máy in trên máy này";
-            var printer = _probe.ListPrinters().FirstOrDefault(p =>
-                target.Equals(p.Name, StringComparison.OrdinalIgnoreCase) || target.Equals(p.PortName, StringComparison.OrdinalIgnoreCase));
+            var printer = printers.FirstOrDefault(p =>
+                target.Equals(p.Name, StringComparison.OrdinalIgnoreCase) || target.Equals(p.PortName, StringComparison.OrdinalIgnoreCase)) ?? location.Printer;
+            if (printer == null && location.Place == PrinterPlace.ThisComputer)
+            {
+                yield return Error(title, string.IsNullOrEmpty(location.Share) ? "Chưa chọn máy in cụ thể." : location.Text, "Chọn máy in khác trong danh sách ở ô phía trên.");
+                yield break;
+            }
             if (printer == null)
             {
                 yield return Error(title, "Máy in này chưa có trên máy.", target.StartsWith(@"\\")

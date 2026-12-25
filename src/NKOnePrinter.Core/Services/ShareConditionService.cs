@@ -104,16 +104,58 @@ namespace NKOnePrinter.Core.Services
             }
             yield return Met(title, "Đang share: " + string.Join(", ", printers.Select(p => p.Name)) + ".", "Tắt share máy in nào không còn dùng chung.");
 
-            var closed = printers.Where(p => p.EveryoneCanPrint == false && !p.ShareAccountCanPrint).Select(p => p.Name).ToList();
-            yield return closed.Count == 0
-                ? Met("Quyền in", printers.All(p => p.EveryoneCanPrint != false) ? "Tài khoản thường được phép in." : "Tài khoản share được phép in.", "Mặc định Windows cho Everyone quyền Print.")
-                : WithGuide(GuideId.SharePrinter, Advised("Quyền in", "Chỉ một số tài khoản được in trên: " + string.Join(", ", closed) + ".",
-                    "Vào tab \"Máy in\" ở trên, bấm \"Cho phép in\" ở máy in đó.", ShareFix.OpenPrinterShares));
+            yield return CheckPrintPermission(printers);
 
             var bidi = printers.Where(p => p.SendsBidiFile).Select(p => p.Name).ToList();
             if (bidi.Count > 0)
                 yield return Situational("Không gửi file BIDI (0x0000007e)", "Đang gửi kèm file BIDI cho máy trạm: " + string.Join(", ", bidi) + ".",
                     "Chỉ bỏ khi máy trạm báo 0x0000007e hoặc 0x0000007c lúc thêm máy in, hay gặp với driver HP. App backup Registry trước và khởi động lại dịch vụ in.", ShareFix.RemoveBidiFiles);
+        }
+
+        private static ShareCondition CheckPrintPermission(List<SharedPrinterInfo> printers)
+        {
+            const string title = "Quyền in";
+            var closed = printers.Where(p => p.EveryoneCanPrint == false && p.AllowedAccounts.Count == 0).Select(p => p.Name).ToList();
+            if (closed.Count > 0)
+                return WithGuide(GuideId.SharePrinter, Advised(title, "Chỉ một số tài khoản được in trên: " + string.Join(", ", closed) + ".",
+                    "Vào \"Máy này share máy in\", tab \"Máy in\", bấm \"Cho phép in\" ở máy in đó.", ShareFix.OpenPrinterShares));
+            var accounts = printers.SelectMany(p => p.AllowedAccounts).Distinct().ToList();
+            return Met(title, accounts.Count == 0 ? "Tài khoản thường được phép in." : "Tài khoản share được phép in: " + string.Join(", ", accounts) + ".",
+                "Mặc định Windows cho Everyone quyền Print.");
+        }
+
+        /// <summary>What other computers need from this PC to find one of its printers.</summary>
+        /// <param name="printerName">Null for every shared printer.</param>
+        public List<ShareCondition> CheckVisibleToOthers(string printerName)
+        {
+            return Run(new Func<IEnumerable<ShareCondition>>[]
+            {
+                () => One(Service("Dịch vụ chia sẻ (Server)", "LanmanServer", ShareFix.StartServer)),
+                CheckFirewall,
+                () => One(CheckClientsAccepted()),
+                () => One(CheckNetworkCategory()),
+                () => One(CheckDiscovery()),
+                () => One(CheckSleep()),
+                () => One(CheckPrintPermission(SharedPrinters(printerName)))
+            });
+        }
+
+        /// <summary>What decides whether an account of another computer is let in to print.</summary>
+        /// <param name="printerName">Null for every shared printer.</param>
+        public List<ShareCondition> CheckSignInFromOthers(string printerName)
+        {
+            return Run(new Func<IEnumerable<ShareCondition>>[]
+            {
+                () => One(Service("Dịch vụ chia sẻ (Server)", "LanmanServer", ShareFix.StartServer)),
+                () => One(CheckPasswordSharing()),
+                () => One(CheckNtlm("RestrictReceivingNTLMTraffic", "nhận")),
+                () => One(CheckPrintPermission(SharedPrinters(printerName)))
+            });
+        }
+
+        private List<SharedPrinterInfo> SharedPrinters(string printerName)
+        {
+            return _pc.ListSharedPrinters().Where(p => printerName == null || printerName.Equals(p.Name, StringComparison.OrdinalIgnoreCase)).ToList();
         }
 
         private IEnumerable<ShareCondition> CheckFirewall()

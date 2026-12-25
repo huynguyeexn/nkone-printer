@@ -36,6 +36,8 @@ namespace NKOnePrinter.App.ViewModels
                 if (value != _selectedPage && !IsBusy) StatusBanner = "Sẵn sàng";
                 _selectedPage = value;
                 OnPropertyChanged();
+                // A printer can have been shared on another page since the list was read.
+                if (value == (int)AppPage.Fix) { var ignored = RefreshPrinterPlaceAsync(); }
                 // This check only reads settings of this PC, so the page can open with its answer.
                 if (value == (int)AppPage.Host && !HostRole.IsChecked && !IsBusy) HostRole.CheckCommand.Execute(null);
             }

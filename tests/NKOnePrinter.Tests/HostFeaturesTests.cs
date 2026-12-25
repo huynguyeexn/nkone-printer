@@ -318,21 +318,27 @@ namespace NKOnePrinter.Tests
             public List<string> Broken = new List<string>();
             public int CountDuplicateSidEvents() { return 0; }
             public string GetDefaultPrinter() { return Default; }
+            public bool IsThisComputer(string host) { return PrinterLocator.IsThisComputer(host, "KETOAN", () => new[] { "192.168.1.9" }); }
             public List<string> ListDrivers() { return Drivers; }
             public SpoolDisk GetSpoolDisk() { return new SpoolDisk { Drive = "C:", FreeBytes = FreeMb * 1024 * 1024 }; }
             public List<SpoolerCrash> ListSpoolerCrashes() { return Crashes; }
             public List<string> ListBrokenSpoolerDependencies() { return Broken; }
         }
 
+        private static SymptomWizardService Wizard(FakeSymptoms probe, ShareConditionTests.FakePc pc = null)
+        {
+            return new SymptomWizardService(probe, new ShareConditionService(pc ?? new ShareConditionTests.FakePc(), probe));
+        }
+
         private static SymptomStep Last(FakeSymptoms probe, SymptomId symptom, string target = @"\\HOST\HP")
         {
-            return new SymptomWizardService(probe).Run(symptom, target).Last();
+            return Wizard(probe).Run(symptom, target).Last();
         }
 
         [Fact]
         public void Symptoms_StopAtTheFirstCause()
         {
-            var steps = new SymptomWizardService(new FakeSymptoms { Spooler = false, Port = false }).Run(SymptomId.PrinterNotFound, @"\\HOST\HP");
+            var steps = Wizard(new FakeSymptoms { Spooler = false, Port = false }).Run(SymptomId.PrinterNotFound, @"\\HOST\HP");
             Assert.Equal(SymptomFix.StartSpooler, steps.Single().Fix);
         }
 
@@ -345,6 +351,82 @@ namespace NKOnePrinter.Tests
             Assert.Equal(SymptomFix.FindMovedHost, Last(new FakeSymptoms { Port = false }, SymptomId.PrinterNotFound, @"\\192.168.1.5\HP").Fix);
             Assert.Equal(CheckStatus.Error, Last(new FakeSymptoms(), SymptomId.PrinterNotFound, "").Status);
             Assert.Equal(SymptomFix.EnterCredential, Last(new FakeSymptoms { ShareError = 5 }, SymptomId.PrinterNotFound).Fix);
+        }
+
+        private static PrinterInfoModel Printer(string name, string port, string share = null)
+        {
+            return new PrinterInfoModel { Name = name, PortName = port, DriverName = name, IsShared = share != null, ShareName = share };
+        }
+
+        [Theory]
+        [InlineData("Canon", PrinterPlace.ThisComputer, null, "Canon")]
+        [InlineData("Brother", PrinterPlace.ThisComputer, null, "Brother")]
+        [InlineData("Copied", PrinterPlace.OtherComputer, @"\\KHO\HP", "Copied")]
+        [InlineData("Loop", PrinterPlace.ThisComputer, @"\\ketoan\LBP6030", "Canon")]
+        [InlineData(@"\\KETOAN\LBP6030", PrinterPlace.ThisComputer, @"\\KETOAN\LBP6030", "Canon")]
+        [InlineData(@"\\ketoan.congty.local\Canon", PrinterPlace.ThisComputer, @"\\ketoan.congty.local\Canon", "Canon")]
+        [InlineData(@"\\192.168.1.9\LBP6030", PrinterPlace.ThisComputer, @"\\192.168.1.9\LBP6030", "Canon")]
+        [InlineData(@"\\127.0.0.1\X", PrinterPlace.ThisComputer, @"\\127.0.0.1\X", null)]
+        [InlineData(@"\\KETOAN2\LBP6030", PrinterPlace.OtherComputer, @"\\KETOAN2\LBP6030", null)]
+        [InlineData(@"\\192.168.1.90", PrinterPlace.OtherComputer, @"\\192.168.1.90", null)]
+        [InlineData("Unknown", PrinterPlace.Unknown, null, null)]
+        [InlineData("", PrinterPlace.Unknown, null, null)]
+        public void PrinterLocator_TellsThisPcFromOthers(string target, PrinterPlace place, string path, string printer)
+        {
+            var installed = new[] { Printer("Canon", "USB001", "LBP6030"), Printer("Brother", "IP_192.168.1.50"), Printer("Copied", @"\\KHO\HP"), Printer("Loop", @"\\ketoan\LBP6030") };
+            var found = PrinterLocator.Locate(target, installed, new FakeSymptoms().IsThisComputer);
+            Assert.Equal(place, found.Place);
+            Assert.Equal(path, found.HostPath);
+            Assert.Equal(printer, found.Printer == null ? null : found.Printer.Name);
+        }
+
+        [Theory]
+        [InlineData(SymptomId.PrinterNotFound)]
+        [InlineData(SymptomId.PasswordLoop)]
+        public void Symptoms_PrinterOfThisPc_IsCheckedAsTheHost(SymptomId symptom)
+        {
+            // Nothing on the network may be asked: this PC would only answer itself.
+            var probe = new FakeSymptoms { Port = false, Login = 1326, ShareError = 5, Printers = { Printer("Canon", "USB001") } };
+            Assert.Equal(SymptomFix.OpenPrinterShares, Last(probe, symptom, "Canon").Fix);
+
+            probe.Printers[0] = Printer("Canon", "USB001", "LBP6030");
+            var pc = new ShareConditionTests.FakePc { Printers = new List<SharedPrinterInfo> { new SharedPrinterInfo { Name = "Canon", EveryoneCanPrint = true } } };
+            var steps = Wizard(probe, pc).Run(symptom, "Canon");
+            Assert.DoesNotContain(steps, s => s.Status == CheckStatus.Error);
+            Assert.Contains(Environment.MachineName + @"\LBP6030", steps.Last().Advice);
+
+            pc.Printers[0].EveryoneCanPrint = false;
+            Assert.Contains(Wizard(probe, pc).Run(symptom, "Canon"), s => s.Title == "Quyền in" && s.Fix == SymptomFix.FixShareCondition);
+            pc.Printers[0].AllowedAccounts.Add("in");
+            Assert.Contains(Wizard(probe, pc).Run(symptom, "Canon"), s => s.Title == "Quyền in" && s.Status == CheckStatus.Ok && s.Finding.Contains("in."));
+
+            pc.Stopped.Add("LanmanServer");
+            var stopped = Wizard(probe, pc).Run(symptom, @"\\KETOAN\LBP6030").Last();
+            Assert.Equal(ShareFix.StartServer, stopped.Condition.Fix);
+            Assert.Equal("Bật dịch vụ", stopped.FixText);
+        }
+
+        [Fact]
+        public void Symptoms_PrinterOfThisPc_FirewallAndMissingShare()
+        {
+            var probe = new FakeSymptoms { Printers = { Printer("Canon", "USB001", "LBP6030"), Printer("Microsoft Print to PDF", "PORTPROMPT:") } };
+            var blocked = new ShareConditionTests.FakePc { Rules = new List<FirewallRuleInfo>() };
+            Assert.Equal(ShareFix.OpenFirewall, Wizard(probe, blocked).Run(SymptomId.PrinterNotFound, "Canon").Last().Condition.Fix);
+            Assert.Contains("LBP6030", Last(probe, SymptomId.PrinterNotFound, @"\\KETOAN\Cannon").Advice);
+            Assert.Equal(SymptomFix.None, Last(probe, SymptomId.PrinterNotFound, "Microsoft Print to PDF").Fix);
+            // Adding a printer of this PC to this PC makes no sense.
+            Assert.Equal(SymptomFix.PrintTestPage, Last(probe, SymptomId.NotPrinting, @"\\KETOAN\LBP6030").Fix);
+            Assert.Equal(SymptomFix.None, Last(probe, SymptomId.NotPrinting, @"\\KETOAN\Cannon").Fix);
+        }
+
+        [Fact]
+        public void Symptoms_PrinterThroughLocalPort_ChecksTheHostBehindIt()
+        {
+            var probe = new FakeSymptoms { Login = 1326, Printers = { Printer("Canon", @"\\KHO\HP") } };
+            Assert.Equal(CheckStatus.Ok, Last(probe, SymptomId.PrinterNotFound, "Canon").Status);
+            var step = Last(probe, SymptomId.PasswordLoop, "Canon");
+            Assert.Equal(SymptomFix.EnterCredential, step.Fix);
+            Assert.Equal(@"\\KHO\HP", step.HostPath);
         }
 
         [Fact]
@@ -408,14 +490,14 @@ namespace NKOnePrinter.Tests
         public void Symptoms_DiskAndDefaultPrinter()
         {
             var probe = new FakeSymptoms { Printers = { new PrinterInfoModel { Name = "HP", DriverName = "HP" } }, Default = "PDF", FreeMb = 500 };
-            var fixes = new SymptomWizardService(probe).Run(SymptomId.NotPrinting, "HP").Select(s => s.Fix).ToList();
+            var fixes = Wizard(probe).Run(SymptomId.NotPrinting, "HP").Select(s => s.Fix).ToList();
             Assert.Contains(SymptomFix.SetDefaultPrinter, fixes);
             Assert.Contains(SymptomFix.CleanDisk, fixes);
             Assert.Contains(SymptomFix.PrintTestPage, fixes);
             probe.FreeMb = 10;
             probe.Default = "hp";
             Assert.Equal(SymptomFix.CleanDisk, Last(probe, SymptomId.NotPrinting, "HP").Fix);
-            Assert.DoesNotContain(new SymptomWizardService(probe).Run(SymptomId.NotPrinting, "HP"), s => s.Fix == SymptomFix.SetDefaultPrinter);
+            Assert.DoesNotContain(Wizard(probe).Run(SymptomId.NotPrinting, "HP"), s => s.Fix == SymptomFix.SetDefaultPrinter);
         }
 
         [Fact]
@@ -423,7 +505,7 @@ namespace NKOnePrinter.Tests
         {
             var printer = new PrinterInfoModel { Name = "Canon LBP2900", DriverName = "Microsoft IPP Class Driver", PortName = "USB001" };
             var probe = new FakeSymptoms { Printers = { printer } };
-            Func<SymptomStep> driver = () => new SymptomWizardService(probe).Run(SymptomId.WrongOutput, "Canon LBP2900").Single(s => s.Title == "Loại driver");
+            Func<SymptomStep> driver = () => Wizard(probe).Run(SymptomId.WrongOutput, "Canon LBP2900").Single(s => s.Title == "Loại driver");
             Assert.Equal(SymptomFix.OpenDriverPage, driver().Fix);
             probe.Drivers.AddRange(new[] { "Microsoft IPP Class Driver", "Canon LBP29000", "Canon LBP2900 CAPT" });
             Assert.Equal(SymptomFix.SwitchDriver, driver().Fix);
@@ -434,7 +516,7 @@ namespace NKOnePrinter.Tests
             Assert.True(driver().FixOnHost);
             printer.DriverName = "Canon LBP2900 CAPT";
             Assert.Equal(CheckStatus.Ok, driver().Status);
-            Assert.Contains(new SymptomWizardService(probe).Run(SymptomId.WrongOutput, "Canon LBP2900"), s => s.Fix == SymptomFix.OpenGuides);
+            Assert.Contains(Wizard(probe).Run(SymptomId.WrongOutput, "Canon LBP2900"), s => s.Fix == SymptomFix.OpenGuides);
         }
 
         [Fact]
@@ -442,9 +524,9 @@ namespace NKOnePrinter.Tests
         {
             var printer = new PrinterInfoModel { Name = "HP", DriverName = "HP", UsesAdvancedPrinting = true };
             var probe = new FakeSymptoms { Printers = { printer } };
-            Assert.Contains(new SymptomWizardService(probe).Run(SymptomId.SlowPrinting, "HP"), s => s.Fix == SymptomFix.DisableAdvancedPrinting);
+            Assert.Contains(Wizard(probe).Run(SymptomId.SlowPrinting, "HP"), s => s.Fix == SymptomFix.DisableAdvancedPrinting);
             printer.IsNetwork = true; // The setting belongs to the host.
-            Assert.DoesNotContain(new SymptomWizardService(probe).Run(SymptomId.SlowPrinting, "HP"), s => s.Fix == SymptomFix.DisableAdvancedPrinting);
+            Assert.DoesNotContain(Wizard(probe).Run(SymptomId.SlowPrinting, "HP"), s => s.Fix == SymptomFix.DisableAdvancedPrinting);
         }
 
         [Fact]
@@ -459,11 +541,11 @@ namespace NKOnePrinter.Tests
             Assert.Null(SpoolerCrashService.FindDriver("ntdll.dll", files));
 
             var probe = new FakeSymptoms { Spooler = false, Crashes = { crash } };
-            Assert.Single(new SymptomWizardService(probe).Run(SymptomId.NotPrinting, "HP")); // One crash can be chance.
+            Assert.Single(Wizard(probe).Run(SymptomId.NotPrinting, "HP")); // One crash can be chance.
             probe.Crashes.Add(crash);
             crash.DriverName = "HP Universal";
             probe.Broken.Add("LexBceS");
-            var steps = new SymptomWizardService(probe).Run(SymptomId.NotPrinting, "HP");
+            var steps = Wizard(probe).Run(SymptomId.NotPrinting, "HP");
             Assert.Contains("HP Universal", steps[0].Finding);
             Assert.Equal(SymptomFix.RepairSpoolerDependencies, steps[1].Fix);
         }

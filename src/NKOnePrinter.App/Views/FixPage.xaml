@@ -11,6 +11,8 @@
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
                     <StackPanel Margin="0,14,10,10">
                         <DockPanel Margin="0,0,0,12">
+                            <TextBlock DockPanel.Dock="Bottom" Text="{Binding PrinterPlaceText}" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,6,0,0"
+                                       Visibility="{Binding PrinterPlaceText, Converter={StaticResource PresenceToVisibilityConverter}}" />
                             <TextBlock Text="Máy in đang lỗi:" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,10,0" />
                             <ComboBox IsEditable="True" IsTextSearchEnabled="True" ItemsSource="{Binding AvailablePrinterPaths}"
                                       Text="{Binding TargetUncPath, UpdateSourceTrigger=PropertyChanged}"

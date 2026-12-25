@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.IO;
@@ -48,9 +49,9 @@ namespace NKOnePrinter.App.ViewModels
             _connectionFiles = new ConnectionFileService(_driverService, _printerProvision, _credentialService, _desktopUser, identity, probe);
             _relocation = new HostRelocationService(probe, identity, _credentialService, _desktopUser);
             var symptomProbe = new SystemSymptomProbe(probe, _credentialService, _spoolerService, _driverService, _desktopUser);
-            _symptoms = new SymptomWizardService(symptomProbe);
             InitHostShare();
             InitShareConditions(symptomProbe);
+            _symptoms = new SymptomWizardService(symptomProbe, _shareConditions);
             _updates = new WindowsUpdateService();
             _testPrint = new TestPrintService();
             _hostWatch = new HostWatchService(store, _spoolerService);
@@ -347,6 +348,16 @@ namespace NKOnePrinter.App.ViewModels
         public string SymptomPassedText { get { return "Xem " + SymptomPassed.Count + " bước không có lỗi"; } }
         private string _symptomSummary;
         public string SymptomSummary { get { return _symptomSummary; } set { _symptomSummary = value; OnPropertyChanged(); } }
+        private List<PrinterInfoModel> _installedPrinters = new List<PrinterInfoModel>();
+        /// <summary>Says whether the chosen printer belongs to this PC or to another one.</summary>
+        public string PrinterPlaceText { get { return PrinterLocator.Locate(TargetUncPath, _installedPrinters, PrinterLocator.IsThisComputer).Text; } }
+
+        private async Task RefreshPrinterPlaceAsync()
+        {
+            _installedPrinters = await Task.Run(() => _spoolerService.ListLocalAndConnectedPrinters());
+            OnPropertyChanged("PrinterPlaceText");
+        }
+
         public ICommand CheckSymptomCommand { get; private set; }
         public ICommand FixSymptomCommand { get; private set; }
 
@@ -359,6 +370,7 @@ namespace NKOnePrinter.App.ViewModels
             SymptomCauses.Clear();
             SymptomPassed.Clear();
             OnPropertyChanged("SymptomPassedText");
+            await RefreshPrinterPlaceAsync();
             SymptomSummary = string.IsNullOrWhiteSpace(TargetUncPath) ? "Đang kiểm tra..." : "Đang kiểm tra " + TargetUncPath + "...";
             try
             {
@@ -385,7 +397,7 @@ namespace NKOnePrinter.App.ViewModels
         private async Task FixSymptomAsync(SymptomStep step)
         {
             if (IsBusy) return;
-            string target = (TargetUncPath ?? string.Empty).Trim();
+            string target = step.HostPath ?? (TargetUncPath ?? string.Empty).Trim();
             string host, share;
             NetworkTraceService.ParseUncPrinterPath(target, out host, out share);
 
@@ -402,6 +414,13 @@ namespace NKOnePrinter.App.ViewModels
                 case SymptomFix.OpenGuides:
                     SelectedGuide = null;
                     Open(FixTab.Guides);
+                    return;
+                case SymptomFix.OpenPrinterShares:
+                    RefreshPrinterShares();
+                    Open(HostTab.Printers);
+                    return;
+                case SymptomFix.FixShareCondition:
+                    if (await ApplyShareConditionAsync(step.Condition)) await CheckSymptomAsync(_lastSymptom);
                     return;
                 case SymptomFix.FindMovedHost:
                     Open(ClientTab.MovedHost);
