@@ -94,6 +94,8 @@ namespace NKOnePrinter.Core.Services
         private const string FirewallRule = "NKOnePrinterDoctor_PIN";
 
         private readonly object _sync = new object();
+        /// <summary>Held while starting and while cleaning up, so that whoever stops or starts again waits for the firewall rule and the folder to be gone. Taken before _sync.</summary>
+        private readonly object _lifecycle = new object();
         private readonly int _port;
         private readonly TimeSpan _lifetime;
         private readonly bool _useFirewall;
@@ -126,6 +128,14 @@ namespace NKOnePrinter.Core.Services
 
         /// <summary>Starts offering a folder. The folder belongs to this object from here on and is deleted at the end.</summary>
         public OperationResult Start(string folder)
+        {
+            OperationResult res;
+            lock (_lifecycle) res = Open(folder);
+            if (res.Success) RaiseChanged();
+            return res;
+        }
+
+        private OperationResult Open(string folder)
         {
             lock (_sync)
             {
@@ -167,9 +177,7 @@ namespace NKOnePrinter.Core.Services
                 var listener = _listener;
                 Task.Run(() => AcceptAsync(listener));
             }
-            string firewall = OpenFirewall();
-            RaiseChanged();
-            return OperationResult.Ok("Đang chờ máy trạm nhập mã PIN.", firewall);
+            return OperationResult.Ok("Đang chờ máy trạm nhập mã PIN.", OpenFirewall());
         }
 
         public void Stop()
@@ -195,19 +203,22 @@ namespace NKOnePrinter.Core.Services
 
         private void Finish(PinTransferState end)
         {
-            lock (_sync)
+            lock (_lifecycle)
             {
-                if (!IsOpen) return;
-                State = end;
-                Pin = null;
-                _expiry.Dispose();
-                try { _listener.Stop(); } catch (SocketException) { }
-                // The PC that has just received everything, or typed the last wrong PIN, still has to read the answer.
-                if (end == PinTransferState.Stopped || end == PinTransferState.Expired)
-                    foreach (var connection in _connections) connection.Close();
+                lock (_sync)
+                {
+                    if (!IsOpen) return;
+                    State = end;
+                    Pin = null;
+                    _expiry.Dispose();
+                    try { _listener.Stop(); } catch (SocketException) { }
+                    // The PC that has just received everything, or typed the last wrong PIN, still has to read the answer.
+                    if (end == PinTransferState.Stopped || end == PinTransferState.Expired)
+                        foreach (var connection in _connections) connection.Close();
+                }
+                CloseFirewall();
+                DeleteFolder();
             }
-            CloseFirewall();
-            DeleteFolder();
             RaiseChanged();
         }
 
