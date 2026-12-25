@@ -92,6 +92,7 @@ namespace NKOnePrinter.Core.Services
                                 var modelTask = open9100 && !isThisComputer ? _modelService.GetModelAsync(ip) : Task.FromResult<string>(null);
                                 string hostName = isThisComputer ? Environment.MachineName : await ResolveHostNameAsync(ip, 400);
                                 string sharedSummary = string.Empty;
+                                string notSharedSummary = string.Empty;
                                 string suggestedTarget = open9100 ? ip : @"\\" + (string.IsNullOrEmpty(hostName) ? ip : hostName);
 
                                 if (open445)
@@ -100,16 +101,11 @@ namespace NKOnePrinter.Core.Services
                                     var shares = WinSpoolNative.EnumeratePrinters(WinSpoolNative.PRINTER_ENUM_NAME, @"\\" + ip, out err);
                                     if (err == 0 && shares.Count > 0)
                                     {
-                                        sharedSummary = string.Join(", ", shares.Select(s => string.IsNullOrEmpty(s.ShareName) ? s.Name : s.ShareName));
-                                        string firstShare = string.IsNullOrEmpty(shares[0].ShareName) ? shares[0].Name : shares[0].ShareName;
-                                        if (!firstShare.StartsWith(@"\\"))
-                                        {
-                                            suggestedTarget = @"\\" + (string.IsNullOrEmpty(hostName) ? ip : hostName) + @"\" + firstShare;
-                                        }
-                                        else
-                                        {
-                                            suggestedTarget = firstShare;
-                                        }
+                                        var shared = shares.Where(IsReachable).Select(PrinterNameOf).ToList();
+                                        sharedSummary = shared.Count > 0 ? string.Join(", ", shared) : "(Không có máy in share)";
+                                        notSharedSummary = string.Join(", ", shares.Where(s => !IsReachable(s)).Select(PrinterNameOf));
+                                        // Only a shared printer can be connected to.
+                                        if (shared.Count > 0) suggestedTarget = @"\\" + (string.IsNullOrEmpty(hostName) ? ip : hostName) + @"\" + shared[0];
                                     }
                                     else
                                     {
@@ -134,6 +130,7 @@ namespace NKOnePrinter.Core.Services
                                         ? "Cổng in RAW 9100 trực tiếp" + (model == null ? ". Máy in không cho biết tên." : string.Empty)
                                         : sharedSummary,
                                     SuggestedTargetPath = suggestedTarget,
+                                    NotSharedPrintersSummary = notSharedSummary,
                                     PrinterModel = model,
                                     IsThisComputer = isThisComputer
                                 };
@@ -170,6 +167,20 @@ namespace NKOnePrinter.Core.Services
             }
 
             return discovered.OrderBy(d => d.IpAddress).ToList();
+        }
+
+        private static bool IsReachable(PrinterInfoModel printer)
+        {
+            return printer.IsShared && !string.IsNullOrEmpty(printer.ShareName);
+        }
+
+        /// <summary>The share name, or the printer name without the \\computer\ that Windows puts before it.</summary>
+        public static string PrinterNameOf(PrinterInfoModel printer)
+        {
+            if (IsReachable(printer)) return printer.ShareName;
+            string name = printer.Name;
+            int slash = name.StartsWith(@"\\") ? name.IndexOf('\\', 2) : -1;
+            return slash < 0 ? name : name.Substring(slash + 1);
         }
 
         public static async Task<bool> ProbeTcpAsync(string ip, int port, int timeoutMs)

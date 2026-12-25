@@ -106,6 +106,23 @@ namespace NKOnePrinter.Tests
             Assert.Equal("KETOAN (máy hiện tại)", own.DisplayName);
         }
 
+        [Theory]
+        [InlineData(@"\\192.168.5.126\Canon LBP2900", "Canon", true, "Canon")]
+        [InlineData(@"\\192.168.5.126\Canon LBP2900", "Canon", false, "Canon LBP2900")]
+        [InlineData(@"\\192.168.5.126\OneNote (Desktop)", "", false, "OneNote (Desktop)")]
+        [InlineData("XP-80", "", false, "XP-80")]
+        public void PrinterName_LeavesOutTheComputer(string name, string share, bool isShared, string expected)
+        {
+            Assert.Equal(expected, LanDiscoveryService.PrinterNameOf(new PrinterInfoModel { Name = name, ShareName = share, IsShared = isShared }));
+        }
+
+        [Fact]
+        public void Row_NamesPrintersThatAreNotShared()
+        {
+            Assert.Null(new LanDiscoveredDevice { NotSharedPrintersSummary = "" }.DisplayNotShared);
+            Assert.Equal("Chưa share: OneNote", new LanDiscoveredDevice { NotSharedPrintersSummary = "OneNote" }.DisplayNotShared);
+        }
+
         /// <summary>Turns a question into its answer: same packet, with a text in place of the empty value.</summary>
         private static byte[] Answer(byte[] question, string text)
         {

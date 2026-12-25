@@ -359,6 +359,8 @@
                                         <TextBlock Text="{TemplateBinding Title}" FontWeight="SemiBold" TextWrapping="Wrap" />
                                         <TextBlock Text="{TemplateBinding Detail}" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,2,0,0"
                                                    Visibility="{TemplateBinding Detail, Converter={StaticResource PresenceToVisibilityConverter}}" />
+                                        <TextBlock Text="{TemplateBinding Faded}" Foreground="{StaticResource TextMutedBrush}" Opacity="0.7" FontStyle="Italic" TextWrapping="Wrap" Margin="0,2,0,0"
+                                                   Visibility="{TemplateBinding Faded, Converter={StaticResource PresenceToVisibilityConverter}}" />
                                         <TextBlock Text="{TemplateBinding Note}" Foreground="{StaticResource TextMutedBrush}" FontSize="12" TextWrapping="Wrap" Margin="0,2,0,0"
                                                    Visibility="{TemplateBinding Note, Converter={StaticResource PresenceToVisibilityConverter}}" />
                                     </StackPanel>
