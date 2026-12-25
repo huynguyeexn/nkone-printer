@@ -264,7 +264,7 @@ namespace NKOnePrinter.App.ViewModels
         public string P2PTargetPin { get { return _p2pTargetPin; } set { _p2pTargetPin = value; OnPropertyChanged(); } }
 
         // Share account & workgroup sharing
-        public event Action ShareUserCreated;
+        public event Action SharePasswordCleared;
         private string _newShareUser;
         public string NewShareUser { get { return _newShareUser; } set { _newShareUser = value; OnPropertyChanged(); } }
         public string NewSharePassword { get; set; }
@@ -336,6 +336,7 @@ namespace NKOnePrinter.App.ViewModels
         public ICommand InstallSelectedProfilesCommand { get; private set; }
         public ICommand ClearLogsCommand { get; private set; }
         public ICommand CopyLogsCommand { get; private set; }
+        public ICommand OpenLogFolderCommand { get; private set; }
         public ICommand ToggleLogPanelCommand { get; private set; }
         public ICommand CheckForUpdatesCommand { get; private set; }
         public ICommand OpenWindowsToolCommand { get; private set; }
@@ -390,13 +391,16 @@ namespace NKOnePrinter.App.ViewModels
             CreateManualBackupCommand = new RelayCommand(() =>
             {
                 var rec = _backupService.CreateBackup("Backup thủ công");
-                Log("Đã tạo backup Registry: " + rec.FilePath);
+                NotifyResult(OperationResult.Ok("Đã tạo backup Registry: " + rec.FilePath));
                 RefreshBackups();
             });
             RestoreBackupCommand = new RelayCommand(param =>
             {
                 var backup = (BackupRecord)param;
-                if (!Confirm("Đưa các khóa Registry của máy in về lúc " + backup.Timestamp.ToString("dd/MM/yyyy HH:mm:ss") + "? Mọi thay đổi sau lúc đó sẽ mất.", true)) return;
+                string origin = backup.IsFromUnknownMachine
+                    ? "\n\nBản này do phiên bản cũ tạo và không ghi tên máy. Nếu app từng chạy từ USB trên máy khác thì đây có thể là Registry của máy đó. Chỉ tiếp tục khi chắc chắn bản này của máy này."
+                    : string.Empty;
+                if (!Confirm("Đưa các khóa Registry của máy in về lúc " + backup.Timestamp.ToString("dd/MM/yyyy HH:mm:ss") + "? Mọi thay đổi sau lúc đó sẽ mất." + origin, true)) return;
                 NotifyResult(_backupService.RestoreBackup(backup));
                 RefreshRegistry();
             });
@@ -480,11 +484,10 @@ namespace NKOnePrinter.App.ViewModels
             LoadProfilesCommand = new RelayCommand(LoadOfficeProfiles);
             CreateSampleProfilesCommand = new RelayCommand(() =>
             {
-                var samples = _profileService.CreateSampleProfiles(ProfileFilePath);
-                OfficeProfiles.Clear();
-                foreach (var s in samples) OfficeProfiles.Add(s);
-                StatusBanner = "Đã tạo file mẫu printers.json tại " + ProfileFilePath;
-                Log(StatusBanner);
+                if (_profileService.HasProfiles(ProfileFilePath) &&
+                    !Confirm("Đã có danh sách máy in ở:\n" + ProfileFilePath + "\n\nThay bằng danh sách mẫu? App giữ bản đang có thành một file khác cùng thư mục.", true)) return;
+                NotifyResult(_profileService.ReplaceWithSample(ProfileFilePath));
+                LoadOfficeProfiles();
             });
             InstallSelectedProfilesCommand = new RelayCommand(async () => await InstallSelectedProfilesAsync());
             ClearLogsCommand = new RelayCommand(() =>
@@ -498,6 +501,7 @@ namespace NKOnePrinter.App.ViewModels
                 Clipboard.SetText(string.Join(Environment.NewLine, ActionLogs));
                 StatusBanner = string.Format("Đã copy {0} dòng log vào Clipboard.", ActionLogs.Count);
             });
+            OpenLogFolderCommand = new RelayCommand(() => System.Diagnostics.Process.Start("explorer.exe", "\"" + FileLog.Default.Folder + "\""));
             ToggleLogPanelCommand = new RelayCommand(() =>
             {
                 IsLogPanelExpanded = !IsLogPanelExpanded;
@@ -523,7 +527,10 @@ namespace NKOnePrinter.App.ViewModels
                 RefreshLockoutPolicy();
             });
             UnlockAccountsCommand = new RelayCommand(async () =>
-                await RunExclusiveAsync("Đang mở khóa tài khoản...", _lockoutService.UnlockAccounts));
+            {
+                await RunExclusiveAsync("Đang mở khóa tài khoản...", _lockoutService.UnlockAccounts);
+                RefreshShareAccounts();
+            });
             FixWorkgroupCommand = new RelayCommand(async () =>
                 await RunExclusiveAsync("Đang bật các dịch vụ tìm máy trong WORKGROUP...", _lanSharingService.FixWorkgroupVisibility));
             EnableNetbiosCommand = new RelayCommand(async () => await EnableNetbiosAsync());
@@ -563,6 +570,8 @@ namespace NKOnePrinter.App.ViewModels
             LoadOfficeProfiles();
             RefreshAvailablePrinterPaths();
             RefreshSharedPrinters();
+            RefreshShareAccounts();
+            RefreshPrinterShares();
 
             string host;
             string share;
@@ -650,7 +659,8 @@ namespace NKOnePrinter.App.ViewModels
         {
             if (IsBusy) return;
             IsBusy = true;
-            StatusBanner = "Đang gửi Test Page & theo dõi vòng đời Job...";
+            StatusBanner = "Đang in trang thử và theo dõi lệnh in...";
+            bool? paperOut = null;
             try
             {
                 string target = (TargetUncPath ?? string.Empty).Trim();
@@ -664,18 +674,18 @@ namespace NKOnePrinter.App.ViewModels
                     }
                     target = installed.Name;
                 }
-                var res = await _spoolerService.SendTestPrintAndTraceAsync(
-                    target,
-                    P2PTargetHost,
-                    P2PPort,
-                    P2PTargetPin,
-                    line => Dispatch(() => Log("[TEST PRINT] " + line)));
-                NotifyResult(res);
+                if (target.Length == 0)
+                {
+                    NotifyResult(OperationResult.Fail("Hãy chọn máy in cần in thử ở ô phía trên."));
+                    return;
+                }
+                paperOut = await PrintTestPageAsync(target, P2PTargetHost, P2PTargetPin);
             }
             finally
             {
                 IsBusy = false;
             }
+            if (paperOut == false) await FindWhyNoPaperAsync();
         }
 
         private void ConfirmAndApplyPreset(FixPresetId preset)
@@ -860,8 +870,8 @@ namespace NKOnePrinter.App.ViewModels
             SystemHealthSummary = string.Format("localspl.dll: {0} | winprint.dll: {1} | Firewall 445: {2} | Firewall 135: {3}",
                 health.LocalSplExists ? "OK" : "THIẾU",
                 health.WinPrintExists ? "OK" : "THIẾU",
-                health.FirewallSmb445Open ? "Mở" : "Kiểm tra",
-                health.FirewallRpc135Open ? "Mở" : "Kiểm tra");
+                FirewallService.Describe(health.FirewallSmb445Open),
+                FirewallService.Describe(health.FirewallRpc135Open));
 
             CoreServices.Clear();
             foreach (var s in health.Services) CoreServices.Add(s);
@@ -961,8 +971,9 @@ namespace NKOnePrinter.App.ViewModels
             if (res == null || !res.Success) return;
 
             NewShareUser = string.Empty;
-            var handler = ShareUserCreated;
-            if (handler != null) handler();
+            ClearSharePassword();
+            RefreshShareAccounts();
+            RefreshPrinterShares();
         }
 
         private async Task DisableLockoutAsync()
@@ -975,6 +986,7 @@ namespace NKOnePrinter.App.ViewModels
             if (confirm != MessageBoxResult.Yes) return;
             await RunExclusiveAsync("Đang tắt khóa tài khoản...", _lockoutService.DisableLockout);
             RefreshLockoutPolicy();
+            RefreshShareAccounts();
         }
 
         private void RefreshLockoutPolicy()
@@ -1226,9 +1238,18 @@ namespace NKOnePrinter.App.ViewModels
             });
         }
 
+        /// <summary>For an error that no command handled.</summary>
+        public void ReportError(string text)
+        {
+            StatusBanner = text;
+            Log("[LỖI] " + text);
+        }
+
         private void Log(string message)
         {
-            ActionLogs.Insert(0, string.Format("[{0:HH:mm:ss}] {1}", DateTime.Now, message));
+            string line = string.Format("[{0:HH:mm:ss}] {1}", DateTime.Now, message);
+            FileLog.Default.WriteLine(line);
+            ActionLogs.Insert(0, line);
             if (ActionLogs.Count > 500) ActionLogs.RemoveAt(ActionLogs.Count - 1);
         }
 

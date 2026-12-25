@@ -11,7 +11,9 @@ namespace NKOnePrinter.App
         protected override void OnStartup(StartupEventArgs e)
         {
             base.OnStartup(e);
-            var window = new MainWindow();
+            MainWindow window = null;
+            new CrashGuard(() => window != null, text => window.ShowError(text)).Attach(this);
+            window = new MainWindow();
             MainWindow = window;
             if (Options.StartInTray) window.StartInTray();
             else window.ShowAndOpen(Options.ConnectionFile);

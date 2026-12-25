@@ -98,6 +98,11 @@ namespace NKOnePrinter.App
             if (!string.IsNullOrEmpty(connectionFile)) _viewModel.OpenConnectionFile(connectionFile);
         }
 
+        public void ShowError(string text)
+        {
+            _viewModel.ReportError(text);
+        }
+
         private void ShowTrayAlert(string title, string text)
         {
             Dispatcher.BeginInvoke(new Action(() =>

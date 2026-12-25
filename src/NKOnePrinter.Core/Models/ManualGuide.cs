@@ -231,6 +231,7 @@ namespace NKOnePrinter.Core.Models
                 Symptom = "Host chưa share máy in, hoặc máy trạm bị từ chối in",
                 Place = OnHost,
                 Steps = Steps(
+                    "Cách nhanh nhất: vào \"Máy này share máy in\", tab \"Máy in\" trong app, bấm \"Share\" rồi \"Cho phép in\" nếu có. Các bước dưới đây là làm tay trong Windows.",
                     Step("Mở danh sách máy in, bấm chuột phải vào máy in rồi chọn Printer properties. Đừng nhầm với Properties ở cuối menu.", "devices.png", Printers),
                     Step("Mở tab Sharing, tick Share this printer. Đặt Share name ngắn, không dấu, không khoảng trắng.", "sharing.png"),
                     Step("Mở tab Security, chọn Everyone rồi tick Allow ở dòng Print. Muốn giới hạn người in thì bấm Add và chỉ thêm tài khoản share.", "security.png"),

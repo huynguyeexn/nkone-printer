@@ -24,7 +24,12 @@ namespace NKOnePrinter.Core.Models
         FixAllowInsecureGuestAuth,
         FixSmbSigningWin11,
         AllowSpoolerClients,
-        ListenRpcNamedPipes
+        ListenRpcNamedPipes,
+        Fix0x0000011bRestoreDefault,
+        Fix0x00000bcbRestoreDefault,
+        GuestAuthRestoreDefault,
+        SmbSigningRestoreDefault,
+        ListenRpcRestoreDefault
     }
 
     public class TraceStepResult
@@ -78,8 +83,7 @@ namespace NKOnePrinter.Core.Models
             get
             {
                 if (!IsOptional) return Status == CheckStatus.Ok ? FixPresetId.None : RelatedPreset;
-                if (!IsTurnedOn) return RelatedPreset;
-                return RelatedPreset == FixPresetId.Fix0x00000709EnableNamedPipe ? FixPresetId.Fix0x00000709RestoreDefault : FixPresetId.None;
+                return IsTurnedOn ? FixPresetCatalog.UndoOf(RelatedPreset) : RelatedPreset;
             }
         }
 
@@ -106,6 +110,12 @@ namespace NKOnePrinter.Core.Models
         public DateTime Timestamp { get; set; }
         public string Reason { get; set; }
         public string FilePath { get; set; }
+        /// <summary>Null for a backup made by version 1.5.0 or older.</summary>
+        public string MachineName { get; set; }
+
+        public bool IsFromUnknownMachine { get { return string.IsNullOrEmpty(MachineName); } }
+        public bool IsFromOtherMachine { get { return !IsFromUnknownMachine && !MachineName.Equals(Environment.MachineName, StringComparison.OrdinalIgnoreCase); } }
+        public string OriginText { get { return IsFromUnknownMachine ? "Bản cũ, không ghi tên máy. Chỉ dùng nếu chắc chắn được tạo trên máy này." : "Máy " + MachineName; } }
     }
 
     public class CredentialInfo
@@ -233,8 +243,9 @@ namespace NKOnePrinter.Core.Models
     {
         public bool LocalSplExists { get; set; }
         public bool WinPrintExists { get; set; }
-        public bool FirewallSmb445Open { get; set; }
-        public bool FirewallRpc135Open { get; set; }
+        /// <summary>Null when Windows Firewall could not be read, or the PC is on no network.</summary>
+        public bool? FirewallSmb445Open { get; set; }
+        public bool? FirewallRpc135Open { get; set; }
         public List<ServiceStatusModel> Services { get; set; } = new List<ServiceStatusModel>();
         public List<EventLogEntryModel> PrintEvents { get; set; } = new List<EventLogEntryModel>();
     }

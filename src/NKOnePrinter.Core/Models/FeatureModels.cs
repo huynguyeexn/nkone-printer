@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using System.Security.Principal;
 
 namespace NKOnePrinter.Core.Models
 {
@@ -26,6 +28,30 @@ namespace NKOnePrinter.Core.Models
         public string ShareName { get; set; }
         public string DriverName { get; set; }
         public string InfRelativePath { get; set; }
+    }
+
+    /// <summary>An account that this app made for other PCs to print with.</summary>
+    public class ShareAccountInfo
+    {
+        public string Name { get; set; }
+        public bool IsDisabled { get; set; }
+        /// <summary>Windows locked it for a while after too many wrong passwords.</summary>
+        public bool IsLocked { get; set; }
+        public DateTime PasswordSetAt { get; set; }
+        /// <summary>Null when Windows cannot resolve the name.</summary>
+        public SecurityIdentifier Sid { get; set; }
+
+        public CheckStatus Status { get { return IsDisabled ? CheckStatus.Skipped : IsLocked ? CheckStatus.Warning : CheckStatus.Ok; } }
+        public string StateText { get { return IsDisabled ? "– Đang tắt" : IsLocked ? "⚠ Bị khóa tạm" : "● Đang dùng"; } }
+        public string Detail
+        {
+            get
+            {
+                return IsDisabled ? "Máy khác không vào được bằng tài khoản này."
+                    : IsLocked ? "Có máy nhập sai mật khẩu nhiều lần. Sửa mật khẩu đã lưu trên máy đó, rồi bấm \"Mở khóa ngay\" bên dưới."
+                    : "Đặt mật khẩu ngày " + PasswordSetAt.ToString("dd/MM/yyyy") + ".";
+            }
+        }
     }
 
     /// <summary>A host this PC has printed to, kept so that it can be found again after its IP changes.</summary>

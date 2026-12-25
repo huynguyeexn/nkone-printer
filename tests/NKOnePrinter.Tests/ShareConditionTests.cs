@@ -92,7 +92,7 @@ namespace NKOnePrinter.Tests
         public void Host_ReportsEachMissingCondition()
         {
             Assert.Equal(new[] { ShareFix.StartServer }, Broken(Host(new FakePc { Stopped = { "LanmanServer" } })));
-            Assert.Equal(new[] { ShareFix.OpenPrinters }, Broken(Host(new FakePc { Printers = new List<SharedPrinterInfo>() })));
+            Assert.Equal(new[] { ShareFix.OpenPrinterShares }, Broken(Host(new FakePc { Printers = new List<SharedPrinterInfo>() })));
             Assert.Equal(new[] { ShareFix.OpenFirewall }, Broken(Host(new FakePc { Rules = { Rule("445", null, allow: false) } })));
             Assert.Equal(new[] { ShareFix.ApplyPreset }, Broken(Host(new FakePc { Registry = { { "RegisterSpoolerRemoteRpcEndPoint", 2 } } })));
             Assert.Equal(new[] { ShareFix.RepairSpoolFolder }, Broken(Host(new FakePc { SpoolWritable = false })));
@@ -202,6 +202,28 @@ namespace NKOnePrinter.Tests
             Assert.DoesNotContain(Host(pc), c => c.Fix == ShareFix.RemoveBidiFiles);
             pc.Printers[0].SendsBidiFile = true;
             Assert.False(Host(pc).Single(c => c.Fix == ShareFix.RemoveBidiFiles).CanFixInBulk);
+        }
+
+        [Fact]
+        public void PrintRightForAShareAccountIsEnough()
+        {
+            var pc = new FakePc();
+            pc.Printers[0].EveryoneCanPrint = false;
+            Assert.Contains(Host(pc), c => c.Fix == ShareFix.OpenPrinterShares && c.Status == CheckStatus.Warning && !c.CanFixInBulk);
+            pc.Printers[0].ShareAccountCanPrint = true;
+            Assert.DoesNotContain(Host(pc), c => c.Fix == ShareFix.OpenPrinterShares);
+        }
+
+        [Fact]
+        public void SettingsThatWereTurnedOn_OfferTheWayBack()
+        {
+            var pc = new FakePc { Registry = { { "RpcAuthnLevelPrivacyEnabled", 0 }, { "RpcProtocols", 7 }, { "RestrictDriverInstallationToAdministrators", 0 }, { "AllowInsecureGuestAuth", 1 }, { "RequireSecuritySignature", 0 } } };
+            Func<IEnumerable<ShareCondition>, List<string>> undos = list => list.Where(c => FixPresetCatalog.IsUndo(c.Preset)).Select(c => c.Preset + " " + c.StatusText + " " + c.IsRisky).ToList();
+            Assert.Equal(new[] { "ListenRpcRestoreDefault ● Đang bật False", "Fix0x0000011bRestoreDefault ● Đang bật False" }, undos(Host(pc)));
+            Assert.Equal(new[] { "Fix0x00000bcbRestoreDefault ● Đang bật False", "GuestAuthRestoreDefault ● Đang bật False", "SmbSigningRestoreDefault ● Đang bật False" }, undos(Client(pc, new FakeLan())));
+
+            // Windows 10 has this value at 0 from the start.
+            Assert.DoesNotContain(Client(new FakePc { WindowsBuild = 19045, Registry = { { "RequireSecuritySignature", 0 } } }, new FakeLan()), c => c.Preset == FixPresetId.SmbSigningRestoreDefault);
         }
 
         [Fact]

@@ -25,8 +25,10 @@ namespace NKOnePrinter.App.ViewModels
         private HostWatchService _hostWatch;
         private SymptomWizardService _symptoms;
         private WindowsUpdateService _updates;
+        private TestPrintService _testPrint;
         private Timer _watchTimer;
         private int _watchBusy;
+        private string _watchError;
         private HostConnectionFile _connectionFile;
         private string _connectionFilePath;
         private SymptomId _lastSymptom;
@@ -47,8 +49,10 @@ namespace NKOnePrinter.App.ViewModels
             _relocation = new HostRelocationService(probe, identity, _credentialService, _desktopUser);
             var symptomProbe = new SystemSymptomProbe(probe, _credentialService, _spoolerService, _driverService, _desktopUser);
             _symptoms = new SymptomWizardService(symptomProbe);
+            InitHostShare();
             InitShareConditions(symptomProbe);
             _updates = new WindowsUpdateService();
+            _testPrint = new TestPrintService();
             _hostWatch = new HostWatchService(store, _spoolerService);
             _hostWatch.Alert += (title, text) =>
             {
@@ -103,8 +107,17 @@ namespace NKOnePrinter.App.ViewModels
         {
             // A slow restart must not overlap with the next tick.
             if (Interlocked.Exchange(ref _watchBusy, 1) == 1) return;
-            try { _hostWatch.Tick(DateTime.UtcNow); }
-            catch (Exception ex) { AppLogBus.Emit("WATCH", "Lỗi khi canh Host: " + ex.Message); }
+            try
+            {
+                _hostWatch.Tick(DateTime.UtcNow);
+                _watchError = null;
+            }
+            catch (Exception ex)
+            {
+                // The same error every 5 seconds would fill the log file.
+                if (ex.Message != _watchError) AppLogBus.Emit("WATCH", "Lỗi khi canh Host: " + ex.Message);
+                _watchError = ex.Message;
+            }
             finally { Interlocked.Exchange(ref _watchBusy, 0); }
         }
 
@@ -176,7 +189,7 @@ namespace NKOnePrinter.App.ViewModels
         {
             if (SharedPrintersToExport.Any(p => p.IsSelected)) return true;
             StatusBanner = SharedPrintersToExport.Count == 0
-                ? "Máy này chưa share máy in nào. Share máy in rồi bấm \"Làm mới\"."
+                ? "Máy này chưa share máy in nào. Vào tab \"Máy in\" để share."
                 : "Hãy tick ít nhất một máy in để xuất.";
             return false;
         }
@@ -257,6 +270,7 @@ namespace NKOnePrinter.App.ViewModels
 
             IsBusy = true;
             StatusBanner = "Đang kết nối tới Host " + _connectionFile.HostName + "...";
+            bool? paperOut = null;
             try
             {
                 Func<Task<OperationResult>> connect = () => _connectionFiles.ConnectAsync(_connectionFile, _connectionFilePath, ConnectUser, ConnectPassword,
@@ -274,9 +288,10 @@ namespace NKOnePrinter.App.ViewModels
                 TargetUncPath = res.Details + @"\" + first.ShareName;
                 var ans = MessageBox.Show(res.Message + "\n\nIn một trang thử trên \"" + first.DisplayName + "\" ngay bây giờ?",
                     "Kết nối máy in", MessageBoxButton.YesNo, MessageBoxImage.Question);
-                if (ans == MessageBoxResult.Yes) NotifyResult(await PrintTestPageAsync(FindInstalledName(TargetUncPath)));
+                if (ans == MessageBoxResult.Yes) paperOut = await PrintTestPageAsync(FindInstalledName(TargetUncPath));
             }
             finally { IsBusy = false; }
+            if (paperOut == false) await FindWhyNoPaperAsync();
         }
 
         /// <summary>A printer added through a Local Port has a name of its own, and only its port shows the path.</summary>
@@ -287,9 +302,27 @@ namespace NKOnePrinter.App.ViewModels
             return match == null ? uncPath : match.Name;
         }
 
-        private Task<OperationResult> PrintTestPageAsync(string printerName)
+        /// <summary>Prints a test page and asks whether paper came out. Null when Windows already reported why it did not.</summary>
+        private async Task<bool?> PrintTestPageAsync(string printerName, string p2pHost = null, string p2pPin = null)
         {
-            return _spoolerService.SendTestPrintAndTraceAsync(printerName, onLog: line => Dispatch(() => Log("[TEST PRINT] " + line)));
+            var seen = await _testPrint.SendAsync(printerName, p2pHost, P2PPort, p2pPin, line => Dispatch(() => Log("[IN THỬ] " + line)));
+            var res = TestPrintService.Describe(seen);
+            NotifyResult(res);
+            if (!res.Success) return null;
+
+            bool paperOut = MessageBox.Show(res.Message + "\n\nWindows không biết máy in có ra giấy hay không. Nhìn máy in: trang thử đã ra chưa?\n\nBấm No để app tìm nguyên nhân.",
+                "In trang thử", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes;
+            NotifyResult(paperOut
+                ? OperationResult.Ok("In thử thành công trên \"" + seen.PrinterName + "\".")
+                : OperationResult.Fail("Trang thử không ra giấy trên \"" + seen.PrinterName + "\"."));
+            return paperOut;
+        }
+
+        /// <summary>Goes on to the checks for a printer that prints nothing. The printer is the one in the box on that page.</summary>
+        private async Task FindWhyNoPaperAsync()
+        {
+            Open(FixTab.Symptom);
+            await CheckSymptomAsync(SymptomId.NotPrinting);
         }
         #endregion
 
@@ -363,8 +396,19 @@ namespace NKOnePrinter.App.ViewModels
                     return;
                 case SymptomFix.PrintTestPage:
                     IsBusy = true;
-                    try { NotifyResult(await PrintTestPageAsync(step.PrinterName)); }
+                    bool? paperOut;
+                    try { paperOut = await PrintTestPageAsync(step.PrinterName); }
                     finally { IsBusy = false; }
+                    if (paperOut != false) return;
+                    if (_lastSymptom != SymptomId.NotPrinting)
+                    {
+                        await FindWhyNoPaperAsync();
+                        return;
+                    }
+                    // Every check on this PC has just passed, so what is left is the printer itself.
+                    SelectedGuide = null;
+                    Open(FixTab.Guides);
+                    StatusBanner = "Windows trên máy này không có lỗi. Chọn hướng dẫn đúng với những gì bạn thấy ở máy in.";
                     return;
                 case SymptomFix.ApplyPreset:
                     if (!ConfirmPreset(step.Preset)) return;

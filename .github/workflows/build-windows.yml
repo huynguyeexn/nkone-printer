@@ -43,7 +43,6 @@ jobs:
         run: |
           $outDir = "dist/NKOnePrinterDoctor"
           New-Item -ItemType Directory -Path "$outDir/drivers" -Force | Out-Null
-          New-Item -ItemType Directory -Path "$outDir/backups" -Force | Out-Null
           # True Single-File: only NKOnePrinterDoctor.exe is required (NKOnePrinter.Core.dll is embedded inside)
           Copy-Item "src/NKOnePrinter.App/bin/Release/net48/NKOnePrinterDoctor.exe" -Destination $outDir -Force
           Copy-Item "src/NKOnePrinter.App/bin/Release/net48/NKOnePrinterDoctor.exe" -Destination "dist/NKOnePrinterDoctor.exe" -Force
@@ -72,7 +71,7 @@ jobs:
 
           ### Tải nhanh
           - **`NKOnePrinterDoctor.exe`**: Tải trực tiếp và chạy ngay với quyền Administrator (khuyên dùng).
-          - **`NKOnePrinterDoctor-win.zip`**: Bản đóng gói kèm thư mục `drivers/`, `backups/` và `README.md`.
+          - **`NKOnePrinterDoctor-win.zip`**: Bản đóng gói kèm thư mục `drivers/` và `README.md`.
 
           ### Điểm nổi bật
           - Kiểm tra điều kiện share cho máy Host và máy trạm, sửa theo triệu chứng, file kết nối ``.nkprinter`` cho máy trạm, tìm lại Host khi đổi IP, canh Spooler trên máy Host, kiểm tra cập nhật Windows gây lỗi in.

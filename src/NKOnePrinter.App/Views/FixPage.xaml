@@ -79,7 +79,7 @@
                         <DockPanel Margin="0,0,0,6">
                             <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="12,0,0,0">
                                 <Button Content="In trang thử" Style="{StaticResource SecondaryButton}" Command="{Binding SendTestPrintTraceCommand}" Margin="0,0,8,0"
-                                        ToolTip="In một trang thử tới máy in ở ô phía trên, rồi theo dõi lệnh in vài giây để phát hiện lệnh bị kẹt (Size = 0)." />
+                                        ToolTip="In một trang thử tới máy in ở ô phía trên, rồi theo dõi lệnh in vài giây. App báo lệnh đã gửi xong, đang chờ máy in hay bị kẹt." />
                                 <Button Content="Chạy kiểm tra" Style="{StaticResource PrimaryButton}" Command="{Binding RunFullTraceCommand}"
                                         ToolTip="Kiểm tra lần lượt 7 tầng. Chỉ đọc, không thay đổi gì." />
                             </StackPanel>

@@ -10,11 +10,44 @@ namespace NKOnePrinter.Core.Services
     /// </summary>
     public class AppDataStore
     {
+        private const string Backups = "backups";
+
         private readonly string _root;
 
         public AppDataStore(string root = null)
         {
-            _root = root ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "NKOnePrinterDoctor", "data");
+            _root = root ?? DefaultRoot;
+        }
+
+        public static string DefaultRoot
+        {
+            get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "NKOnePrinterDoctor", "data"); }
+        }
+
+        /// <summary>Where versions up to 1.5.0 kept backups. On a USB stick this folder can hold those of several PCs.</summary>
+        public static string OldBackupsFolder
+        {
+            get { return Path.Combine(AppDomain.CurrentDomain.BaseDirectory, Backups); }
+        }
+
+        /// <summary>The backups folder of this PC, or one under another root for tests.</summary>
+        public static string BackupsFolder(string root = null)
+        {
+            return Path.Combine(string.IsNullOrWhiteSpace(root) ? DefaultRoot : root, Backups);
+        }
+
+        /// <summary>
+        /// Takes over what an older version saved next to the exe, so that its change can still be undone. Only from a
+        /// fixed disk: on a USB stick the file may describe another PC.
+        /// </summary>
+        public static void AdoptOldState(string newPath)
+        {
+            string old = Path.Combine(OldBackupsFolder, Path.GetFileName(newPath));
+            if (File.Exists(newPath) || !File.Exists(old)) return;
+            string drive = Path.GetPathRoot(old);
+            if (drive.StartsWith(@"\\") || new DriveInfo(drive).DriveType != DriveType.Fixed) return;
+            Directory.CreateDirectory(Path.GetDirectoryName(newPath));
+            File.Move(old, newPath);
         }
 
         public string PathOf(string fileName)

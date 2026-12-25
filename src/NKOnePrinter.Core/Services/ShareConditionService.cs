@@ -90,7 +90,7 @@ namespace NKOnePrinter.Core.Services
         private IEnumerable<ShareCondition> CheckSharedPrinters()
         {
             const string title = "Máy in đã bật Share";
-            const string howTo = "Mở Printer properties của máy in, tab Sharing, tick Share this printer và đặt tên share ngắn, không dấu.";
+            const string howTo = "Vào tab \"Máy in\" ở trên, đặt tên share ngắn, không dấu rồi bấm \"Share\".";
             if (!_pc.IsServiceRunning("Spooler"))
             {
                 yield return Missing(title, "Chưa đọc được vì Print Spooler đang dừng.", "Bật Print Spooler rồi kiểm tra lại.", ShareFix.None);
@@ -99,16 +99,16 @@ namespace NKOnePrinter.Core.Services
             var printers = _pc.ListSharedPrinters();
             if (printers.Count == 0)
             {
-                yield return WithGuide(GuideId.SharePrinter, Missing(title, "Chưa có máy in nào được share.", howTo, ShareFix.OpenPrinters));
+                yield return WithGuide(GuideId.SharePrinter, Missing(title, "Chưa có máy in nào được share.", howTo, ShareFix.OpenPrinterShares));
                 yield break;
             }
             yield return Met(title, "Đang share: " + string.Join(", ", printers.Select(p => p.Name)) + ".", "Tắt share máy in nào không còn dùng chung.");
 
-            var closed = printers.Where(p => p.EveryoneCanPrint == false).Select(p => p.Name).ToList();
+            var closed = printers.Where(p => p.EveryoneCanPrint == false && !p.ShareAccountCanPrint).Select(p => p.Name).ToList();
             yield return closed.Count == 0
-                ? Met("Quyền in", "Tài khoản thường được phép in.", "Mặc định Windows cho Everyone quyền Print.")
+                ? Met("Quyền in", printers.All(p => p.EveryoneCanPrint != false) ? "Tài khoản thường được phép in." : "Tài khoản share được phép in.", "Mặc định Windows cho Everyone quyền Print.")
                 : WithGuide(GuideId.SharePrinter, Advised("Quyền in", "Chỉ một số tài khoản được in trên: " + string.Join(", ", closed) + ".",
-                    "Mở Printer properties, tab Security, cho Everyone hoặc tài khoản share quyền Print.", ShareFix.OpenPrinters));
+                    "Vào tab \"Máy in\" ở trên, bấm \"Cho phép in\" ở máy in đó.", ShareFix.OpenPrinterShares));
 
             var bidi = printers.Where(p => p.SendsBidiFile).Select(p => p.Name).ToList();
             if (bidi.Count > 0)
@@ -118,10 +118,7 @@ namespace NKOnePrinter.Core.Services
 
         private IEnumerable<ShareCondition> CheckFirewall()
         {
-            var active = _pc.ListNetworks().Select(n => ProfileOf(n.Category)).ToList();
-            // The advice for a public network is to make it private, and each profile has rules of its own.
-            if (active.Contains(FirewallService.PublicProfile)) active.Add(FirewallService.PrivateProfile);
-            var profiles = active.Distinct().Where(_pc.IsFirewallOn).ToList();
+            var profiles = FirewallService.ProfilesOf(_pc.ListNetworks()).Where(_pc.IsFirewallOn).ToList();
             const string advice = "Bật nhóm rule File and Printer Sharing trong Windows Firewall cho mạng Private. Nếu mạng đang là Public thì đổi sang Private trước. Nếu dùng phần mềm diệt virus có firewall riêng, mở thêm trong phần mềm đó.";
             if (profiles.Count == 0)
             {
@@ -206,7 +203,7 @@ namespace NKOnePrinter.Core.Services
             const string title = "Nhận lệnh in qua Named Pipes";
             int? protocols = _pc.ReadRegistry(RegistryAuditService.KeyPolicyRpc, "RpcProtocols");
             yield return protocols == 7
-                ? Met(title, "Đang nhận cả TCP và Named Pipes.", "Khi mọi máy trạm đã là Windows 11, có thể hoàn tác ở \"Nâng cao\", tab \"Registry\".", ShareFix.None, ShareNeed.Situational)
+                ? Preset(Met(title, "Đang nhận cả TCP và Named Pipes.", "Khi mọi máy trạm đã là Windows 11, nên đưa về mặc định.", ShareFix.ApplyPreset, ShareNeed.Situational), FixPresetId.ListenRpcRestoreDefault)
                 : Preset(Situational(title, "Chỉ nhận qua TCP (mặc định của Windows 11 từ 22H2).",
                     "Chỉ bật khi máy trạm báo 0x00000709 hoặc 0x0000011b, thường là Windows 7, 8.1 hoặc 10 cũ.", ShareFix.ApplyPreset), FixPresetId.ListenRpcNamedPipes);
         }
@@ -215,7 +212,7 @@ namespace NKOnePrinter.Core.Services
         {
             const string title = "Cho phép máy trạm cũ (0x0000011b)";
             return _pc.ReadRegistry(RegistryAuditService.KeyControlPrint, "RpcAuthnLevelPrivacyEnabled") == 0
-                ? Met(title, "Đang cho phép.", "Khi mọi máy trạm đã cập nhật Windows, nên hoàn tác ở \"Nâng cao\", tab \"Registry\".", ShareFix.None, ShareNeed.Situational)
+                ? Preset(Met(title, "Đang cho phép.", "Khi mọi máy trạm đã cập nhật Windows, nên đưa về mặc định.", ShareFix.ApplyPreset, ShareNeed.Situational), FixPresetId.Fix0x0000011bRestoreDefault)
                 : Preset(Situational(title, "Windows đang yêu cầu mã hóa RPC (mặc định, an toàn).",
                     "Chỉ bật khi máy trạm báo 0x0000011b và không cập nhật Windows được. Bật mục này làm máy kém an toàn hơn.", ShareFix.ApplyPreset), FixPresetId.Fix0x0000011b);
         }
@@ -319,7 +316,7 @@ namespace NKOnePrinter.Core.Services
         {
             const string title = "Người dùng thường tự lấy driver từ Host";
             return _pc.ReadRegistry(RegistryAuditService.KeyPolicyPointAndPrint, "RestrictDriverInstallationToAdministrators") == 0
-                ? Met(title, "Đang cho phép.", "Kém an toàn hơn mặc định. Cài xong máy in nên hoàn tác ở \"Nâng cao\", tab \"Registry\".", ShareFix.None, ShareNeed.Situational)
+                ? Preset(Met(title, "Đang cho phép.", "Kém an toàn hơn mặc định. Cài xong máy in nên đưa về mặc định.", ShareFix.ApplyPreset, ShareNeed.Situational), FixPresetId.Fix0x00000bcbRestoreDefault)
                 : Preset(Situational(title, "Chỉ quản trị viên được cài driver (mặc định, an toàn).",
                     "Thêm máy in bằng app này thì không cần bật. Chỉ bật khi người dùng thường tự thêm và báo 0x00000bcb.", ShareFix.ApplyPreset), FixPresetId.Fix0x00000bcb);
         }
@@ -337,14 +334,18 @@ namespace NKOnePrinter.Core.Services
             const string guest = "Vào Host không mật khẩu (Guest)";
             const string why = "Chỉ bật khi Host không yêu cầu mật khẩu và không đổi được. An toàn hơn là dùng tài khoản share.";
             yield return allowed
-                ? Met(guest, "Đang cho phép.", why, ShareFix.None, ShareNeed.Situational)
+                ? Preset(Met(guest, "Đang cho phép.", "Kém an toàn hơn. Khi đã dùng tài khoản share, nên đưa về mặc định.", ShareFix.ApplyPreset, ShareNeed.Situational), FixPresetId.GuestAuthRestoreDefault)
                 : Preset(needed ? Missing(guest, "Host này cần mục này nhưng máy đang chặn.", why, ShareFix.ApplyPreset, ShareNeed.Situational)
                     : Situational(guest, "Đang chặn (mặc định, an toàn).", why, ShareFix.ApplyPreset), FixPresetId.FixAllowInsecureGuestAuth);
 
             const string signing = "Bắt buộc SMB Signing";
             const string signingWhy = "Bắt buộc ký thì không vào được bằng Guest. Dùng tài khoản và mật khẩu thì không cần tắt.";
             bool required = SigningRequired(RegistryAuditService.KeyLanmanParams, inbound: false);
-            yield return !required
+            // Older Windows sets the value to 0 by itself, so there it is nobody's change to take back.
+            bool turnedOff = !required && _pc.WindowsBuild >= Windows11Version24H2 && !_pc.IsHomeEdition;
+            yield return turnedOff
+                ? Preset(Met(signing, "Đã bỏ bắt buộc.", "Kém an toàn hơn. Khi Host đã nâng cấp hoặc đã dùng tài khoản share, nên đưa về mặc định.", ShareFix.ApplyPreset, ShareNeed.Situational), FixPresetId.SmbSigningRestoreDefault)
+                : !required
                 ? Met(signing, "Không bắt buộc.", signingWhy, ShareFix.None, ShareNeed.Situational)
                 : Preset(needed ? Missing(signing, "Đang bắt buộc nên Guest không vào được Host.", signingWhy, ShareFix.ApplyPreset, ShareNeed.Situational)
                     : Met(signing, "Đang bắt buộc (an toàn).", signingWhy, ShareFix.ApplyPreset, ShareNeed.Situational), FixPresetId.FixSmbSigningWin11);
@@ -411,12 +412,6 @@ namespace NKOnePrinter.Core.Services
             int? set = _pc.ReadRegistry(key, "RequireSecuritySignature");
             if (set != null) return set != 0;
             return _pc.WindowsBuild >= Windows11Version24H2 && !_pc.IsHomeEdition && !(inbound && _pc.IsServerEdition);
-        }
-
-        private static int ProfileOf(int category)
-        {
-            return category == NetworkInfo.Public ? FirewallService.PublicProfile
-                : category == NetworkInfo.Private ? FirewallService.PrivateProfile : FirewallService.DomainProfile;
         }
 
         /// <summary>A check that Windows refuses to answer becomes a row of its own instead of hiding the other results.</summary>

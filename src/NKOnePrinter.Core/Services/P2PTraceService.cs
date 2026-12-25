@@ -113,8 +113,8 @@ namespace NKOnePrinter.Core.Services
                 RpcAuthnLevelPrivacyEnabled = FormatRegVal(_registry.GetValue(RegistryAuditService.KeyControlPrint, "RpcAuthnLevelPrivacyEnabled")),
                 RpcUseNamedPipeProtocol = FormatRegVal(_registry.GetValue(RegistryAuditService.KeyPolicyRpc, "RpcUseNamedPipeProtocol")),
                 RestrictDriverInstallToAdmins = FormatRegVal(_registry.GetValue(RegistryAuditService.KeyPolicyPointAndPrint, "RestrictDriverInstallationToAdministrators")),
-                FirewallSmb445Open = health.FirewallSmb445Open,
-                FirewallRpc135Open = health.FirewallRpc135Open,
+                FirewallSmb445Open = health.FirewallSmb445Open == true, // Older versions of the app read a plain true or false.
+                FirewallRpc135Open = health.FirewallRpc135Open == true,
                 SharedPrinters = printers.Where(p => p.IsShared).ToList(),
                 InstalledDrivers = drivers,
                 ActiveSmbSessions = sessions
@@ -294,7 +294,7 @@ namespace NKOnePrinter.Core.Services
             {
                 Category = "Firewall trên Host (445 / 135)",
                 ClientValue = "-",
-                HostValue = string.Format("445:{0}, 135:{1}", host.FirewallSmb445Open ? "Mở" : "Đóng", host.FirewallRpc135Open ? "Mở" : "Đóng"),
+                HostValue = string.Format("445:{0}, 135:{1}", host.FirewallSmb445Open ? "Mở" : "Chưa mở", host.FirewallRpc135Open ? "Mở" : "Chưa mở"),
                 Status = fwOk ? CheckStatus.Ok : CheckStatus.Warning,
                 Analysis = fwOk ? "Firewall trên Host đã mở rule cho SMB/RPC." : "Kiểm tra lại File and Printer Sharing trên Firewall của Host."
             });

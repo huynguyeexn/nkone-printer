@@ -9,7 +9,7 @@ Menu có 6 mục, xếp theo việc cần làm:
 |---|---|
 | **Trang chủ** | Chọn việc cần làm, xem nhanh dịch vụ in và máy in đang share |
 | **Sửa lỗi in** | Tìm nguyên nhân theo triệu chứng, kiểm tra 7 tầng, tra mã lỗi, hướng dẫn tự làm có hình |
-| **Máy này share máy in** | Điều kiện của máy Host, tài khoản share, gửi file kết nối, tự canh dịch vụ in |
+| **Máy này share máy in** | Điều kiện của máy Host, share máy in và cho phép in, tài khoản share, gửi file kết nối, tự canh dịch vụ in |
 | **Máy này cần in** | Thêm máy in, điều kiện của máy trạm, tài khoản đã lưu, Host đổi địa chỉ |
 | **Hàng đợi và driver** | Lệnh in, dịch vụ in, Canon CAPT, cài và gỡ driver |
 | **Nâng cao** | Registry và backup, so sánh hai máy, hồ sơ công ty, mạng, công cụ Windows |
@@ -19,12 +19,13 @@ Menu có 6 mục, xếp theo việc cần làm:
 - **Kiểm tra trên từng máy**: ổ đĩa chứa lệnh in bị đầy, in nhầm máy mặc định, hết giấy, hết mực, nắp máy mở, driver có sẵn của Windows thay cho driver của hãng, in nâng cao làm chậm, driver làm sập dịch vụ in, dịch vụ phụ thuộc bị hỏng. Lệnh in đang chờ máy in không bao giờ bị khuyên xóa.
 - **Điều kiện share máy in**: liệt kê mọi thứ máy Host và máy trạm cần có (dịch vụ, Firewall, loại mạng, quyền in, tài khoản, policy, nguồn USB, chế độ ngủ...), mục nào thiếu, cần bật hay tắt gì, và sửa một lượt các mục an toàn. Mục làm máy kém an toàn hơn (như `0x0000011b`) luôn tách riêng, chỉ bật khi cần.
 - **File kết nối (`.nkprinter`)**: máy Host xuất file (hoặc cả thư mục kèm app và driver). Máy trạm mở file, nhập mật khẩu (nếu tài khoản có) rồi bấm một nút để thêm máy in. File không chứa mật khẩu.
+- **Share máy in và cho phép in** (tab "Máy in" trên máy Host): đặt tên share, bật hoặc tắt share, xem ai in được và thêm quyền in cho mọi tài khoản hoặc cho riêng tài khoản share. Quyền đang có được giữ nguyên.
 - **Host đổi IP**: phát hiện máy in đang trỏ sai địa chỉ, tìm lại đúng máy theo tên và địa chỉ MAC, rồi trỏ lại.
 - **Canh Spooler trên máy Host**: chạy nền dưới khay hệ thống, tự bật lại Spooler khi bị dừng, báo khi lệnh in kẹt quá 3 phút, có nút tắt để hoàn tác.
 - **Kiểm tra cập nhật Windows**: đánh dấu bản từng gây lỗi in và bản cài gần lúc bắt đầu lỗi.
 - **Trace 7 tầng (Client Mode), Test Print Live Job Tracer & P2P Live Trace (Host Mode)**:
   - Kiểm tra Registry cục bộ, Spooler, DNS/NetBIOS/Ping, TCP Port 445 (SMB) & 135 (RPC), Credential & SMB Session (`IPC$` / `print$`), Win32 `OpenPrinter` & Driver Compatibility.
-  - Gửi trang in thử & theo dõi vòng đời job từ Client sang Host P2P để bắt lỗi kẹt `Size = 0`.
+  - Gửi trang in thử & theo dõi vòng đời job từ Client sang Host P2P để bắt lỗi kẹt `Size = 0`. App hỏi giấy đã ra chưa, vì lệnh in rời hàng đợi chưa chắc máy in đã in.
   - Hỗ trợ bật **Host Listener (`TCP 19100` + PIN 6 số)** để so sánh cấu hình hai máy.
 - **Registry Audit, Ô Tra Cứu Mã Lỗi & One-Click Fix (tự động Backup `.reg` + Rollback 1 chạm)**:
   - Sửa lỗi `0x0000070d` (khôi phục `Environments\Windows x64`, `Drivers\Version-3`, `Print Processors\winprint`, `Monitors\Local Port`).
@@ -32,6 +33,8 @@ Menu có 6 mục, xếp theo việc cần làm:
   - Sửa lỗi **SMB Signing Windows 11 24H2** (`RequireSecuritySignature = 0` / mã lỗi `0x00000040`, `0x00000032`).
   - Sửa lỗi `0x00000709` (Win11 22H2+ RPC over Named Pipes + nút khôi phục mặc định).
   - Hướng dẫn `0x0000007e`, `0x0000007c`, `0x000006e4`: dẫn tới đúng chỗ thêm máy in hoặc cài driver. Trên Host có nút bỏ file BIDI khi máy trạm báo `0x0000007e`.
+  - Mỗi mục làm máy kém an toàn hơn đều có nút **Về mặc định** khi đang bật.
+  - Backup nằm ở `Program Files\NKOnePrinterDoctor\data\backups` của từng máy và có ghi tên máy. App không khôi phục backup của máy khác. Backup cũ nằm cạnh file `.exe` vẫn hiện trong danh sách, kèm cảnh báo.
   - Sửa lỗi `0x00000bcb` (`RestrictDriverInstallationToAdministrators = 0`).
   - Sửa lỗi `Access Denied` / Guest SMB (`AllowInsecureGuestAuth = 1`).
 - **Quét mạng LAN (LAN Discovery) & Hồ sơ máy in công ty (`printers.json`)**:
@@ -43,9 +46,11 @@ Menu có 6 mục, xếp theo việc cần làm:
 - **Mạng LAN & tài khoản share**:
   - Cảnh báo **trùng Machine SID** (ghost Windows không Sysprep) khi đối chiếu P2P.
   - Tạo **tài khoản share** chỉ dùng qua mạng, không có quyền quản trị và không đăng nhập được tại máy. Mật khẩu là tuỳ chọn; tài khoản không mật khẩu cần bật mục cho phép vào qua mạng (`LimitBlankPasswordUse = 0`), app hỏi trước khi bật và chặn lại được.
+  - Đổi mật khẩu, tạm khóa, mở lại hoặc xóa các tài khoản do app tạo. App không đụng tới tài khoản khác.
   - **Tắt khóa tài khoản khi nhập sai mật khẩu** (Account Lockout Policy) có hoàn tác, và mở khóa tài khoản đang bị khóa.
   - Sửa lỗi không thấy máy trong WORKGROUP, bật/hoàn tác NetBIOS over TCP/IP, bật/tắt Password Protected Sharing.
 - **Fix dịch vụ Scan (WIA) & lối tắt Windows**: mở nhanh Devices and Printers, Print Management, Credential Manager, Services...
+- **Nhật ký**: mọi lệnh và lỗi được ghi vào `Program Files\NKOnePrinterDoctor\data\logs`, mỗi ngày một file, giữ 30 ngày. Khi có lỗi ngoài dự kiến, app báo lỗi rồi chạy tiếp. Nhật ký không chứa mật khẩu.
 - **Mô tả khi rê chuột** cho mọi nút và ô nhập.
 - **Chế độ CLI / Silent Mode** (không mở GUI, trả exit code `0`/`1` cho GPO/PsExec/`.bat`):
   ```powershell

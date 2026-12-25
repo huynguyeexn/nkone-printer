@@ -20,8 +20,7 @@ namespace NKOnePrinter.Core.Services
 
         public LanSharingService(string baseDir = null)
         {
-            string root = string.IsNullOrWhiteSpace(baseDir) ? AppDomain.CurrentDomain.BaseDirectory : baseDir;
-            _netbiosStateFile = Path.Combine(root, "backups", "netbios_state.json");
+            _netbiosStateFile = Path.Combine(AppDataStore.BackupsFolder(baseDir), "netbios_state.json");
         }
 
         public OperationResult FixWorkgroupVisibility()
@@ -220,6 +219,7 @@ namespace NKOnePrinter.Core.Services
 
         private List<NetbiosAdapterState> LoadNetbiosState()
         {
+            AppDataStore.AdoptOldState(_netbiosStateFile);
             if (!File.Exists(_netbiosStateFile)) return new List<NetbiosAdapterState>();
             return SimpleJson.Deserialize<List<NetbiosAdapterState>>(File.ReadAllText(_netbiosStateFile, Encoding.UTF8))
                 ?? new List<NetbiosAdapterState>();

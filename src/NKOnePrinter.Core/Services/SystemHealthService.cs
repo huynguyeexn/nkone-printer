@@ -53,11 +53,10 @@ namespace NKOnePrinter.Core.Services
                 report.Services.Add(item);
             }
 
-            // Check Firewall rules via netsh (locale-independent port check)
-            var fw445 = ProcessRunner.RunSync("netsh.exe", "advfirewall firewall show rule name=all dir=in", 10000);
-            string fwOut = fw445.StdOut ?? string.Empty;
-            report.FirewallSmb445Open = fwOut.IndexOf("445", StringComparison.OrdinalIgnoreCase) >= 0;
-            report.FirewallRpc135Open = fwOut.IndexOf("135", StringComparison.OrdinalIgnoreCase) >= 0;
+            bool? smb, rpc;
+            FirewallService.ReadSharingPorts(out smb, out rpc);
+            report.FirewallSmb445Open = smb;
+            report.FirewallRpc135Open = rpc;
 
             report.PrintEvents = ReadPrintServiceEvents(40);
             return report;

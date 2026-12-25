@@ -14,12 +14,14 @@ namespace NKOnePrinter.Core.Services
         private readonly IRegistryProvider _registry;
         private readonly RegistryAuditService _audit;
         private readonly LanSharingService _lanSharing;
+        private readonly PrinterSharingService _printerSharing;
 
-        public SystemShareProbe(IRegistryProvider registry, RegistryAuditService audit, LanSharingService lanSharing)
+        public SystemShareProbe(IRegistryProvider registry, RegistryAuditService audit, LanSharingService lanSharing, PrinterSharingService printerSharing)
         {
             _registry = registry;
             _audit = audit;
             _lanSharing = lanSharing;
+            _printerSharing = printerSharing;
         }
 
         public int WindowsBuild
@@ -87,7 +89,17 @@ namespace NKOnePrinter.Core.Services
             int err;
             return WinSpoolNative.EnumeratePrinters(WinSpoolNative.PRINTER_ENUM_LOCAL, null, out err)
                 .Where(p => p.IsShared)
-                .Select(p => new SharedPrinterInfo { Name = p.Name, EveryoneCanPrint = PrinterPermissionService.EveryoneCanPrint(p.Name), SendsBidiFile = PrinterBidiService.SendsBidiFile(p.Name) })
+                .Select(p =>
+                {
+                    bool? everyone = PrinterPermissionService.EveryoneCanPrint(p.Name);
+                    return new SharedPrinterInfo
+                    {
+                        Name = p.Name,
+                        EveryoneCanPrint = everyone,
+                        ShareAccountCanPrint = everyone == false && _printerSharing.AllowedAccounts(p.Name).Count > 0,
+                        SendsBidiFile = PrinterBidiService.SendsBidiFile(p.Name)
+                    };
+                })
                 .ToList();
         }
 

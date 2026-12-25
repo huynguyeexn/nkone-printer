@@ -22,8 +22,7 @@ namespace NKOnePrinter.Core.Services
 
         public AccountLockoutService(string baseDir = null)
         {
-            string root = string.IsNullOrWhiteSpace(baseDir) ? AppDomain.CurrentDomain.BaseDirectory : baseDir;
-            _stateFile = Path.Combine(root, "backups", "lockout_policy.json");
+            _stateFile = Path.Combine(AppDataStore.BackupsFolder(baseDir), "lockout_policy.json");
         }
 
         /// <summary>Returns the current policy, or null when Windows does not report it.</summary>
@@ -88,6 +87,7 @@ namespace NKOnePrinter.Core.Services
         {
             try
             {
+                AppDataStore.AdoptOldState(_stateFile);
                 var saved = File.Exists(_stateFile)
                     ? SimpleJson.Deserialize<LockoutPolicy>(File.ReadAllText(_stateFile, Encoding.UTF8))
                     : null;

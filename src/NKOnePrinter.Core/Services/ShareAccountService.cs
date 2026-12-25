@@ -1,15 +1,20 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
+using System.Security.Principal;
 using NKOnePrinter.Core.Models;
 using NKOnePrinter.Core.Native;
 
 namespace NKOnePrinter.Core.Services
 {
-    /// <summary>Creates the local account that client PCs use to reach the printers shared by this host.</summary>
+    /// <summary>Creates and looks after the local accounts that client PCs use to reach the printers shared by this host.</summary>
     public class ShareAccountService
     {
         public const int MinPasswordLength = 8;
         private const int MaxUserNameLength = 20;
+        private const int PasswordTooWeak = 2245;
+        /// <summary>Marks the accounts made by this app. It never touches any other account.</summary>
+        private const string Comment = "Tai khoan share may in (NKOne Printer Doctor)";
         private const string KeyLsa = @"SYSTEM\CurrentControlSet\Control\Lsa";
         private const string LimitBlankPassword = "LimitBlankPasswordUse";
         private const string InvalidNameChars = "\"/\\[]:;|=,+*?<>@";
@@ -77,7 +82,7 @@ namespace NKOnePrinter.Core.Services
             string name = userName.Trim();
             AppLogBus.Emit("ACCOUNT", "Tạo tài khoản share máy in: " + name);
             bool blank = string.IsNullOrEmpty(password);
-            int rc = LocalAccountNative.AddUser(name, password ?? string.Empty, "Tai khoan share may in (NKOne Printer Doctor)");
+            int rc = LocalAccountNative.AddUser(name, password ?? string.Empty, Comment);
             switch (rc)
             {
                 case LocalAccountNative.NERR_Success:
@@ -93,14 +98,108 @@ namespace NKOnePrinter.Core.Services
                             blank ? ", mật khẩu để trống" : string.Empty),
                         warning ?? "Tài khoản chỉ dùng qua mạng: không đăng nhập được tại máy này và không có quyền quản trị.");
                 case LocalAccountNative.NERR_UserExists:
-                    return OperationResult.Fail("Tài khoản " + name + " đã tồn tại. App không đổi tài khoản có sẵn, hãy chọn tên khác.", rc);
-                case 2245:
-                    return OperationResult.Fail(blank
-                        ? "Chính sách mật khẩu của Windows trên máy này không cho tạo tài khoản không mật khẩu. Hãy đặt mật khẩu."
-                        : "Mật khẩu chưa đạt chính sách của Windows trên máy này (độ dài hoặc độ phức tạp).", rc);
+                    return OperationResult.Fail("Tài khoản " + name + " đã tồn tại. Nếu do app tạo thì đổi mật khẩu ở danh sách bên dưới, nếu không thì chọn tên khác.", rc);
+                case PasswordTooWeak:
+                    return RejectedPassword(blank);
                 default:
                     return OperationResult.Fail("Không tạo được tài khoản (mã " + rc + "): " + new System.ComponentModel.Win32Exception(rc).Message, rc);
             }
+        }
+
+        private static OperationResult RejectedPassword(bool blank)
+        {
+            return OperationResult.Fail(blank
+                ? "Chính sách mật khẩu của Windows trên máy này không cho tài khoản không mật khẩu. Hãy đặt mật khẩu."
+                : "Mật khẩu chưa đạt chính sách của Windows trên máy này (độ dài, độ phức tạp, hoặc trùng mật khẩu cũ).", PasswordTooWeak);
+        }
+
+        /// <summary>The accounts made by this app. Empty when Windows does not list any.</summary>
+        public List<ShareAccountInfo> ListAccounts()
+        {
+            try
+            {
+                var accounts = LocalAccountNative.ListUsers(Comment);
+                foreach (var account in accounts)
+                {
+                    try { account.Sid = LocalAccountNative.GetLocalAccountSid(account.Name); }
+                    catch (IdentityNotMappedException) { }
+                }
+                return accounts.OrderBy(a => a.Name).ToList();
+            }
+            catch (Exception ex)
+            {
+                AppLogBus.Emit("ACCOUNT", "Không đọc được danh sách tài khoản: " + ex.Message);
+                return new List<ShareAccountInfo>();
+            }
+        }
+
+        public OperationResult ChangePassword(string name, string password)
+        {
+            string problem = Validate(name, password, Environment.MachineName);
+            if (problem != null) return OperationResult.Fail(problem);
+            return ChangeOwn(name, "Đổi mật khẩu tài khoản " + name, account =>
+            {
+                bool blank = string.IsNullOrEmpty(password);
+                int rc = LocalAccountNative.SetPassword(name, password ?? string.Empty);
+                if (rc == PasswordTooWeak) return RejectedPassword(blank);
+                if (rc != LocalAccountNative.NERR_Success) return Failed("Không đổi được mật khẩu của " + name, rc);
+                if (blank && !IsBlankPasswordAllowed())
+                {
+                    var allow = SetBlankPasswordAllowed(true);
+                    if (!allow.Success) return OperationResult.Fail("Đã bỏ mật khẩu nhưng máy khác chưa vào được bằng tài khoản này. " + allow.Message);
+                }
+                return OperationResult.Ok("Đã đổi mật khẩu của " + name + ". Trên từng máy trạm, mở \"Máy này cần in\", tab \"Tài khoản đã lưu\" và nhập lại mật khẩu mới, nếu không máy đó sẽ không in được.");
+            });
+        }
+
+        public OperationResult SetEnabled(string name, bool enabled)
+        {
+            return ChangeOwn(name, (enabled ? "Bật lại tài khoản " : "Tắt tài khoản ") + name, account =>
+            {
+                LocalAccountNative.SetAccountEnabled(account.Sid, enabled);
+                return OperationResult.Ok(enabled
+                    ? "Đã bật lại " + name + ", máy khác vào được như trước."
+                    : "Đã tắt " + name + ". Máy đang kết nối sẵn có thể còn dùng được đến khi ngắt kết nối.");
+            });
+        }
+
+        public OperationResult Delete(string name)
+        {
+            return ChangeOwn(name, "Xóa tài khoản " + name, account =>
+            {
+                int rc = LocalAccountNative.DeleteUser(name);
+                if (rc != LocalAccountNative.NERR_Success) return Failed("Không xóa được tài khoản " + name, rc);
+                string note = null;
+                try
+                {
+                    // Windows would otherwise keep these entries for an account that no longer exists.
+                    LocalAccountNative.SetAccountRight(account.Sid, LocalAccountNative.DenyInteractiveLogonRight, false);
+                    LocalAccountNative.SetAccountRight(account.Sid, LocalAccountNative.DenyRemoteInteractiveLogonRight, false);
+                }
+                catch (Exception ex) { note = "Còn sót cấu hình quyền đăng nhập của tài khoản này: " + ex.Message; }
+                return OperationResult.Ok("Đã xóa tài khoản " + name + ". Máy nào đang dùng tài khoản này phải nhập tài khoản khác.", note);
+            });
+        }
+
+        /// <summary>Runs a change only on an account that this app made, looked up again right before the change.</summary>
+        private OperationResult ChangeOwn(string name, string logText, Func<ShareAccountInfo, OperationResult> change)
+        {
+            try
+            {
+                var account = ListAccounts().FirstOrDefault(a => a.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+                if (account == null || account.Sid == null) return OperationResult.Fail("Không tìm thấy tài khoản " + name + " do app tạo trên máy này.");
+                AppLogBus.Emit("ACCOUNT", logText);
+                return change(account);
+            }
+            catch (Exception ex)
+            {
+                return OperationResult.Fail("Không đổi được tài khoản " + name + ": " + ex.Message);
+            }
+        }
+
+        private static OperationResult Failed(string what, int code)
+        {
+            return OperationResult.Fail(what + " (mã " + code + "): " + new System.ComponentModel.Win32Exception(code).Message, code);
         }
 
         private static string DenySignInAtPc(string userName)

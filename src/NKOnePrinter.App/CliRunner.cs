@@ -41,6 +41,7 @@ namespace NKOnePrinter.App
             Action<string> write = msg =>
             {
                 actionLog.Add(msg);
+                FileLog.Default.Write(msg);
                 if (!silent) Console.WriteLine(msg);
             };
 

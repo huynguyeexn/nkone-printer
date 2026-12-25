@@ -37,7 +37,7 @@
                             <DockPanel Margin="0,0,0,6">
                                 <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="12,0,0,0">
                                     <Button Content="Backup ngay" Style="{StaticResource SecondaryButton}" Command="{Binding CreateManualBackupCommand}"
-                                            ToolTip="Lưu các khóa Registry liên quan đến máy in ra file .reg trong thư mục backups cạnh app." />
+                                            ToolTip="Lưu các khóa Registry liên quan đến máy in ra file .reg, để riêng cho máy này trong Program Files\NKOnePrinterDoctor\data\backups." />
                                 </StackPanel>
                                 <TextBlock Text="Bản backup" Style="{StaticResource SectionTitle}" />
                             </DockPanel>
@@ -45,7 +45,7 @@
                         <ItemsControl ItemsSource="{Binding Backups}" Focusable="False">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <c:InfoRow State="{Binding Timestamp, StringFormat='dd/MM/yyyy HH:mm'}" Title="{Binding Reason}" Note="{Binding FilePath}">
+                                    <c:InfoRow State="{Binding Timestamp, StringFormat='dd/MM/yyyy HH:mm'}" Title="{Binding Reason}" Detail="{Binding OriginText}" Note="{Binding FilePath}">
                                         <Button Content="Hoàn tác về bản này" Style="{StaticResource DangerButton}" Command="{Binding DataContext.RestoreBackupCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"
                                                 ToolTip="Đưa Registry máy in về lúc tạo bản backup này, kể cả xóa giá trị mà app đã thêm sau đó. App hỏi trước khi làm." />
                                     </c:InfoRow>
@@ -141,7 +141,7 @@
                                 <Button Content="Đọc file" Style="{StaticResource SecondaryButton}" Command="{Binding LoadProfilesCommand}" Margin="8,0,8,0"
                                         ToolTip="Đọc danh sách máy in từ file ở đường dẫn bên trái." />
                                 <Button Content="Tạo file mẫu" Style="{StaticResource SecondaryButton}" Command="{Binding CreateSampleProfilesCommand}"
-                                        ToolTip="Tạo file printers.json mẫu để bạn sửa lại. File đang có ở đường dẫn này sẽ bị ghi đè." />
+                                        ToolTip="Tạo file printers.json mẫu để bạn sửa lại. Nếu đã có file, app hỏi trước và giữ lại bản cũ." />
                             </StackPanel>
                             <TextBox Text="{Binding ProfileFilePath, UpdateSourceTrigger=PropertyChanged}"
                                      ToolTip="Đường dẫn file printers.json." />
