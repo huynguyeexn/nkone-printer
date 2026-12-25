@@ -13,6 +13,10 @@ namespace NKOnePrinter.Core.Services
 {
     public class LanDiscoveryService
     {
+        /// <summary>A PC that lets others in but does not answer about its printers would otherwise hold up the scan for a minute.</summary>
+        private const int ListPrintersMs = 10000;
+        private const string NoAnswer = "(Máy này không trả lời danh sách máy in)";
+
         private readonly PrinterModelService _modelService = new PrinterModelService();
 
         public static string DetectLocalSubnetPrefix()
@@ -97,9 +101,14 @@ namespace NKOnePrinter.Core.Services
 
                                 if (open445)
                                 {
-                                    int err;
-                                    var shares = WinSpoolNative.EnumeratePrinters(WinSpoolNative.PRINTER_ENUM_NAME, @"\\" + ip, out err);
-                                    if (err == 0 && shares.Count > 0)
+                                    int err = 0;
+                                    var shares = await SlowCall.RunAsync(() => WinSpoolNative.EnumeratePrinters(WinSpoolNative.PRINTER_ENUM_NAME, @"\\" + ip, out err),
+                                        ListPrintersMs, null, cancellationToken);
+                                    if (shares == null)
+                                    {
+                                        sharedSummary = NoAnswer;
+                                    }
+                                    else if (err == 0 && shares.Count > 0)
                                     {
                                         var shared = shares.Where(IsReachable).Select(PrinterNameOf).ToList();
                                         sharedSummary = shared.Count > 0 ? string.Join(", ", shared) : "(Không có máy in share)";
@@ -118,6 +127,7 @@ namespace NKOnePrinter.Core.Services
                                 if (open9100) ports.Add("9100(RAW)");
 
                                 string model = await modelTask;
+                                if (cancellationToken.IsCancellationRequested) return;
                                 var device = new LanDiscoveredDevice
                                 {
                                     IpAddress = ip,
@@ -190,7 +200,8 @@ namespace NKOnePrinter.Core.Services
                 using (var client = new TcpClient())
                 {
                     var connectTask = client.ConnectAsync(ip, port);
-                    var finished = await Task.WhenAny(connectTask, Task.Delay(timeoutMs));
+                    connectTask.IgnoreError();
+                    var finished = await Task.WhenAny(connectTask, Task.Delay(timeoutMs)).ConfigureAwait(false);
                     return finished == connectTask && client.Connected;
                 }
             }
@@ -204,11 +215,10 @@ namespace NKOnePrinter.Core.Services
         {
             try
             {
-                var dnsTask = Dns.GetHostEntryAsync(ip);
-                var finished = await Task.WhenAny(dnsTask, Task.Delay(timeoutMs));
-                if (finished == dnsTask && dnsTask.Status == TaskStatus.RanToCompletion && dnsTask.Result != null)
+                var entry = await SlowCall.RunAsync(() => Dns.GetHostEntry(ip), timeoutMs, null).ConfigureAwait(false);
+                if (entry != null)
                 {
-                    string name = dnsTask.Result.HostName;
+                    string name = entry.HostName;
                     int dot = name.IndexOf('.');
                     return dot > 0 ? name.Substring(0, dot) : name;
                 }

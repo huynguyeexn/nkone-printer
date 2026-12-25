@@ -82,7 +82,6 @@ namespace NKOnePrinter.App.ViewModels
             CoreServices = new ObservableCollection<ServiceStatusModel>();
             PrintEvents = new ObservableCollection<EventLogEntryModel>();
             P2PComparisons = new ObservableCollection<P2PComparisonItem>();
-            HostSharedPrinters = new ObservableCollection<PrinterInfoModel>();
             WsdPrinters = new ObservableCollection<AddressRow<WsdPrinterItem>>();
             DiscoveredDevices = new ObservableCollection<LanDiscoveredDevice>();
             OfficeProfiles = new ObservableCollection<PrinterProfileEntry>();
@@ -110,8 +109,8 @@ namespace NKOnePrinter.App.ViewModels
             InitSharePathPickers();
             InitNavigation();
             InitFeatures();
-            RefreshInitialData();
             StartSpoolerMonitorTimer();
+            LoadInitialData();
         }
 
         #region Collections
@@ -126,7 +125,6 @@ namespace NKOnePrinter.App.ViewModels
         public ObservableCollection<ServiceStatusModel> CoreServices { get; private set; }
         public ObservableCollection<EventLogEntryModel> PrintEvents { get; private set; }
         public ObservableCollection<P2PComparisonItem> P2PComparisons { get; private set; }
-        public ObservableCollection<PrinterInfoModel> HostSharedPrinters { get; private set; }
         public ObservableCollection<AddressRow<WsdPrinterItem>> WsdPrinters { get; private set; }
         public ObservableCollection<LanDiscoveredDevice> DiscoveredDevices { get; private set; }
         public ObservableCollection<PrinterProfileEntry> OfficeProfiles { get; private set; }
@@ -232,7 +230,7 @@ namespace NKOnePrinter.App.ViewModels
                 if (value != null)
                 {
                     SelectedInfPath = value.InfPath;
-                    ParseCurrentInf();
+                    ParseCurrentInfInBackground();
                 }
             }
         }
@@ -300,6 +298,8 @@ namespace NKOnePrinter.App.ViewModels
         private string _lanSubnetPrefix;
         public string LanSubnetPrefix { get { return _lanSubnetPrefix; } set { _lanSubnetPrefix = value; OnPropertyChanged(); } }
         private string _lanScanProgressText;
+        private bool _isScanningLan;
+        public bool IsScanningLan { get { return _isScanningLan; } set { _isScanningLan = value; OnPropertyChanged(); } }
         public string LanScanProgressText { get { return _lanScanProgressText; } set { _lanScanProgressText = value; OnPropertyChanged(); } }
         private string _profileFilePath;
         public string ProfileFilePath { get { return _profileFilePath; } set { _profileFilePath = value; OnPropertyChanged(); } }
@@ -335,7 +335,7 @@ namespace NKOnePrinter.App.ViewModels
         public ICommand RefreshWsdPrintersCommand { get; private set; }
         public ICommand MigrateWsdToTcpIpCommand { get; private set; }
 
-        public ICommand RefreshSpoolerAndHealthCommand { get; private set; }
+        public ICommand RefreshPrintQueueCommand { get; private set; }
         public ICommand CancelJobCommand { get; private set; }
         public ICommand RestartSpoolerCommand { get; private set; }
         public ICommand ResetSpoolerCommand { get; private set; }
@@ -347,6 +347,7 @@ namespace NKOnePrinter.App.ViewModels
         public ICommand ExportReportCommand { get; private set; }
 
         public ICommand ScanLanCommand { get; private set; }
+        public ICommand StopLanScanCommand { get; private set; }
         public ICommand UseDiscoveredDeviceCommand { get; private set; }
         public ICommand LoadProfilesCommand { get; private set; }
         public ICommand BrowseProfilesCommand { get; private set; }
@@ -382,10 +383,10 @@ namespace NKOnePrinter.App.ViewModels
             {
                 var res = await RunExclusiveAsync("Đang thêm máy in...", () => AddSharedPrinter((string)path));
                 if (res == null || !res.Success) return;
-                RefreshAvailablePrinterPaths();
+                await RefreshInstalledPrintersAsync();
                 await RunFullTraceAsync();
             });
-            FixErrorCodeCommand = new RelayCommand(() =>
+            FixErrorCodeCommand = new RelayCommand(async () =>
             {
                 if (!CanFixError) return;
                 switch (ErrorResult.Guide)
@@ -399,53 +400,45 @@ namespace NKOnePrinter.App.ViewModels
                         Open(QueueTab.Driver);
                         break;
                     default:
-                        ConfirmAndApplyPreset(ErrorResult.RecommendedPreset);
+                        await ConfirmAndApplyPresetAsync(ErrorResult.RecommendedPreset);
                         break;
                 }
             });
 
-            RefreshRegistryCommand = new RelayCommand(RefreshRegistry);
-            ApplyPresetCommand = new RelayCommand(preset => ConfirmAndApplyPreset((FixPresetId)preset));
-            CreateManualBackupCommand = new RelayCommand(() =>
+            RefreshRegistryCommand = new RelayCommand(async () => await RefreshRegistryAsync());
+            ApplyPresetCommand = new RelayCommand(async preset => await ConfirmAndApplyPresetAsync((FixPresetId)preset));
+            CreateManualBackupCommand = new RelayCommand(async () =>
             {
-                var rec = _backupService.CreateBackup("Backup thủ công");
-                NotifyResult(OperationResult.Ok("Đã tạo backup Registry: " + rec.FilePath));
-                RefreshBackups();
+                await RunExclusiveAsync("Đang tạo backup Registry...",
+                    () => OperationResult.Ok("Đã tạo backup Registry: " + _backupService.CreateBackup("Backup thủ công").FilePath));
+                await RefreshBackupsAsync();
             });
-            RestoreBackupCommand = new RelayCommand(param =>
+            RestoreBackupCommand = new RelayCommand(async param =>
             {
                 var backup = (BackupRecord)param;
                 string origin = backup.IsFromUnknownMachine
                     ? "\n\nBản này do phiên bản cũ tạo và không ghi tên máy. Nếu app từng chạy từ USB trên máy khác thì đây có thể là Registry của máy đó. Chỉ tiếp tục khi chắc chắn bản này của máy này."
                     : string.Empty;
                 if (!Confirm("Đưa các khóa Registry của máy in về lúc " + backup.Timestamp.ToString("dd/MM/yyyy HH:mm:ss") + "? Mọi thay đổi sau lúc đó sẽ mất." + origin, true)) return;
-                NotifyResult(_backupService.RestoreBackup(backup));
-                RefreshRegistry();
+                await RunExclusiveAsync("Đang khôi phục Registry...", () => _backupService.RestoreBackup(backup));
+                await RefreshRegistryAsync();
             });
 
-            RefreshCredentialsCommand = new RelayCommand(RefreshCredentials);
-            SaveCredentialCommand = new RelayCommand(() =>
-            {
-                var login = _credentialService.TestSmbLogin(CredHost, CredUser, CredPassword);
-                if (OfferGuestAccess(login)) login = _credentialService.TestSmbLogin(CredHost, CredUser, CredPassword);
-                NotifyResult(login);
-                if (!login.Success && !Confirm("Chưa đăng nhập được vào Host:\n" + login.Message + "\n\nVẫn lưu tài khoản này?", true)) return;
-                NotifyResult(_credentialService.SaveCredential(CredHost, CredUser, CredPassword));
-                RefreshCredentials();
-            });
-            DeleteCredentialCommand = new RelayCommand(param =>
+            RefreshCredentialsCommand = new RelayCommand(async () => await RefreshCredentialsAsync());
+            SaveCredentialCommand = new RelayCommand(async () => await SaveCredentialAsync());
+            DeleteCredentialCommand = new RelayCommand(async param =>
             {
                 string target = ((CredentialInfo)param).TargetName;
                 if (!Confirm("Xóa tài khoản đã lưu cho \"" + target + "\"? Windows sẽ hỏi lại mật khẩu khi vào máy đó.", true)) return;
                 NotifyResult(_credentialService.DeleteCredential(target));
-                RefreshCredentials();
+                await RefreshCredentialsAsync();
             });
-            TestSmbLoginCommand = new RelayCommand(() => NotifyResult(_credentialService.TestSmbLogin(CredHost, CredUser, CredPassword)));
+            TestSmbLoginCommand = new RelayCommand(async () => await TestCredentialAsync(CredHost, CredUser, CredPassword));
 
-            RefreshDriversCommand = new RelayCommand(RefreshDrivers);
+            RefreshDriversCommand = new RelayCommand(async () => await RefreshDriversAsync());
             BrowseInfCommand = new RelayCommand(BrowseInfFile);
-            ScanCatalogCommand = new RelayCommand(RefreshDriverCatalog);
-            BrowseCatalogCommand = new RelayCommand(BrowseDriverCatalog);
+            ScanCatalogCommand = new RelayCommand(async () => await RefreshDriverCatalogAsync());
+            BrowseCatalogCommand = new RelayCommand(async () => await BrowseDriverCatalogAsync());
             InstallDriverCommand = new RelayCommand(async () => await InstallSelectedDriverAsync());
             ForceRemoveDriverCommand = new RelayCommand(async driver => await ForceRemoveDriverAsync((DriverInfoModel)driver));
 
@@ -454,60 +447,64 @@ namespace NKOnePrinter.App.ViewModels
                 string path = SmbPathPicker.Text.Trim();
                 await RunExclusiveAsync("Đang thêm máy in...", () => AddSharedPrinter(path));
             });
-            AddLocalPortPrinterCommand = new RelayCommand(() =>
+            AddLocalPortPrinterCommand = new RelayCommand(async () =>
             {
-                string drv = SelectedDriverForAdd != null ? SelectedDriverForAdd.Name : string.Empty;
-                NotifyResult(_printerProvision.AddLocalPortSharePrinter(LocalPortPrinterName, LocalPortPathPicker.Text.Trim(), drv));
+                string name = LocalPortPrinterName, path = LocalPortPathPicker.Text.Trim(), driver = SelectedDriverName ?? string.Empty;
+                await RunExclusiveAsync("Đang thêm máy in...", () => _printerProvision.AddLocalPortSharePrinter(name, path, driver));
             });
-            AddTcpIpPrinterCommand = new RelayCommand(() =>
+            AddTcpIpPrinterCommand = new RelayCommand(async () =>
             {
-                string drv = SelectedDriverForAdd != null ? SelectedDriverForAdd.Name : string.Empty;
-                NotifyResult(_printerProvision.AddTcpIpPrinter(TcpPrinterName, TcpIpAddress, TcpPortNumber, drv));
+                string name = TcpPrinterName, address = TcpIpAddress, driver = SelectedDriverName ?? string.Empty;
+                int port = TcpPortNumber;
+                await RunExclusiveAsync("Đang thêm máy in...", () => _printerProvision.AddTcpIpPrinter(name, address, port, driver));
             });
-            RefreshWsdPrintersCommand = new RelayCommand(RefreshWsdPrinters);
-            MigrateWsdToTcpIpCommand = new RelayCommand(param =>
+            RefreshWsdPrintersCommand = new RelayCommand(async () => await RefreshWsdPrintersAsync());
+            MigrateWsdToTcpIpCommand = new RelayCommand(async param =>
             {
                 var row = (AddressRow<WsdPrinterItem>)param;
-                NotifyResult(_wsdService.MigrateWsdPrinterToTcpIp(row.Item.PrinterName, row.Address.Text.Trim(), 9100));
-                RefreshWsdPrinters();
+                string address = row.Address.Text.Trim();
+                if (await RunExclusiveAsync("Đang đổi cổng máy in...", () => _wsdService.MigrateWsdPrinterToTcpIp(row.Item.PrinterName, address, 9100)) == null) return;
+                await RefreshWsdPrintersAsync();
             });
 
-            RefreshSpoolerAndHealthCommand = new RelayCommand(RefreshSpoolerAndHealth);
-            CancelJobCommand = new RelayCommand(param =>
+            RefreshPrintQueueCommand = new RelayCommand(async () => await RefreshPrintQueueAsync());
+            CancelJobCommand = new RelayCommand(async param =>
             {
                 var job = (PrintJobInfoModel)param;
-                NotifyResult(_spoolerService.CancelJob(job.PrinterName, job.JobId));
-                RefreshSpoolerAndHealth();
+                if (await RunExclusiveAsync("Đang hủy lệnh in...", () => _spoolerService.CancelJob(job.PrinterName, job.JobId)) == null) return;
+                await RefreshPrintQueueAsync();
             });
-            RestartSpoolerCommand = new RelayCommand(() =>
+            RestartSpoolerCommand = new RelayCommand(async () =>
             {
-                NotifyResult(_spoolerService.RestartSpooler());
-                RefreshSpoolerAndHealth();
+                if (await RunExclusiveAsync("Đang khởi động lại dịch vụ in...", _spoolerService.RestartSpooler) == null) return;
+                await RefreshPrintQueueAsync();
             });
-            ResetSpoolerCommand = new RelayCommand(() =>
+            ResetSpoolerCommand = new RelayCommand(async () =>
             {
-                if (!Confirm("Xóa TẤT CẢ lệnh in đang chờ của mọi máy in trên máy này" + (ClearDriverCacheOnReset ? ", kèm file driver x64 đã lưu (có thể phải cài lại driver)" : string.Empty)
+                bool clearDrivers = ClearDriverCacheOnReset;
+                if (!Confirm("Xóa TẤT CẢ lệnh in đang chờ của mọi máy in trên máy này" + (clearDrivers ? ", kèm file driver x64 đã lưu (có thể phải cài lại driver)" : string.Empty)
                     + "? Không hoàn tác được.", true)) return;
-                NotifyResult(_spoolerService.ResetSpoolerAndClearQueue(ClearDriverCacheOnReset));
-                RefreshSpoolerAndHealth();
+                if (await RunExclusiveAsync("Đang xóa toàn bộ hàng đợi...", () => _spoolerService.ResetSpoolerAndClearQueue(clearDrivers)) == null) return;
+                await RefreshPrintQueueAsync();
             });
-            RestartCaptCommand = new RelayCommand(() => NotifyResult(_captService.RestartCaptStatusMonitorProcesses()));
+            RestartCaptCommand = new RelayCommand(async () => await RunExclusiveAsync("Đang khởi động lại Canon CAPT...", _captService.RestartCaptStatusMonitorProcesses));
             RunSfcCommand = new RelayCommand(async () => await RunSfcScanAsync());
 
-            ToggleHostListenerCommand = new RelayCommand(ToggleHostListener);
+            ToggleHostListenerCommand = new RelayCommand(async () => await ToggleHostListenerAsync());
             ConnectP2PClientCommand = new RelayCommand(async () => await ConnectP2PAsync());
             ExportReportCommand = new RelayCommand(ExportReport);
 
             ScanLanCommand = new RelayCommand(async () => await ScanLanAsync());
+            StopLanScanCommand = new RelayCommand(StopLanScan);
             UseDiscoveredDeviceCommand = new RelayCommand(device => UseDiscoveredDevice((LanDiscoveredDevice)device));
-            LoadProfilesCommand = new RelayCommand(LoadOfficeProfiles);
-            BrowseProfilesCommand = new RelayCommand(BrowseProfiles);
-            CreateSampleProfilesCommand = new RelayCommand(() =>
+            LoadProfilesCommand = new RelayCommand(async () => await LoadOfficeProfilesAsync());
+            BrowseProfilesCommand = new RelayCommand(async () => await BrowseProfilesAsync());
+            CreateSampleProfilesCommand = new RelayCommand(async () =>
             {
                 if (_profileService.HasProfiles(ProfileFilePath) &&
                     !Confirm("Đã có danh sách máy in ở:\n" + ProfileFilePath + "\n\nThay bằng danh sách mẫu? App giữ bản đang có thành một file khác cùng thư mục.", true)) return;
                 NotifyResult(_profileService.ReplaceWithSample(ProfileFilePath));
-                LoadOfficeProfiles();
+                await LoadOfficeProfilesAsync();
             });
             InstallSelectedProfilesCommand = new RelayCommand(async () => await InstallSelectedProfilesAsync());
             ClearLogsCommand = new RelayCommand(() =>
@@ -532,7 +529,7 @@ namespace NKOnePrinter.App.ViewModels
             FixScanServiceCommand = new RelayCommand(async () =>
             {
                 await RunExclusiveAsync("Đang bật dịch vụ Scan (WIA)...", _healthService.FixScanService);
-                RefreshSpoolerAndHealth();
+                await RefreshSystemHealthAsync();
             });
             CopyMachineIdentityCommand = new RelayCommand(() =>
             {
@@ -544,12 +541,12 @@ namespace NKOnePrinter.App.ViewModels
             UndoLockoutCommand = new RelayCommand(async () =>
             {
                 await RunExclusiveAsync("Đang hoàn tác chính sách khóa tài khoản...", _lockoutService.UndoLockout);
-                RefreshLockoutPolicy();
+                await RefreshLockoutPolicyAsync();
             });
             UnlockAccountsCommand = new RelayCommand(async () =>
             {
                 await RunExclusiveAsync("Đang mở khóa tài khoản...", _lockoutService.UnlockAccounts);
-                RefreshShareAccounts();
+                await RefreshShareAccountsAsync();
             });
             FixWorkgroupCommand = new RelayCommand(async () =>
                 await RunExclusiveAsync("Đang bật các dịch vụ tìm máy trong WORKGROUP...", _lanSharingService.FixWorkgroupVisibility));
@@ -560,51 +557,78 @@ namespace NKOnePrinter.App.ViewModels
             EnablePasswordSharingCommand = new RelayCommand(async () =>
             {
                 await RunExclusiveAsync("Đang bật lại yêu cầu mật khẩu...", () => _lanSharingService.SetPasswordRequired(true));
-                RefreshPasswordSharingState();
+                await RefreshPasswordSharingStateAsync();
             });
             AllowBlankPasswordCommand = new RelayCommand(async () =>
             {
                 if (!Confirm(BlankPasswordRisk + "\n\nBạn vẫn muốn cho phép?", true)) return;
                 await RunExclusiveAsync("Đang cho phép tài khoản không mật khẩu...", () => _shareAccountService.SetBlankPasswordAllowed(true));
-                RefreshBlankPasswordState();
+                await RefreshBlankPasswordStateAsync();
             });
             BlockBlankPasswordCommand = new RelayCommand(async () =>
             {
                 await RunExclusiveAsync("Đang chặn tài khoản không mật khẩu...", () => _shareAccountService.SetBlankPasswordAllowed(false));
-                RefreshBlankPasswordState();
+                await RefreshBlankPasswordStateAsync();
             });
         }
 
-        private void RefreshInitialData()
-        {
-            RefreshRegistry();
-            RefreshBackups();
-            RefreshCredentials();
-            RefreshDrivers();
-            RefreshDriverCatalog();
-            RefreshSpoolerAndHealth();
-            RefreshWsdPrinters();
-            RefreshPasswordSharingState();
-            RefreshBlankPasswordState();
-            RefreshLockoutPolicy();
-            LoadOfficeProfiles();
-            RefreshAvailablePrinterPaths();
-            RefreshSharedPrinters();
-            RefreshShareAccounts();
-            RefreshPrinterShares();
+        private readonly Dictionary<string, int> _reads = new Dictionary<string, int>();
 
-            string host;
-            string share;
-            NetworkTraceService.ParseUncPrinterPath(TargetUncPath, out host, out share);
-            CredHost = host;
-            P2PTargetHost = host;
-            SmbPathPicker.Text = TargetUncPath;
-            LocalPortPathPicker.Text = TargetUncPath;
+        /// <summary>
+        /// Reads something from Windows without holding up the window, then shows it. An answer is dropped when the same thing has
+        /// been asked again since, so that a slow old answer never replaces a newer one. Call it on the UI thread.
+        /// </summary>
+        private async Task ReadAsync<T>(Func<T> read, Action<T> show, [CallerMemberName] string what = null)
+        {
+            int number;
+            _reads.TryGetValue(what, out number);
+            _reads[what] = ++number;
+            var result = await Task.Run(read);
+            if (_reads[what] == number) show(result);
         }
 
+        private static void Replace<T>(ObservableCollection<T> shown, IEnumerable<T> items)
+        {
+            shown.Clear();
+            foreach (var item in items) shown.Add(item);
+        }
+
+        /// <summary>
+        /// Fills the pages after the window is on screen. Printers of a host that is off can keep Windows busy for a minute, so
+        /// they are read apart from the rest.
+        /// </summary>
+        private void LoadInitialData()
+        {
+            var printers = LoadInTurnAsync(LoadOfficeProfilesAsync, RefreshInstalledPrintersAsync, () => ShowPrintQueueAsync(() => _installedPrinters));
+            var thisPc = LoadInTurnAsync(RefreshRegistryAsync, RefreshBackupsAsync, RefreshCredentialsAsync, RefreshDriversAsync, RefreshDriverCatalogAsync,
+                RefreshSharedPrintersAsync, RefreshShareAccountsAsync, RefreshPrinterSharesAsync, RefreshWsdPrintersAsync,
+                RefreshPasswordSharingStateAsync, RefreshBlankPasswordStateAsync, RefreshLockoutPolicyAsync, () => Task.Run(() => _p2pHost.RemoveLeftoverRule()));
+        }
+
+        /// <summary>One part that cannot be read does not keep the others from showing.</summary>
+        private async Task LoadInTurnAsync(params Func<Task>[] parts)
+        {
+            foreach (var load in parts)
+            {
+                try { await load(); }
+                catch (Exception ex) { Log("[LỖI] Không đọc được một phần thông tin của máy này: " + ex.Message); }
+            }
+        }
+
+        private async Task RefreshInstalledPrintersAsync()
+        {
+            await ReadAsync(_spoolerService.ListLocalAndConnectedPrinters, printers =>
+            {
+                _installedPrinters = printers;
+                RefreshAvailablePrinterPaths();
+                OnPropertyChanged("PrinterPlaceText");
+            });
+        }
+
+        /// <summary>Rebuilds the list of paths to choose from out of what the app already knows.</summary>
         private void RefreshAvailablePrinterPaths()
         {
-            var seen = new System.Collections.Generic.HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             Action<string> addIfNew = path =>
             {
                 if (!string.IsNullOrWhiteSpace(path))
@@ -617,7 +641,6 @@ namespace NKOnePrinter.App.ViewModels
             AvailablePrinterPaths.Clear();
 
             // 1. Installed local & network shared printers on this PC
-            _installedPrinters = _spoolerService.ListLocalAndConnectedPrinters();
             foreach (var p in _installedPrinters)
             {
                 addIfNew(p.Name);
@@ -708,79 +731,106 @@ namespace NKOnePrinter.App.ViewModels
             if (paperOut == false) await FindWhyNoPaperAsync();
         }
 
-        private void ConfirmAndApplyPreset(FixPresetId preset)
+        private async Task ConfirmAndApplyPresetAsync(FixPresetId preset)
         {
-            if (ConfirmPreset(preset)) ExecuteRegistryPreset(preset);
+            if (ConfirmPreset(preset)) await ExecuteRegistryPresetAsync(preset);
         }
 
-        private void ExecuteRegistryPreset(FixPresetId preset)
+        /// <summary>Returns null when the app was busy, so that nothing was changed.</summary>
+        private async Task<OperationResult> ExecuteRegistryPresetAsync(FixPresetId preset)
         {
-            var res = _registryAudit.ApplyPreset(preset, true);
-            NotifyResult(res);
-            if (res.Success)
+            OperationResult restart = null;
+            var res = await RunExclusiveAsync("Đang sửa Registry và khởi động lại dịch vụ in...", () =>
             {
-                Log(_spoolerService.RestartSpooler().Message);
-            }
-            RefreshRegistry();
-            RefreshBackups();
+                var applied = _registryAudit.ApplyPreset(preset, true);
+                if (applied.Success) restart = _spoolerService.RestartSpooler();
+                return applied;
+            });
+            if (res == null) return null;
+            if (restart != null) Log(restart.Message);
+            await RefreshRegistryAsync();
+            await RefreshBackupsAsync();
+            return res;
         }
 
-        private void RefreshRegistry()
+        private Task RefreshRegistryAsync()
         {
-            RegistryChecks.Clear();
-            foreach (var item in _registryAudit.AuditAll()) RegistryChecks.Add(item);
+            return ReadAsync(() => _registryAudit.AuditAll().ToList(), checks => Replace(RegistryChecks, checks));
         }
 
-        private void RefreshBackups()
+        private Task RefreshBackupsAsync()
         {
-            Backups.Clear();
-            foreach (var b in _backupService.ListBackups()) Backups.Add(b);
+            return ReadAsync(() => _backupService.ListBackups().ToList(), backups => Replace(Backups, backups));
         }
 
-        private void RefreshCredentials()
+        private Task RefreshCredentialsAsync()
         {
-            Credentials.Clear();
-            foreach (var c in _credentialService.ListCredentials()) Credentials.Add(c);
-            OnPropertyChanged("CredUsers");
-            OnPropertyChanged("ConnectUsers");
-        }
-
-        private void RefreshDrivers()
-        {
-            InstalledDrivers.Clear();
-            int err;
-            foreach (var d in _driverService.ListInstalledDrivers(out err)) InstalledDrivers.Add(d);
-            if (err != 0)
+            return ReadAsync(() => _credentialService.ListCredentials(), saved =>
             {
-                var info = ErrorCodeCatalog.Lookup(err);
-                Log(string.Format("[CẢNH BÁO] Liệt kê Driver gặp lỗi {0}: {1}", info.HexCode, info.SummaryVi));
-            }
-            if (SelectedDriverForAdd == null && InstalledDrivers.Count > 0)
-                SelectedDriverForAdd = InstalledDrivers[0];
+                Replace(Credentials, saved);
+                OnPropertyChanged("CredUsers");
+                OnPropertyChanged("ConnectUsers");
+            });
         }
 
-        private void RefreshDriverCatalog()
+        private async Task<OperationResult> TestCredentialAsync(string host, string user, string password)
         {
-            DriverCatalog.Clear();
-            foreach (var entry in _driverService.ScanDriverCatalog(CustomDriverCatalogPath)) DriverCatalog.Add(entry);
+            return await RunExclusiveAsync("Đang thử đăng nhập vào " + host + "...", () => _credentialService.TestReachableSmbLogin(host, user, password));
         }
 
-        private void BrowseDriverCatalog()
+        private async Task SaveCredentialAsync()
+        {
+            string host = CredHost, user = CredUser, password = CredPassword;
+            var login = await TestCredentialAsync(host, user, password);
+            if (login == null) return;
+            if (await OfferGuestAccessAsync(login))
+            {
+                login = await TestCredentialAsync(host, user, password);
+                if (login == null) return;
+            }
+            if (!login.Success && !Confirm("Chưa đăng nhập được vào Host:\n" + login.Message + "\n\nVẫn lưu tài khoản này?", true)) return;
+            NotifyResult(_credentialService.SaveCredential(host, user, password));
+            await RefreshCredentialsAsync();
+        }
+
+        private async Task RefreshDriversAsync()
+        {
+            int err = 0;
+            await ReadAsync(() => _driverService.ListInstalledDrivers(out err), drivers =>
+            {
+                string chosen = SelectedDriverName;
+                Replace(InstalledDrivers, drivers);
+                if (err != 0)
+                {
+                    var info = ErrorCodeCatalog.Lookup(err);
+                    Log(string.Format("[CẢNH BÁO] Liệt kê Driver gặp lỗi {0}: {1}", info.HexCode, info.SummaryVi));
+                }
+                SelectedDriverForAdd = InstalledDrivers.FirstOrDefault(d => d.Name == chosen) ?? InstalledDrivers.FirstOrDefault();
+            });
+        }
+
+        private Task RefreshDriverCatalogAsync()
+        {
+            string folder = CustomDriverCatalogPath;
+            return ReadAsync(() => _driverService.ScanDriverCatalog(folder), entries => Replace(DriverCatalog, entries));
+        }
+
+        private async Task BrowseDriverCatalogAsync()
         {
             using (var dlg = new System.Windows.Forms.FolderBrowserDialog { Description = "Chọn thư mục chứa driver máy in", SelectedPath = CustomDriverCatalogPath, ShowNewFolderButton = false })
             {
                 if (dlg.ShowDialog() != System.Windows.Forms.DialogResult.OK) return;
                 CustomDriverCatalogPath = dlg.SelectedPath;
             }
-            RefreshDriverCatalog();
+            await RefreshDriverCatalogAsync();
         }
 
-        private void BrowseProfiles()
+        private async Task BrowseProfilesAsync()
         {
             var dlg = new OpenFileDialog { Title = "Chọn danh sách máy in của công ty", Filter = "Danh sách máy in (*.json)|*.json" };
             if (dlg.ShowDialog() != true) return;
             ProfileFilePath = dlg.FileName;
-            LoadOfficeProfiles();
+            await LoadOfficeProfilesAsync();
         }
 
         private void BrowseInfFile()
@@ -793,26 +843,32 @@ namespace NKOnePrinter.App.ViewModels
             if (dlg.ShowDialog() == true)
             {
                 SelectedInfPath = dlg.FileName;
-                ParseCurrentInf();
+                ParseCurrentInfInBackground();
             }
         }
 
-        private void ParseCurrentInf()
+        /// <summary>Not awaited, because it starts from a property. An error reaches the person like any other.</summary>
+        private async void ParseCurrentInfInBackground()
         {
+            string path = SelectedInfPath;
+            // Empty until the file is read, so that a model of the previous file cannot be installed from this one.
             InfModels.Clear();
-            var parsed = _driverService.ParseInf(SelectedInfPath);
-            if (!parsed.Success)
+            SelectedInfModel = null;
+            await ReadAsync(() => _driverService.ParseInf(path), parsed =>
             {
-                StatusBanner = parsed.ErrorMessage;
-                Log("[INF] " + parsed.ErrorMessage);
-                return;
-            }
-            foreach (var m in parsed.Models) InfModels.Add(m);
-            if (InfModels.Count > 0)
-            {
-                SelectedInfModel = InfModels[0];
-                StatusBanner = string.Format("Đã đọc {0} model từ {1}.", InfModels.Count, Path.GetFileName(SelectedInfPath));
-            }
+                if (!parsed.Success)
+                {
+                    StatusBanner = parsed.ErrorMessage;
+                    Log("[INF] " + parsed.ErrorMessage);
+                    return;
+                }
+                Replace(InfModels, parsed.Models);
+                if (InfModels.Count > 0)
+                {
+                    SelectedInfModel = InfModels[0];
+                    StatusBanner = string.Format("Đã đọc {0} model từ {1}.", InfModels.Count, Path.GetFileName(path));
+                }
+            });
         }
 
         private async Task InstallSelectedDriverAsync()
@@ -823,9 +879,10 @@ namespace NKOnePrinter.App.ViewModels
             StatusBanner = "Đang cài driver " + model + "...";
             try
             {
-                var res = await _driverService.InstallDriverFromInfAsync(SelectedInfPath, model, line => Dispatch(() => Log("[DRV] " + line)));
+                string path = SelectedInfPath;
+                var res = await Task.Run(() => _driverService.InstallDriverFromInfAsync(path, model, line => Dispatch(() => Log("[DRV] " + line))));
                 NotifyResult(res);
-                RefreshDrivers();
+                await RefreshDriversAsync();
             }
             finally { IsBusy = false; }
         }
@@ -845,43 +902,55 @@ namespace NKOnePrinter.App.ViewModels
             IsBusy = true;
             try
             {
-                var res = await _driverService.ForceRemoveDriverAsync(
+                var res = await Task.Run(() => _driverService.ForceRemoveDriverAsync(
                     driver.Name,
                     driver.Environment,
                     _spoolerService,
-                    line => Dispatch(() => Log("[FORCE-DEL] " + line)));
+                    line => Dispatch(() => Log("[FORCE-DEL] " + line))));
                 NotifyResult(res);
-                RefreshDrivers();
+                await RefreshDriversAsync();
             }
             finally { IsBusy = false; }
         }
 
-        private void RefreshWsdPrinters()
+        private Task RefreshWsdPrintersAsync()
         {
-            WsdPrinters.Clear();
-            foreach (var w in _wsdService.DetectWsdPrinters()) WsdPrinters.Add(new AddressRow<WsdPrinterItem>(w, NewPicker(PickerKind.NetworkPrinter, w.ResolvedIp)));
+            return ReadAsync(_wsdService.DetectWsdPrinters,
+                found => Replace(WsdPrinters, found.Select(w => new AddressRow<WsdPrinterItem>(w, NewPicker(PickerKind.NetworkPrinter, w.ResolvedIp)))));
         }
 
         private void StartSpoolerMonitorTimer()
         {
-            UpdateSpoolerHeaderMetrics();
             _spoolerPollTimer = new DispatcherTimer
             {
                 Interval = TimeSpan.FromSeconds(5)
             };
             _spoolerPollTimer.Tick += async (s, e) => await UpdateSpoolerHeaderMetricsAsync();
-            _spoolerPollTimer.Start();
         }
 
-        private void UpdateSpoolerHeaderMetrics()
+        private bool _isWindowShown;
+        /// <summary>The state of the print service is only read while someone can see it.</summary>
+        public bool IsWindowShown
         {
-            ApplySpoolerMetricsToHeader(_spoolerService.GetSpoolerMetrics());
+            get { return _isWindowShown; }
+            set
+            {
+                if (_isWindowShown == value) return;
+                _isWindowShown = value;
+                _spoolerPollTimer.IsEnabled = value;
+                if (value) { var ignored = UpdateSpoolerHeaderMetricsAsync(); }
+            }
         }
+
+        private bool _isReadingSpooler;
 
         private async Task UpdateSpoolerHeaderMetricsAsync()
         {
-            var metrics = await Task.Run(() => _spoolerService.GetSpoolerMetrics());
-            ApplySpoolerMetricsToHeader(metrics);
+            // When Windows does not answer, more questions would only pile up.
+            if (_isReadingSpooler) return;
+            _isReadingSpooler = true;
+            try { ApplySpoolerMetricsToHeader(await Task.Run(() => _spoolerService.GetSpoolerMetrics())); }
+            finally { _isReadingSpooler = false; }
         }
 
         private void ApplySpoolerMetricsToHeader(ServiceStatusModel metrics)
@@ -899,30 +968,47 @@ namespace NKOnePrinter.App.ViewModels
                 metrics.Status, metrics.StartType, metrics.ProcessId, metrics.WorkingSetMb);
         }
 
-        private void RefreshSpoolerAndHealth()
+        private bool _isQueueRead;
+        public string EmptyQueueText { get { return _isQueueRead ? "Không có lệnh in nào đang chờ." : "Đang đọc hàng đợi in..."; } }
+
+        private Task RefreshPrintQueueAsync()
         {
-            UpdateSpoolerHeaderMetrics();
+            var header = UpdateSpoolerHeaderMetricsAsync();
+            return Task.WhenAll(header, ShowPrintQueueAsync(_spoolerService.ListLocalAndConnectedPrinters));
+        }
 
-            PrintJobs.Clear();
-            foreach (var job in _spoolerService.ListAllPrintJobs()) PrintJobs.Add(job);
+        private Task ShowPrintQueueAsync(Func<List<PrinterInfoModel>> listPrinters)
+        {
+            return ReadAsync(() =>
+            {
+                var printers = listPrinters();
+                return Tuple.Create(_spoolerService.ListPrintJobs(printers), _captService.InspectCaptEnvironment(printers));
+            }, read =>
+            {
+                _isQueueRead = true;
+                OnPropertyChanged("EmptyQueueText");
+                Replace(PrintJobs, read.Item1);
+                var capt = read.Item2;
+                CaptAdviceText = capt.Advice + (capt.RunningCaptProcesses.Count > 0
+                    ? " | Tiến trình đang chạy: " + string.Join(", ", capt.RunningCaptProcesses)
+                    : string.Empty);
+            });
+        }
 
-            var health = _healthService.InspectSystemHealth();
-            SystemHealthSummary = string.Format("localspl.dll: {0} | winprint.dll: {1} | Firewall 445: {2} | Firewall 135: {3}",
-                health.LocalSplExists ? "OK" : "THIẾU",
-                health.WinPrintExists ? "OK" : "THIẾU",
-                FirewallService.Describe(health.FirewallSmb445Open),
-                FirewallService.Describe(health.FirewallRpc135Open));
-
-            CoreServices.Clear();
-            foreach (var s in health.Services) CoreServices.Add(s);
-
-            PrintEvents.Clear();
-            foreach (var ev in health.PrintEvents) PrintEvents.Add(ev);
-
-            var capt = _captService.InspectCaptEnvironment();
-            CaptAdviceText = capt.Advice + (capt.RunningCaptProcesses.Count > 0
-                ? " | Tiến trình đang chạy: " + string.Join(", ", capt.RunningCaptProcesses)
-                : string.Empty);
+        /// <summary>Reads the firewall and the event log, which is slow, so only the tab that shows them asks for it.</summary>
+        private Task RefreshSystemHealthAsync()
+        {
+            if (SystemHealthSummary == null) SystemHealthSummary = "Đang đọc...";
+            return ReadAsync(_healthService.InspectSystemHealth, health =>
+            {
+                SystemHealthSummary = string.Format("localspl.dll: {0} | winprint.dll: {1} | Firewall 445: {2} | Firewall 135: {3}",
+                    health.LocalSplExists ? "OK" : "THIẾU",
+                    health.WinPrintExists ? "OK" : "THIẾU",
+                    FirewallService.Describe(health.FirewallSmb445Open),
+                    FirewallService.Describe(health.FirewallRpc135Open));
+                Replace(CoreServices, health.Services);
+                Replace(PrintEvents, health.PrintEvents);
+            });
         }
 
         private async Task RunSfcScanAsync()
@@ -940,30 +1026,24 @@ namespace NKOnePrinter.App.ViewModels
             finally { IsBusy = false; }
         }
 
-        private void ToggleHostListener()
+        private async Task ToggleHostListenerAsync()
         {
             if (_p2pHost.IsRunning)
             {
-                _p2pHost.Stop();
+                var stopped = await RunExclusiveAsync("Đang đóng cổng so sánh...", () =>
+                {
+                    _p2pHost.Stop();
+                    return OperationResult.Ok("Đã đóng cổng so sánh.");
+                });
+                if (stopped == null) return;
                 IsHostListenerRunning = false;
                 HostPinDisplay = "(chưa bật)";
-                StatusBanner = "Đã đóng cổng so sánh.";
-                Log(StatusBanner);
+                return;
             }
-            else
-            {
-                var res = _p2pHost.Start(P2PPort);
-                IsHostListenerRunning = _p2pHost.IsRunning;
-                HostPinDisplay = _p2pHost.IsRunning ? _p2pHost.Pin : "(Lỗi)";
-                NotifyResult(res);
-
-                if (_p2pHost.IsRunning)
-                {
-                    var snap = _p2pHost.CaptureHostSnapshot();
-                    HostSharedPrinters.Clear();
-                    foreach (var p in snap.SharedPrinters) HostSharedPrinters.Add(p);
-                }
-            }
+            int port = P2PPort;
+            if (await RunExclusiveAsync("Đang mở cổng so sánh...", () => _p2pHost.Start(port)) == null) return;
+            IsHostListenerRunning = _p2pHost.IsRunning;
+            HostPinDisplay = _p2pHost.IsRunning ? _p2pHost.Pin : "(Lỗi)";
         }
 
         private async Task ConnectP2PAsync()
@@ -979,8 +1059,6 @@ namespace NKOnePrinter.App.ViewModels
                 {
                     var comparisons = await Task.Run(() => _p2pClient.CompareClientAndHost(tuple.Item2));
                     foreach (var cmp in comparisons) P2PComparisons.Add(cmp);
-                    HostSharedPrinters.Clear();
-                    foreach (var p in tuple.Item2.SharedPrinters) HostSharedPrinters.Add(p);
                 }
             }
             finally { IsBusy = false; }
@@ -1007,13 +1085,13 @@ namespace NKOnePrinter.App.ViewModels
             if (string.IsNullOrEmpty(password) && ShareAccountService.Validate(user, password, Environment.MachineName) == null &&
                 !Confirm("Tạo tài khoản " + user.Trim() + " không có mật khẩu?\n\n" + BlankPasswordRisk, true)) return;
             var res = await RunExclusiveAsync("Đang tạo tài khoản share...", () => _shareAccountService.CreateShareUser(user, password));
-            RefreshBlankPasswordState();
+            await RefreshBlankPasswordStateAsync();
             if (res == null || !res.Success) return;
 
             NewShareUser = string.Empty;
             ClearSharePassword();
-            RefreshShareAccounts();
-            RefreshPrinterShares();
+            await RefreshShareAccountsAsync();
+            await RefreshPrinterSharesAsync();
         }
 
         private async Task DisableLockoutAsync()
@@ -1025,13 +1103,13 @@ namespace NKOnePrinter.App.ViewModels
                 "Tắt khóa tài khoản khi nhập sai mật khẩu", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
             if (confirm != MessageBoxResult.Yes) return;
             await RunExclusiveAsync("Đang tắt khóa tài khoản...", _lockoutService.DisableLockout);
-            RefreshLockoutPolicy();
-            RefreshShareAccounts();
+            await RefreshLockoutPolicyAsync();
+            await RefreshShareAccountsAsync();
         }
 
-        private void RefreshLockoutPolicy()
+        private Task RefreshLockoutPolicyAsync()
         {
-            LockoutPolicyText = AccountLockoutService.Describe(_lockoutService.GetPolicy());
+            return ReadAsync(_lockoutService.GetPolicy, policy => LockoutPolicyText = AccountLockoutService.Describe(policy));
         }
 
         private async Task EnableNetbiosAsync()
@@ -1052,24 +1130,29 @@ namespace NKOnePrinter.App.ViewModels
                 "Tắt Password Protected Sharing", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
             if (confirm != MessageBoxResult.Yes) return;
             await RunExclusiveAsync("Đang tắt yêu cầu mật khẩu...", () => _lanSharingService.SetPasswordRequired(false));
-            RefreshPasswordSharingState();
+            await RefreshPasswordSharingStateAsync();
         }
 
-        private void RefreshPasswordSharingState()
+        private Task RefreshPasswordSharingStateAsync()
         {
-            bool? required = _lanSharingService.IsPasswordRequired();
-            IsPasswordSharingOff = required == false;
-            PasswordSharingText = required == null ? "Không đọc được" : required.Value ? "Đang bật" : "Đang tắt";
+            return ReadAsync(_lanSharingService.IsPasswordRequired, required =>
+            {
+                IsPasswordSharingOff = required == false;
+                PasswordSharingText = required == null ? "Không đọc được" : required.Value ? "Đang bật" : "Đang tắt";
+            });
         }
 
         private const string BlankPasswordRisk =
             "KÉM AN TOÀN HƠN: ai cùng mạng biết tên tài khoản là vào được các share của tài khoản đó. Windows áp dụng cho mọi tài khoản không mật khẩu trên máy này, kể cả tài khoản quản trị và Remote Desktop.\n\n" +
             "Chặn lại lúc nào cũng được ở tab \"Tài khoản share\".";
 
-        private void RefreshBlankPasswordState()
+        private Task RefreshBlankPasswordStateAsync()
         {
-            IsBlankPasswordAllowed = _shareAccountService.IsBlankPasswordAllowed();
-            BlankPasswordText = IsBlankPasswordAllowed ? "Cho phép" : "Đang chặn";
+            return ReadAsync(() => _shareAccountService.IsBlankPasswordAllowed(), allowed =>
+            {
+                IsBlankPasswordAllowed = allowed;
+                BlankPasswordText = allowed ? "Cho phép" : "Đang chặn";
+            });
         }
 
         /// <summary>Fills in every place that needs the chosen device, and opens the form that adds it.</summary>
@@ -1103,6 +1186,7 @@ namespace NKOnePrinter.App.ViewModels
             IsBusy = true;
             DiscoveredDevices.Clear();
             _lanScanCts = new CancellationTokenSource();
+            IsScanningLan = true;
             LanScanProgressText = "Đang quét dải " + LanSubnetPrefix + ".1-254...";
             Log(LanScanProgressText);
 
@@ -1111,26 +1195,44 @@ namespace NKOnePrinter.App.ViewModels
                 await _lanService.ScanSubnetAsync(
                     LanSubnetPrefix,
                     dev => Dispatch(() => DiscoveredDevices.Insert(dev.IsThisComputer ? 0 : DiscoveredDevices.Count, dev)),
-                    (done, total) => Dispatch(() => LanScanProgressText = string.Format("Đang quét: {0}/{1} IP ({2} thiết bị tìm thấy)", done, total, DiscoveredDevices.Count)),
+                    (done, total) => Dispatch(() =>
+                    {
+                        if (!_lanScanCts.IsCancellationRequested)
+                            LanScanProgressText = string.Format("Đang quét: {0}/{1} IP ({2} thiết bị tìm thấy)", done, total, DiscoveredDevices.Count);
+                    }),
                     _lanScanCts.Token);
 
-                LanScanProgressText = string.Format("Quét hoàn tất: Tìm thấy {0} máy chủ Share / máy in IP.", DiscoveredDevices.Count);
+                LanScanProgressText = string.Format(_lanScanCts.IsCancellationRequested
+                    ? "Đã dừng quét. Tìm thấy {0} máy chủ Share / máy in IP trước khi dừng."
+                    : "Quét hoàn tất: Tìm thấy {0} máy chủ Share / máy in IP.", DiscoveredDevices.Count);
                 StatusBanner = LanScanProgressText;
                 Log(LanScanProgressText);
                 RefreshAvailablePrinterPaths();
             }
-            finally { IsBusy = false; }
+            finally
+            {
+                IsScanningLan = false;
+                IsBusy = false;
+            }
         }
 
-        private void LoadOfficeProfiles()
+        private void StopLanScan()
         {
-            OfficeProfiles.Clear();
+            if (!IsScanningLan) return;
+            LanScanProgressText = "Đang dừng quét...";
+            _lanScanCts.Cancel();
+        }
+
+        private async Task LoadOfficeProfilesAsync()
+        {
+            string path = ProfileFilePath;
             try
             {
-                foreach (var p in _profileService.LoadProfiles(ProfileFilePath)) OfficeProfiles.Add(p);
+                await ReadAsync(() => _profileService.LoadProfiles(path), profiles => Replace(OfficeProfiles, profiles));
             }
             catch (Exception ex)
             {
+                OfficeProfiles.Clear();
                 Log("[PROFILE] Lỗi đọc printers.json: " + ex.Message);
             }
         }
@@ -1152,7 +1254,8 @@ namespace NKOnePrinter.App.ViewModels
                 foreach (var entry in selected)
                 {
                     StatusBanner = "Đang cài hồ sơ: " + entry.DisplayName + "...";
-                    var res = await _profileService.InstallProfileEntryAsync(entry, ProfileFilePath, line => Dispatch(() => Log("[PROFILE] " + line)));
+                    string file = ProfileFilePath;
+                    var res = await Task.Run(() => _profileService.InstallProfileEntryAsync(entry, file, line => Dispatch(() => Log("[PROFILE] " + line))));
                     NotifyResult(res);
                     if (res.Success) ok++;
                 }
@@ -1293,12 +1396,15 @@ namespace NKOnePrinter.App.ViewModels
             if (ActionLogs.Count > 500) ActionLogs.RemoveAt(ActionLogs.Count - 1);
         }
 
+        /// <summary>
+        /// Runs on the UI thread, in the order of the calls. Other threads do not wait for it: one of them can hold a lock that the
+        /// window needs in order to close, and then both would wait forever.
+        /// </summary>
         private static void Dispatch(Action action)
         {
-            if (Application.Current != null && Application.Current.Dispatcher != null)
-                Application.Current.Dispatcher.Invoke(action);
-            else
-                action();
+            var app = Application.Current;
+            if (app == null || app.Dispatcher.CheckAccess()) action();
+            else app.Dispatcher.BeginInvoke(action);
         }
 
         public void Dispose()

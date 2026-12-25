@@ -19,6 +19,8 @@ namespace NKOnePrinter.Core.Services
         private readonly SystemHealthService _healthService;
         private HttpListener _listener;
         private CancellationTokenSource _cts;
+        private readonly object _firewall = new object();
+        private bool _isPortOpen;
 
         public int Port { get; private set; }
         public string Pin { get; private set; }
@@ -44,10 +46,7 @@ namespace NKOnePrinter.Core.Services
 
             try
             {
-                // Add temporary firewall rule for P2P port
-                ProcessRunner.RunSync("netsh.exe",
-                    string.Format("advfirewall firewall add rule name=\"NKOnePrinterDoctor_P2P\" dir=in action=allow protocol=TCP localport={0}", port),
-                    5000);
+                OpenPort(port);
 
                 _listener = new HttpListener();
                 _listener.Prefixes.Add(string.Format("http://+:{0}/", port));
@@ -74,11 +73,36 @@ namespace NKOnePrinter.Core.Services
             try { if (_listener != null) _listener.Close(); } catch { }
             _listener = null;
 
-            try
+            lock (_firewall)
             {
-                ProcessRunner.RunSync("netsh.exe", "advfirewall firewall delete rule name=\"NKOnePrinterDoctor_P2P\"", 5000);
+                if (_isPortOpen) DeleteFirewallRule();
+                _isPortOpen = false;
             }
-            catch { }
+        }
+
+        /// <summary>Closes the port when an earlier run of the app ended without doing so.</summary>
+        public void RemoveLeftoverRule()
+        {
+            lock (_firewall)
+            {
+                if (!_isPortOpen) DeleteFirewallRule();
+            }
+        }
+
+        private void OpenPort(int port)
+        {
+            lock (_firewall)
+            {
+                _isPortOpen = true;
+                ProcessRunner.RunSync("netsh.exe",
+                    string.Format("advfirewall firewall add rule name=\"NKOnePrinterDoctor_P2P\" dir=in action=allow protocol=TCP localport={0}", port),
+                    5000);
+            }
+        }
+
+        private static void DeleteFirewallRule()
+        {
+            ProcessRunner.RunSync("netsh.exe", "advfirewall firewall delete rule name=\"NKOnePrinterDoctor_P2P\"", 5000);
         }
 
         public HostSnapshot CaptureHostSnapshot()

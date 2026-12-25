@@ -527,6 +527,7 @@ namespace NKOnePrinter.Core.Services
                 using (var client = new TcpClient())
                 {
                     var connectTask = client.ConnectAsync(host, port);
+                    connectTask.IgnoreError();
                     var completed = await Task.WhenAny(connectTask, Task.Delay(timeoutMs));
                     return completed == connectTask && client.Connected;
                 }

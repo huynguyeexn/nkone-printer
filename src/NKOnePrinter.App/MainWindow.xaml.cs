@@ -23,12 +23,19 @@ namespace NKOnePrinter.App
             DataContext = _viewModel;
             InitializeSystemTray();
 
+            IsVisibleChanged += (s, e) => TellWhetherShown();
+            StateChanged += (s, e) => TellWhetherShown();
             Loaded += async (s, e) => await _viewModel.CheckForUpdatesAsync(isManual: false);
 
             if (Application.Current != null)
             {
                 Application.Current.SessionEnding += (s, e) => ForceExitApplication();
             }
+        }
+
+        private void TellWhetherShown()
+        {
+            _viewModel.IsWindowShown = IsVisible && WindowState != WindowState.Minimized;
         }
 
         private void InitializeSystemTray()
