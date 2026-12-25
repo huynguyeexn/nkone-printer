@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Net;
-using System.Net.NetworkInformation;
 using System.Threading;
 using System.Threading.Tasks;
 using NKOnePrinter.Core.Models;
@@ -23,8 +22,7 @@ namespace NKOnePrinter.Core.Services
             IPAddress valid;
             if (prefix.Split('.').Length != 3 || !IPAddress.TryParse(prefix + ".1", out valid)) return;
 
-            var own = new HashSet<string>(NetworkInterface.GetAllNetworkInterfaces()
-                .SelectMany(n => n.GetIPProperties().UnicastAddresses).Select(a => a.Address.ToString()));
+            var own = LanDiscoveryService.ListOwnAddresses();
             using (var gate = new SemaphoreSlim(64))
             {
                 await Task.WhenAll(Enumerable.Range(1, 254).Select(i => prefix + "." + i).Where(ip => !own.Contains(ip)).Select(async ip =>

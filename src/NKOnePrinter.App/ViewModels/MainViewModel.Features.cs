@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.IO;
@@ -31,10 +32,12 @@ namespace NKOnePrinter.App.ViewModels
         private string _watchError;
         private HostConnectionFile _connectionFile;
         private string _connectionFilePath;
+        private int _addModeBeforeFile;
         private SymptomId _lastSymptom;
 
         /// <summary>Raised with a title and a text to show from the tray.</summary>
         public event Action<string, string> TrayAlert;
+        /// <summary>Raised when the password typed for a connection file is no longer needed.</summary>
         public event Action ConnectionFinished;
 
         private static string ExePath { get { return Assembly.GetExecutingAssembly().Location; } }
@@ -48,9 +51,10 @@ namespace NKOnePrinter.App.ViewModels
             _connectionFiles = new ConnectionFileService(_driverService, _printerProvision, _credentialService, _desktopUser, identity, probe);
             _relocation = new HostRelocationService(probe, identity, _credentialService, _desktopUser);
             var symptomProbe = new SystemSymptomProbe(probe, _credentialService, _spoolerService, _driverService, _desktopUser);
-            _symptoms = new SymptomWizardService(symptomProbe);
             InitHostShare();
             InitShareConditions(symptomProbe);
+            InitPinTransfer();
+            _symptoms = new SymptomWizardService(symptomProbe, _shareConditions);
             _updates = new WindowsUpdateService();
             _testPrint = new TestPrintService();
             _hostWatch = new HostWatchService(store, _spoolerService);
@@ -66,7 +70,6 @@ namespace NKOnePrinter.App.ViewModels
             SymptomPassed = new ObservableCollection<SymptomStep>();
             RelocationItems = new ObservableCollection<AddressRow<RelocationItem>>();
             InstalledUpdates = new ObservableCollection<InstalledUpdateItem>();
-            ConnectionFileText = "Chưa mở file kết nối nào.";
             SymptomSummary = "Chọn điều bạn đang gặp ở trên để bắt đầu.";
             UpdateSummary = "Bấm \"Kiểm tra\" để xem các bản cập nhật gần đây.";
             RefreshWatchText();
@@ -75,6 +78,7 @@ namespace NKOnePrinter.App.ViewModels
             ExportConnectionFileCommand = new RelayCommand(async () => await ExportConnectionFileAsync());
             ExportConnectionFolderCommand = new RelayCommand(async () => await ExportConnectionFolderAsync());
             BrowseConnectionFileCommand = new RelayCommand(BrowseConnectionFile);
+            CloseConnectionFileCommand = new RelayCommand(CloseConnectionFile);
             ConnectFromFileCommand = new RelayCommand(async () => await ConnectFromFileAsync());
             EnableWatchCommand = new RelayCommand(async () => await EnableWatchAsync());
             DisableWatchCommand = new RelayCommand(async () =>
@@ -175,6 +179,7 @@ namespace NKOnePrinter.App.ViewModels
         public ICommand ExportConnectionFileCommand { get; private set; }
         public ICommand ExportConnectionFolderCommand { get; private set; }
         public ICommand BrowseConnectionFileCommand { get; private set; }
+        public ICommand CloseConnectionFileCommand { get; private set; }
         public ICommand ConnectFromFileCommand { get; private set; }
 
         private void RefreshSharedPrinters()
@@ -190,7 +195,7 @@ namespace NKOnePrinter.App.ViewModels
             if (SharedPrintersToExport.Any(p => p.IsSelected)) return true;
             StatusBanner = SharedPrintersToExport.Count == 0
                 ? "Máy này chưa share máy in nào. Vào tab \"Máy in\" để share."
-                : "Hãy tick ít nhất một máy in để xuất.";
+                : "Hãy tick ít nhất một máy in để gửi.";
             return false;
         }
 
@@ -199,7 +204,7 @@ namespace NKOnePrinter.App.ViewModels
         {
             if (!CredentialService.IsGuest(ExportShareUser) || _lanSharingService.IsPasswordRequired() != true) return;
             await DisablePasswordSharingAsync("File này cho máy khác vào bằng tài khoản guest không mật khẩu, nhưng máy này đang chặn guest nên máy khác sẽ không in được."
-                + "\n\nBấm Yes để cho guest vào. Bấm No thì app vẫn xuất file.\n\n");
+                + "\n\nBấm Yes để cho guest vào. Bấm No thì app vẫn tạo file.\n\n");
         }
 
         private async Task ExportConnectionFileAsync()
@@ -245,6 +250,7 @@ namespace NKOnePrinter.App.ViewModels
         {
             string problem;
             var file = ConnectionFileService.Read(path, out problem);
+            if (SelectedAddMode != (int)AddMode.File && SelectedAddMode != (int)AddMode.Receive) _addModeBeforeFile = SelectedAddMode;
             SelectedAddMode = (int)AddMode.File;
             Open(ClientTab.AddPrinter);
             PrintersToConnect.Clear();
@@ -270,6 +276,20 @@ namespace NKOnePrinter.App.ViewModels
             ConnectionFileText = "Host " + file.HostName + " (" + string.Join(", ", file.IpAddresses) + "), xuất lúc " + file.CreatedAt + "."
                 + (other == null ? string.Empty : " Máy in sẽ được thêm cho người dùng " + other + ".");
             StatusBanner = "Đã đọc file kết nối. Kiểm tra tên Host, nhập mật khẩu nếu tài khoản có, rồi bấm \"Kết nối\".";
+        }
+
+        /// <summary>Goes back to the way of adding a printer that was on screen before the file.</summary>
+        private void CloseConnectionFile()
+        {
+            if (IsBusy) return;
+            _connectionFile = null;
+            _connectionFilePath = null;
+            PrintersToConnect.Clear();
+            ConnectionFileText = null;
+            SelectedAddMode = _addModeBeforeFile;
+            StatusBanner = "Đã đóng file kết nối.";
+            var handler = ConnectionFinished;
+            if (handler != null) handler();
         }
 
         private async Task ConnectFromFileAsync()
@@ -347,6 +367,16 @@ namespace NKOnePrinter.App.ViewModels
         public string SymptomPassedText { get { return "Xem " + SymptomPassed.Count + " bước không có lỗi"; } }
         private string _symptomSummary;
         public string SymptomSummary { get { return _symptomSummary; } set { _symptomSummary = value; OnPropertyChanged(); } }
+        private List<PrinterInfoModel> _installedPrinters = new List<PrinterInfoModel>();
+        /// <summary>Says whether the chosen printer belongs to this PC or to another one.</summary>
+        public string PrinterPlaceText { get { return PrinterLocator.Locate(TargetUncPath, _installedPrinters, PrinterLocator.IsThisComputer).Text; } }
+
+        private async Task RefreshPrinterPlaceAsync()
+        {
+            _installedPrinters = await Task.Run(() => _spoolerService.ListLocalAndConnectedPrinters());
+            OnPropertyChanged("PrinterPlaceText");
+        }
+
         public ICommand CheckSymptomCommand { get; private set; }
         public ICommand FixSymptomCommand { get; private set; }
 
@@ -359,6 +389,7 @@ namespace NKOnePrinter.App.ViewModels
             SymptomCauses.Clear();
             SymptomPassed.Clear();
             OnPropertyChanged("SymptomPassedText");
+            await RefreshPrinterPlaceAsync();
             SymptomSummary = string.IsNullOrWhiteSpace(TargetUncPath) ? "Đang kiểm tra..." : "Đang kiểm tra " + TargetUncPath + "...";
             try
             {
@@ -385,7 +416,7 @@ namespace NKOnePrinter.App.ViewModels
         private async Task FixSymptomAsync(SymptomStep step)
         {
             if (IsBusy) return;
-            string target = (TargetUncPath ?? string.Empty).Trim();
+            string target = step.HostPath ?? (TargetUncPath ?? string.Empty).Trim();
             string host, share;
             NetworkTraceService.ParseUncPrinterPath(target, out host, out share);
 
@@ -402,6 +433,13 @@ namespace NKOnePrinter.App.ViewModels
                 case SymptomFix.OpenGuides:
                     SelectedGuide = null;
                     Open(FixTab.Guides);
+                    return;
+                case SymptomFix.OpenPrinterShares:
+                    RefreshPrinterShares();
+                    Open(HostTab.Printers);
+                    return;
+                case SymptomFix.FixShareCondition:
+                    if (await ApplyShareConditionAsync(step.Condition)) await CheckSymptomAsync(_lastSymptom);
                     return;
                 case SymptomFix.FindMovedHost:
                     Open(ClientTab.MovedHost);

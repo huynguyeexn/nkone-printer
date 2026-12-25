@@ -239,7 +239,7 @@
                             </StackPanel>
                             <TextBlock Text="Chọn máy in muốn gửi" Style="{StaticResource SectionTitle}" />
                         </DockPanel>
-                        <TextBlock Text="App tạo file kết nối. Máy khác mở file, nhập mật khẩu nếu có và bấm một nút là có máy in. File không chứa mật khẩu." Style="{StaticResource PageHint}" />
+                        <TextBlock Text="Máy khác nhận file kết nối, nhập mật khẩu nếu có và bấm một nút là có máy in. File không chứa mật khẩu." Style="{StaticResource PageHint}" />
                         <ItemsControl ItemsSource="{Binding SharedPrintersToExport}" Focusable="False">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
@@ -269,10 +269,28 @@
                                          ToolTip="Tên tài khoản máy khác dùng để vào máy này. Mặc định là guest, không cần mật khẩu. Bấm mũi tên để chọn tài khoản share đã tạo. Mật khẩu không được ghi vào file." />
                             </StackPanel>
                             <CheckBox Grid.Column="1" Content="Kèm driver" IsChecked="{Binding ExportDrivers}" VerticalAlignment="Bottom" Margin="0,0,0,8"
-                                      ToolTip="Chép driver của các máy in đã tick vào thư mục, để máy khác không cần tải driver. Chỉ có tác dụng với nút Xuất kèm app." />
+                                      ToolTip="Gửi kèm driver của các máy in đã tick, để máy khác không cần tải driver. Không có tác dụng với nút Chỉ xuất file." />
                         </Grid>
+                        <Border Background="{StaticResource PrimarySoftBrush}" CornerRadius="8" Padding="16,12" Margin="0,8,0,0"
+                                Visibility="{Binding IsSendingByPin, Converter={StaticResource BoolToVisibilityConverter}}">
+                            <DockPanel>
+                                <StackPanel DockPanel.Dock="Left" Margin="0,0,24,0" VerticalAlignment="Center">
+                                    <TextBlock Text="Mã PIN" Foreground="{StaticResource TextSecondaryBrush}" />
+                                    <TextBlock Text="{Binding SendPin}" FontSize="32" FontWeight="Bold" Foreground="{StaticResource PrimaryBrush}" />
+                                </StackPanel>
+                                <Button DockPanel.Dock="Right" Content="Dừng gửi" Style="{StaticResource SecondaryButton}" Command="{Binding StopSendingCommand}" VerticalAlignment="Center" Margin="12,0,0,0"
+                                        ToolTip="Hủy mã PIN và đóng cổng. Máy đang nhận dở sẽ phải nhận lại." />
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding SendTitle}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                    <TextBlock Text="{Binding SendDetail}" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
                         <WrapPanel Margin="0,10,0,0">
-                            <Button Content="Xuất kèm app" Style="{StaticResource PrimaryButton}" Command="{Binding ExportConnectionFolderCommand}" Margin="0,0,8,6"
+                            <Button Content="Gửi qua mạng" Style="{StaticResource PrimaryButton}" Command="{Binding SendByPinCommand}" Margin="0,0,8,6"
+                                    Visibility="{Binding IsSendingByPin, Converter={StaticResource BoolToVisibilityConverter}, ConverterParameter=Invert}"
+                                    ToolTip="Hiện mã PIN 6 số để máy khác tự lấy file kết nối và driver, không cần USB. Máy nhận cần có sẵn app này." />
+                            <Button Content="Xuất kèm app" Style="{StaticResource SecondaryButton}" Command="{Binding ExportConnectionFolderCommand}" Margin="0,0,8,6"
                                     ToolTip="Tạo thư mục gồm app và file kết nối, chép qua USB. Máy khác chỉ cần chạy app trong thư mục đó." />
                             <Button Content="Chỉ xuất file" Style="{StaticResource SecondaryButton}" Command="{Binding ExportConnectionFileCommand}" Margin="0,0,8,6"
                                     ToolTip="Lưu một file .nkprinter nhỏ, gửi qua Zalo hoặc email được. Máy nhận cần có sẵn app này." />

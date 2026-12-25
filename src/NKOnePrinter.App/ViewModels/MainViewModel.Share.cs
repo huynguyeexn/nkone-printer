@@ -52,46 +52,52 @@ namespace NKOnePrinter.App.ViewModels
 
         private async Task FixShareConditionAsync(ShareRoleViewModel role, ShareCondition condition)
         {
-            if (IsBusy) return;
+            if (await ApplyShareConditionAsync(condition)) await CheckShareAsync(role);
+        }
+
+        /// <summary>Repairs one condition, or opens the place to do it. True when it was repaired here and is worth checking again.</summary>
+        private async Task<bool> ApplyShareConditionAsync(ShareCondition condition)
+        {
+            if (IsBusy) return false;
             string target = (TargetUncPath ?? string.Empty).Trim();
             OperationResult res;
             switch (condition.Fix)
             {
                 case ShareFix.None:
-                    return;
+                    return false;
                 case ShareFix.OpenPrinterShares:
                     RefreshPrinterShares();
                     Open(HostTab.Printers);
-                    return;
+                    return false;
                 case ShareFix.OpenPrinterSettings:
                     Process.Start(new ProcessStartInfo("ms-settings:printers") { UseShellExecute = true });
-                    return;
+                    return false;
                 case ShareFix.OpenHostPage:
                     Open(HostTab.Account);
-                    return;
+                    return false;
                 case ShareFix.OpenCredentialPage:
                     OpenCredentials(target);
-                    return;
+                    return false;
                 case ShareFix.FindMovedHost:
                     Open(ClientTab.MovedHost);
                     await CheckMovedHostsAsync();
-                    return;
+                    return false;
                 case ShareFix.AddPrinter:
                     res = await RunExclusiveAsync("Đang thêm máy in...", () => AddSharedPrinter(target));
                     break;
                 case ShareFix.ApplyPreset:
-                    if (!ConfirmPreset(condition.Preset)) return;
+                    if (!ConfirmPreset(condition.Preset)) return false;
                     res = await RunExclusiveAsync("Đang sửa: " + condition.Title + "...", () => _shareFixes.Apply(new[] { condition }));
                     RefreshRegistry();
                     RefreshBackups();
                     break;
                 default:
-                    if (!Confirm(condition.Title + "\n\n" + condition.Finding + "\n" + condition.Advice + "\n\n\"" + condition.FixText + "\" ngay bây giờ?")) return;
+                    if (!Confirm(condition.Title + "\n\n" + condition.Finding + "\n" + condition.Advice + "\n\n\"" + condition.FixText + "\" ngay bây giờ?")) return false;
                     res = await RunExclusiveAsync("Đang sửa: " + condition.Title + "...", () => _shareFixes.Apply(new[] { condition }));
                     if (condition.Fix == ShareFix.RemoveBidiFiles) RefreshBackups();
                     break;
             }
-            if (res != null && res.Success) await CheckShareAsync(role);
+            return res != null && res.Success;
         }
 
         private void OpenCredentials(string printerPath)

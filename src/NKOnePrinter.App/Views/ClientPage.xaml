@@ -10,22 +10,30 @@
             <TabItem Header="Thêm máy in">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
                     <StackPanel Margin="0,14,10,10">
-                        <UniformGrid Columns="3" Margin="0,0,-10,4">
-                            <RadioButton GroupName="AddMode" Style="{StaticResource ChoiceOption}" Content="Mở file kết nối" Tag="Host đã gửi file .nkprinter"
-                                         IsChecked="{Binding SelectedAddMode, Converter={StaticResource IntEqualsConverter}, ConverterParameter=1}"
-                                         ToolTip="Dùng file do app trên máy Host xuất. Cách nhanh nhất." />
-                            <RadioButton GroupName="AddMode" Style="{StaticResource ChoiceOption}" Content="Tìm trong mạng" Tag="Quét máy Host và máy in có IP"
-                                         IsChecked="{Binding SelectedAddMode, Converter={StaticResource IntEqualsConverter}, ConverterParameter=2}"
-                                         ToolTip="Quét mạng nội bộ để tìm máy đang share và máy in mạng." />
-                            <RadioButton GroupName="AddMode" Style="{StaticResource ChoiceOption}" Content="Nhập đường dẫn hoặc IP" Tag="Khi đã biết tên máy hoặc địa chỉ"
-                                         IsChecked="{Binding SelectedAddMode, Converter={StaticResource IntEqualsConverter}, ConverterParameter=3}"
-                                         ToolTip="Nhập đường dẫn máy in share hoặc địa chỉ IP của máy in." />
-                        </UniformGrid>
+                        <StackPanel Visibility="{Binding SelectedAddMode, Converter={StaticResource IntToVisibilityConverter}, ConverterParameter=0|2|3}">
+                            <UniformGrid Columns="2" Margin="0,0,-10,4">
+                                <RadioButton GroupName="AddMode" Style="{StaticResource ChoiceOption}" Content="Tìm trong mạng" Tag="Quét máy Host và máy in có IP"
+                                             IsChecked="{Binding SelectedAddMode, Converter={StaticResource IntEqualsConverter}, ConverterParameter=2}"
+                                             ToolTip="Quét mạng nội bộ để tìm máy đang share và máy in mạng." />
+                                <RadioButton GroupName="AddMode" Style="{StaticResource ChoiceOption}" Content="Nhập đường dẫn hoặc IP" Tag="Khi đã biết tên máy hoặc địa chỉ"
+                                             IsChecked="{Binding SelectedAddMode, Converter={StaticResource IntEqualsConverter}, ConverterParameter=3}"
+                                             ToolTip="Nhập đường dẫn máy in share hoặc địa chỉ IP của máy in." />
+                            </UniformGrid>
+                            <WrapPanel Margin="0,0,0,8">
+                                <TextBlock Text="Máy Host có gửi file kết nối (.nkprinter)?" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" Margin="0,0,10,0" />
+                                <Button Content="Mở file..." Style="{StaticResource SecondaryButton}" Command="{Binding BrowseConnectionFileCommand}"
+                                        ToolTip="Không bắt buộc. Chọn file .nkprinter do máy Host xuất để thêm máy in nhanh hơn. App chỉ đọc file, chưa kết nối gì." />
+                                <Button Content="Nhận qua mạng..." Style="{StaticResource SecondaryButton}" Command="{Binding OpenReceiveCommand}" Margin="8,0,0,0"
+                                        ToolTip="Không bắt buộc. Lấy file kết nối và driver thẳng từ máy Host bằng mã PIN 6 số hiện trên máy đó." />
+                            </WrapPanel>
+                        </StackPanel>
                         <StackPanel Margin="0,8,0,0" Visibility="{Binding SelectedAddMode, Converter={StaticResource IntToVisibilityConverter}, ConverterParameter=1}">
                             <DockPanel Margin="0,0,0,6">
                                 <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="12,0,0,0">
-                                    <Button Content="Chọn file..." Style="{StaticResource SecondaryButton}" Command="{Binding BrowseConnectionFileCommand}"
-                                            ToolTip="Chọn file .nkprinter do máy Host xuất. App chỉ đọc file, chưa kết nối gì." />
+                                    <Button Content="Chọn file khác..." Style="{StaticResource SecondaryButton}" Command="{Binding BrowseConnectionFileCommand}"
+                                            ToolTip="Chọn file .nkprinter khác do máy Host xuất. App chỉ đọc file, chưa kết nối gì." />
+                                    <Button Content="Đóng file" Style="{StaticResource SecondaryButton}" Command="{Binding CloseConnectionFileCommand}" Margin="8,0,0,0"
+                                            ToolTip="Bỏ file đang mở và quay lại các cách thêm máy in khác. Máy in đã thêm vẫn giữ nguyên." />
                                 </StackPanel>
                                 <TextBlock Text="{Binding ConnectionFileText}" Style="{StaticResource SectionTitle}" />
                             </DockPanel>
@@ -68,6 +76,38 @@
                                 </Grid>
                             </StackPanel>
                         </StackPanel>
+                        <StackPanel Margin="0,8,0,0" Visibility="{Binding SelectedAddMode, Converter={StaticResource IntToVisibilityConverter}, ConverterParameter=4}">
+                            <DockPanel Margin="0,0,0,6">
+                                <Button DockPanel.Dock="Right" Content="Quay lại" Style="{StaticResource SecondaryButton}" Command="{Binding CloseReceiveCommand}" Margin="12,0,0,0"
+                                        ToolTip="Trở về các cách thêm máy in khác. Khi đang nhận thì nút này dừng việc nhận trước." />
+                                <TextBlock Text="Nhận file kết nối từ máy Host" Style="{StaticResource SectionTitle}" VerticalAlignment="Center" />
+                            </DockPanel>
+                            <TextBlock Text="Trên Host: mở Máy này share máy in, tab Gửi cho máy khác, bấm Gửi qua mạng. Nhập mã PIN hiện ở đó vào đây." Style="{StaticResource PageHint}" />
+                            <Grid Margin="0,0,0,8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="160" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0" Margin="0,0,10,0">
+                                    <TextBlock Text="Máy Host đang gửi" Style="{StaticResource FieldLabel}" />
+                                    <c:SharePathBox DataContext="{Binding SenderPicker}"
+                                                    Description="Danh sách chỉ có các máy đang hiện mã PIN. Không thấy thì nhập IP hiện trên máy Host." />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Margin="0,0,10,0">
+                                    <TextBlock Text="Mã PIN" Style="{StaticResource FieldLabel}" />
+                                    <TextBox Text="{Binding ReceivePin, UpdateSourceTrigger=PropertyChanged}" MaxLength="7"
+                                             ToolTip="6 số hiện trên máy Host. Mã dùng một lần, nhập sai 5 lần thì Host khóa mã.">
+                                        <TextBox.InputBindings>
+                                            <KeyBinding Key="Return" Command="{Binding ReceiveByPinCommand}" />
+                                        </TextBox.InputBindings>
+                                    </TextBox>
+                                </StackPanel>
+                                <Button Content="Nhận" Style="{StaticResource PrimaryButton}" Command="{Binding ReceiveByPinCommand}" Grid.Column="2" VerticalAlignment="Bottom"
+                                        ToolTip="Tải file kết nối và driver từ Host rồi mở ra cho bạn xem. Chưa thêm máy in nào." />
+                            </Grid>
+                            <TextBlock Text="{Binding ReceiveText}" Style="{StaticResource PageHint}" />
+                        </StackPanel>
                         <StackPanel Margin="0,8,0,0" Visibility="{Binding SelectedAddMode, Converter={StaticResource IntToVisibilityConverter}, ConverterParameter=2}">
                             <DockPanel Margin="0,0,0,8">
                                 <TextBlock Text="Dải mạng:" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,8,0" />
@@ -80,10 +120,17 @@
                             <ItemsControl ItemsSource="{Binding DiscoveredDevices}" Focusable="False">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
-                                        <c:InfoRow State="{Binding IpAddress}" Title="{Binding HostName}" Detail="{Binding SharedPrintersSummary}" Note="{Binding DeviceType}">
-                                            <Button Content="Dùng máy này" Style="{StaticResource SecondaryButton}" Command="{Binding DataContext.UseDiscoveredDeviceCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"
+                                        <c:InfoRow x:Name="Row" State="{Binding IpAddress}" Title="{Binding DisplayName}" Detail="{Binding DisplayDetail}" Faded="{Binding DisplayNotShared}" Note="{Binding DeviceType}">
+                                            <Button x:Name="UseButton" Content="Dùng máy này" Style="{StaticResource SecondaryButton}" Command="{Binding DataContext.UseDiscoveredDeviceCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"
                                                     ToolTip="Điền sẵn địa chỉ của máy này vào phần thêm máy in, tài khoản và sửa lỗi." />
                                         </c:InfoRow>
+                                        <DataTemplate.Triggers>
+                                            <!-- Windows cannot connect to a printer that it shares itself -->
+                                            <DataTrigger Binding="{Binding IsThisComputer}" Value="True">
+                                                <Setter TargetName="Row" Property="StateBrush" Value="{StaticResource PrimaryBrush}" />
+                                                <Setter TargetName="UseButton" Property="Visibility" Value="Collapsed" />
+                                            </DataTrigger>
+                                        </DataTemplate.Triggers>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>

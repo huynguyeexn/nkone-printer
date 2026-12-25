@@ -182,7 +182,7 @@ namespace NKOnePrinter.App.ViewModels
         public string ErrorSearchQuery { get { return _errorSearchQuery; } set { _errorSearchQuery = value; OnPropertyChanged(); } }
 
         private string _targetUncPath;
-        public string TargetUncPath { get { return _targetUncPath; } set { _targetUncPath = value; OnPropertyChanged(); SyncTracePath(); } }
+        public string TargetUncPath { get { return _targetUncPath; } set { _targetUncPath = value; OnPropertyChanged(); OnPropertyChanged("PrinterPlaceText"); SyncTracePath(); } }
 
         private ErrorCodeInfo _errorResult;
         public ErrorCodeInfo ErrorResult { get { return _errorResult; } set { _errorResult = value; OnPropertyChanged(); OnPropertyChanged("CanFixError"); OnPropertyChanged("ErrorFixText"); OnPropertyChanged("IsErrorFixRisky"); OnPropertyChanged("IsErrorFixSafe"); } }
@@ -617,7 +617,8 @@ namespace NKOnePrinter.App.ViewModels
             AvailablePrinterPaths.Clear();
 
             // 1. Installed local & network shared printers on this PC
-            foreach (var p in _spoolerService.ListLocalAndConnectedPrinters())
+            _installedPrinters = _spoolerService.ListLocalAndConnectedPrinters();
+            foreach (var p in _installedPrinters)
             {
                 addIfNew(p.Name);
                 if (!string.IsNullOrWhiteSpace(p.PortName) && p.PortName.StartsWith(@"\\"))
@@ -1109,7 +1110,7 @@ namespace NKOnePrinter.App.ViewModels
             {
                 await _lanService.ScanSubnetAsync(
                     LanSubnetPrefix,
-                    dev => Dispatch(() => DiscoveredDevices.Add(dev)),
+                    dev => Dispatch(() => DiscoveredDevices.Insert(dev.IsThisComputer ? 0 : DiscoveredDevices.Count, dev)),
                     (done, total) => Dispatch(() => LanScanProgressText = string.Format("Đang quét: {0}/{1} IP ({2} thiết bị tìm thấy)", done, total, DiscoveredDevices.Count)),
                     _lanScanCts.Token);
 
@@ -1308,6 +1309,8 @@ namespace NKOnePrinter.App.ViewModels
             AppLogBus.ActiveCommandChanged -= OnActiveCommandChanged;
             if (_lanScanCts != null) _lanScanCts.Cancel();
             _p2pHost.Dispose();
+            if (_receiving != null) _receiving.Cancel();
+            _pinHost.Dispose();
         }
 
         public event PropertyChangedEventHandler PropertyChanged;

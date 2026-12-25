@@ -118,7 +118,9 @@ namespace NKOnePrinter.Core.Models
         DisableAdvancedPrinting,
         SwitchDriver,
         RepairSpoolerDependencies,
-        OpenGuides
+        OpenGuides,
+        OpenPrinterShares,
+        FixShareCondition
     }
 
     /// <summary>One crash of the Print Spooler or of the process that runs drivers for it.</summary>
@@ -150,6 +152,10 @@ namespace NKOnePrinter.Core.Models
         public SymptomFix Fix { get; set; }
         public FixPresetId Preset { get; set; }
         public string PrinterName { get; set; }
+        /// <summary>\\host\share of the printer that was checked, also when a person chose it by its name on this PC.</summary>
+        public string HostPath { get; set; }
+        /// <summary>For <see cref="SymptomFix.FixShareCondition"/>: what this PC still needs as the host.</summary>
+        public ShareCondition Condition { get; set; }
         /// <summary>For <see cref="SymptomFix.SwitchDriver"/>: the driver to use.</summary>
         public string DriverName { get; set; }
 
@@ -183,6 +189,8 @@ namespace NKOnePrinter.Core.Models
                     case SymptomFix.SwitchDriver: return "Dùng driver của hãng";
                     case SymptomFix.RepairSpoolerDependencies: return "Sửa và bật dịch vụ in";
                     case SymptomFix.OpenGuides: return "Xem hướng dẫn";
+                    case SymptomFix.OpenPrinterShares: return "Mở phần Share";
+                    case SymptomFix.FixShareCondition: return Condition.FixText;
                     default: return string.Empty;
                 }
             }

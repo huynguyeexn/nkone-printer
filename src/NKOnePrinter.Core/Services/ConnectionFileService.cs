@@ -22,6 +22,7 @@ namespace NKOnePrinter.Core.Services
     public class ConnectionFileService
     {
         public const string Extension = ".nkprinter";
+        public const string DriversFolder = "drivers";
         private const int MaxFileBytes = 256 * 1024;
         private const int SmbPort = 445;
 
@@ -105,6 +106,22 @@ namespace NKOnePrinter.Core.Services
             try
             {
                 string folder = Path.Combine(parentFolder, "KetNoiMayIn_" + Environment.MachineName);
+                var res = ExportPackage(folder, printers, shareUser, includeDrivers);
+                if (!res.Success) return res;
+                File.Copy(exePath, Path.Combine(folder, Path.GetFileName(exePath)), true);
+                return OperationResult.Ok("Đã xuất thư mục kết nối: " + folder + ". Chép cả thư mục sang máy trạm rồi mở app trong đó.", res.Details);
+            }
+            catch (Exception ex)
+            {
+                return OperationResult.Fail("Không xuất được thư mục kết nối: " + ex.Message);
+            }
+        }
+
+        /// <summary>Writes the connection file, and the drivers when asked, into a folder.</summary>
+        public OperationResult ExportPackage(string folder, IEnumerable<HostConnectionPrinter> printers, string shareUser, bool includeDrivers)
+        {
+            try
+            {
                 Directory.CreateDirectory(folder);
                 var notes = new List<string>();
                 var copies = printers.Select(p => new HostConnectionPrinter { DisplayName = p.DisplayName, ShareName = p.ShareName, DriverName = p.DriverName }).ToList();
@@ -112,16 +129,14 @@ namespace NKOnePrinter.Core.Services
                 {
                     foreach (var printer in copies) notes.Add(CopyDriver(printer, folder));
                 }
-
                 var res = Export(Path.Combine(folder, Environment.MachineName + Extension), copies, shareUser);
                 if (!res.Success) return res;
-                File.Copy(exePath, Path.Combine(folder, Path.GetFileName(exePath)), true);
                 notes.Add(res.Details);
-                return OperationResult.Ok("Đã xuất thư mục kết nối: " + folder + ". Chép cả thư mục sang máy trạm rồi mở app trong đó.", string.Join(" ", notes));
+                return OperationResult.Ok(res.Message, string.Join(" ", notes));
             }
             catch (Exception ex)
             {
-                return OperationResult.Fail("Không xuất được thư mục kết nối: " + ex.Message);
+                return OperationResult.Fail("Không chuẩn bị được gói kết nối: " + ex.Message);
             }
         }
 
@@ -136,7 +151,7 @@ namespace NKOnePrinter.Core.Services
 
             // The driver store keeps each package, with its signature, in a folder of its own.
             string source = Path.GetDirectoryName(inf);
-            string relative = Path.Combine("drivers", Path.GetFileNameWithoutExtension(inf));
+            string relative = Path.Combine(DriversFolder, Path.GetFileNameWithoutExtension(inf));
             foreach (string file in Directory.GetFiles(source, "*", SearchOption.AllDirectories))
             {
                 string target = Path.Combine(folder, relative, file.Substring(source.Length + 1));

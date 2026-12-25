@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+
 namespace NKOnePrinter.Core.Models
 {
     public enum ShareNeed
@@ -129,8 +131,8 @@ namespace NKOnePrinter.Core.Models
         public string Name { get; set; }
         /// <summary>Null when the permissions could not be read.</summary>
         public bool? EveryoneCanPrint { get; set; }
-        /// <summary>A share account made by this app may print, although not everyone may.</summary>
-        public bool ShareAccountCanPrint { get; set; }
+        /// <summary>Share accounts made by this app that may print, although not everyone may.</summary>
+        public List<string> AllowedAccounts { get; set; } = new List<string>();
         /// <summary>Clients are told to copy a two-way communication file, which can fail with 0x0000007e.</summary>
         public bool SendsBidiFile { get; set; }
     }

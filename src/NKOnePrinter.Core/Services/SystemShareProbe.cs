@@ -96,7 +96,7 @@ namespace NKOnePrinter.Core.Services
                     {
                         Name = p.Name,
                         EveryoneCanPrint = everyone,
-                        ShareAccountCanPrint = everyone == false && _printerSharing.AllowedAccounts(p.Name).Count > 0,
+                        AllowedAccounts = everyone == false ? _printerSharing.AllowedAccounts(p.Name) : new List<string>(),
                         SendsBidiFile = PrinterBidiService.SendsBidiFile(p.Name)
                     };
                 })

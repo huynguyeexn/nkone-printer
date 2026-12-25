@@ -111,14 +111,14 @@ namespace NKOnePrinter.App.ViewModels
         /// <summary>Printers with an address of their own that the network scan already found.</summary>
         private IEnumerable<LanHost> KnownNetworkPrinters()
         {
-            return DiscoveredDevices.Where(d => !d.SuggestedTargetPath.StartsWith(@"\\"))
+            return DiscoveredDevices.Where(d => !d.IsThisComputer && !d.SuggestedTargetPath.StartsWith(@"\\"))
                 .Select(d => new LanHost { IpAddress = d.IpAddress, Name = d.HostName == d.IpAddress ? null : d.HostName });
         }
 
         /// <summary>Computers the app already knows from the network scan, the printers of this PC and the office profiles.</summary>
         private IEnumerable<LanHost> KnownShareHosts()
         {
-            foreach (var device in DiscoveredDevices.Where(d => d.SuggestedTargetPath.StartsWith(@"\\")))
+            foreach (var device in DiscoveredDevices.Where(d => !d.IsThisComputer && d.SuggestedTargetPath.StartsWith(@"\\")))
                 yield return new LanHost { IpAddress = device.IpAddress, Name = device.HostName == device.IpAddress ? null : device.HostName };
 
             foreach (string path in AvailablePrinterPaths.Where(p => p.StartsWith(@"\\")))
