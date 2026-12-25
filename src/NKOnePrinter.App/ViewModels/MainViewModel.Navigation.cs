@@ -20,7 +20,7 @@ namespace NKOnePrinter.App.ViewModels
     public enum AdvancedTab { Registry, Compare, Profiles, Network, Windows }
 
     /// <summary>Which of the ways to add a printer is open.</summary>
-    public enum AddMode { None, File, Scan, Manual }
+    public enum AddMode { None, File, Scan, Manual, Receive }
     public enum ManualKind { Share, LocalPort, TcpIp }
 
     /// <summary>The six pages, their tabs, and moving between them.</summary>

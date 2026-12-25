@@ -1309,6 +1309,8 @@ namespace NKOnePrinter.App.ViewModels
             AppLogBus.ActiveCommandChanged -= OnActiveCommandChanged;
             if (_lanScanCts != null) _lanScanCts.Cancel();
             _p2pHost.Dispose();
+            if (_receiving != null) _receiving.Cancel();
+            _pinHost.Dispose();
         }
 
         public event PropertyChangedEventHandler PropertyChanged;

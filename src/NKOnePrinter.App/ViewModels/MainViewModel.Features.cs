@@ -53,6 +53,7 @@ namespace NKOnePrinter.App.ViewModels
             var symptomProbe = new SystemSymptomProbe(probe, _credentialService, _spoolerService, _driverService, _desktopUser);
             InitHostShare();
             InitShareConditions(symptomProbe);
+            InitPinTransfer();
             _symptoms = new SymptomWizardService(symptomProbe, _shareConditions);
             _updates = new WindowsUpdateService();
             _testPrint = new TestPrintService();
@@ -194,7 +195,7 @@ namespace NKOnePrinter.App.ViewModels
             if (SharedPrintersToExport.Any(p => p.IsSelected)) return true;
             StatusBanner = SharedPrintersToExport.Count == 0
                 ? "Máy này chưa share máy in nào. Vào tab \"Máy in\" để share."
-                : "Hãy tick ít nhất một máy in để xuất.";
+                : "Hãy tick ít nhất một máy in để gửi.";
             return false;
         }
 
@@ -203,7 +204,7 @@ namespace NKOnePrinter.App.ViewModels
         {
             if (!CredentialService.IsGuest(ExportShareUser) || _lanSharingService.IsPasswordRequired() != true) return;
             await DisablePasswordSharingAsync("File này cho máy khác vào bằng tài khoản guest không mật khẩu, nhưng máy này đang chặn guest nên máy khác sẽ không in được."
-                + "\n\nBấm Yes để cho guest vào. Bấm No thì app vẫn xuất file.\n\n");
+                + "\n\nBấm Yes để cho guest vào. Bấm No thì app vẫn tạo file.\n\n");
         }
 
         private async Task ExportConnectionFileAsync()
@@ -249,7 +250,7 @@ namespace NKOnePrinter.App.ViewModels
         {
             string problem;
             var file = ConnectionFileService.Read(path, out problem);
-            if (SelectedAddMode != (int)AddMode.File) _addModeBeforeFile = SelectedAddMode;
+            if (SelectedAddMode != (int)AddMode.File && SelectedAddMode != (int)AddMode.Receive) _addModeBeforeFile = SelectedAddMode;
             SelectedAddMode = (int)AddMode.File;
             Open(ClientTab.AddPrinter);
             PrintersToConnect.Clear();
