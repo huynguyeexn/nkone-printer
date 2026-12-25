@@ -295,6 +295,21 @@ namespace NKOnePrinter.Core.Models
         public string OpenPorts { get; set; }
         public string SharedPrintersSummary { get; set; }
         public string SuggestedTargetPath { get; set; }
+        /// <summary>What a printer with an address of its own calls itself, otherwise null.</summary>
+        public string PrinterModel { get; set; }
+        /// <summary>The computer the app runs on.</summary>
+        public bool IsThisComputer { get; set; }
+
+        public string DisplayName
+        {
+            get { return IsThisComputer ? HostName + " (máy hiện tại)" : PrinterModel ?? HostName; }
+        }
+
+        public string DisplayDetail
+        {
+            // The name on the network gave its place to the model.
+            get { return PrinterModel == null || HostName == IpAddress ? SharedPrintersSummary : HostName + " · " + SharedPrintersSummary; }
+        }
     }
 
     public class PrinterProfileEntry

@@ -1109,7 +1109,7 @@ namespace NKOnePrinter.App.ViewModels
             {
                 await _lanService.ScanSubnetAsync(
                     LanSubnetPrefix,
-                    dev => Dispatch(() => DiscoveredDevices.Add(dev)),
+                    dev => Dispatch(() => DiscoveredDevices.Insert(dev.IsThisComputer ? 0 : DiscoveredDevices.Count, dev)),
                     (done, total) => Dispatch(() => LanScanProgressText = string.Format("Đang quét: {0}/{1} IP ({2} thiết bị tìm thấy)", done, total, DiscoveredDevices.Count)),
                     _lanScanCts.Token);
 

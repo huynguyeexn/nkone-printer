@@ -13,6 +13,8 @@ namespace NKOnePrinter.Core.Services
 {
     public class LanDiscoveryService
     {
+        private readonly PrinterModelService _modelService = new PrinterModelService();
+
         public static string DetectLocalSubnetPrefix()
         {
             return ListLocalSubnetPrefixes().FirstOrDefault() ?? "192.168.1";
@@ -41,6 +43,13 @@ namespace NKOnePrinter.Core.Services
             }
         }
 
+        /// <summary>Every address of this PC.</summary>
+        internal static HashSet<string> ListOwnAddresses()
+        {
+            return new HashSet<string>(NetworkInterface.GetAllNetworkInterfaces()
+                .SelectMany(n => n.GetIPProperties().UnicastAddresses).Select(a => a.Address.ToString()));
+        }
+
         public async Task<List<LanDiscoveredDevice>> ScanSubnetAsync(
             string subnetPrefix,
             Action<LanDiscoveredDevice> onDeviceFound = null,
@@ -55,6 +64,7 @@ namespace NKOnePrinter.Core.Services
             var sync = new object();
             int completed = 0;
             const int total = 254;
+            var own = ListOwnAddresses();
 
             using (var gate = new SemaphoreSlim(64))
             {
@@ -78,7 +88,9 @@ namespace NKOnePrinter.Core.Services
 
                             if (open445 || open9100)
                             {
-                                string hostName = await ResolveHostNameAsync(ip, 400);
+                                bool isThisComputer = own.Contains(ip);
+                                var modelTask = open9100 && !isThisComputer ? _modelService.GetModelAsync(ip) : Task.FromResult<string>(null);
+                                string hostName = isThisComputer ? Environment.MachineName : await ResolveHostNameAsync(ip, 400);
                                 string sharedSummary = string.Empty;
                                 string suggestedTarget = open9100 ? ip : @"\\" + (string.IsNullOrEmpty(hostName) ? ip : hostName);
 
@@ -109,6 +121,7 @@ namespace NKOnePrinter.Core.Services
                                 if (open445) ports.Add("445(SMB)");
                                 if (open9100) ports.Add("9100(RAW)");
 
+                                string model = await modelTask;
                                 var device = new LanDiscoveredDevice
                                 {
                                     IpAddress = ip,
@@ -117,8 +130,12 @@ namespace NKOnePrinter.Core.Services
                                         ? (open445 ? "Printer / SMB Host" : "Máy in mạng IP (9100)")
                                         : "Windows Share Host (445)",
                                     OpenPorts = string.Join(", ", ports),
-                                    SharedPrintersSummary = open9100 && !open445 ? "Cổng in RAW 9100 trực tiếp" : sharedSummary,
-                                    SuggestedTargetPath = suggestedTarget
+                                    SharedPrintersSummary = open9100 && !open445
+                                        ? "Cổng in RAW 9100 trực tiếp" + (model == null ? ". Máy in không cho biết tên." : string.Empty)
+                                        : sharedSummary,
+                                    SuggestedTargetPath = suggestedTarget,
+                                    PrinterModel = model,
+                                    IsThisComputer = isThisComputer
                                 };
 
                                 lock (sync)

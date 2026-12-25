@@ -80,10 +80,17 @@
                             <ItemsControl ItemsSource="{Binding DiscoveredDevices}" Focusable="False">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
-                                        <c:InfoRow State="{Binding IpAddress}" Title="{Binding HostName}" Detail="{Binding SharedPrintersSummary}" Note="{Binding DeviceType}">
-                                            <Button Content="Dùng máy này" Style="{StaticResource SecondaryButton}" Command="{Binding DataContext.UseDiscoveredDeviceCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"
+                                        <c:InfoRow x:Name="Row" State="{Binding IpAddress}" Title="{Binding DisplayName}" Detail="{Binding DisplayDetail}" Note="{Binding DeviceType}">
+                                            <Button x:Name="UseButton" Content="Dùng máy này" Style="{StaticResource SecondaryButton}" Command="{Binding DataContext.UseDiscoveredDeviceCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"
                                                     ToolTip="Điền sẵn địa chỉ của máy này vào phần thêm máy in, tài khoản và sửa lỗi." />
                                         </c:InfoRow>
+                                        <DataTemplate.Triggers>
+                                            <!-- Windows cannot connect to a printer that it shares itself -->
+                                            <DataTrigger Binding="{Binding IsThisComputer}" Value="True">
+                                                <Setter TargetName="Row" Property="StateBrush" Value="{StaticResource PrimaryBrush}" />
+                                                <Setter TargetName="UseButton" Property="Visibility" Value="Collapsed" />
+                                            </DataTrigger>
+                                        </DataTemplate.Triggers>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
