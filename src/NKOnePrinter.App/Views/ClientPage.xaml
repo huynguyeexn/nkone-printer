@@ -56,7 +56,7 @@
                                     <StackPanel Grid.Column="0" Margin="0,0,10,0">
                                         <TextBlock Text="Tài khoản trên Host" Style="{StaticResource FieldLabel}" />
                                         <TextBox Text="{Binding ConnectUser, UpdateSourceTrigger=PropertyChanged}"
-                                                 ToolTip="Tài khoản share của máy Host. Để trống nếu máy này đã lưu tài khoản hoặc Host cho phép Guest." />
+                                                 ToolTip="Mặc định là guest, không cần mật khẩu. Đổi thành tài khoản share nếu Host có tạo. Để trống để dùng tài khoản máy này đã lưu." />
                                     </StackPanel>
                                     <StackPanel Grid.Column="1" Margin="0,0,10,0">
                                         <TextBlock Text="Mật khẩu (không bắt buộc)" Style="{StaticResource FieldLabel}" />
@@ -280,7 +280,7 @@
                             <StackPanel Grid.Column="1" Margin="0,0,10,0">
                                 <TextBlock Text="Tài khoản" Style="{StaticResource FieldLabel}" />
                                 <TextBox Text="{Binding CredUser, UpdateSourceTrigger=PropertyChanged}"
-                                         ToolTip="Tài khoản trên máy Host, ví dụ TENMAYHOST\mayin." />
+                                         ToolTip="Mặc định là guest, không cần mật khẩu. Nếu Host có tài khoản share thì nhập dạng TENMAYHOST\mayin." />
                             </StackPanel>
                             <StackPanel Grid.Column="2" Margin="0,0,10,0">
                                 <TextBlock Text="Mật khẩu (không bắt buộc)" Style="{StaticResource FieldLabel}" />

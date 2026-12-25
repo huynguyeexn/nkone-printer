@@ -154,16 +154,13 @@ namespace NKOnePrinter.Tests
 
         #region Sharing printers
         [Theory]
-        [InlineData("Canon LBP2900", "Canon-LBP2900")]
-        [InlineData("Máy in Kế toán (Đen trắng)", "May-in-Ke-toan-Den-trang")]
-        [InlineData("佳能", "MayIn")]
-        [InlineData("HP LaserJet Pro MFP M428fdw PCL-6 (Copy 1)", "HP-LaserJet-Pro-MFP-M428fdw-PCL")]
-        public void ShareName_IsShortAndPlain(string printer, string expected)
+        [InlineData("guest", true)]
+        [InlineData(" Guest ", true)]
+        [InlineData("mayin", false)]
+        [InlineData(null, false)]
+        public void Guest_IsRecognized(string user, bool expected)
         {
-            string name = PrinterSharingService.SuggestShareName(printer, new string[0]);
-            Assert.Equal(expected, name);
-            Assert.Null(PrinterSharingService.ValidateShareName(name, new string[0]));
-            Assert.Equal(expected + "-2", PrinterSharingService.SuggestShareName(printer, new[] { expected.ToLowerInvariant() }));
+            Assert.Equal(expected, CredentialService.IsGuest(user));
         }
 
         [Theory]

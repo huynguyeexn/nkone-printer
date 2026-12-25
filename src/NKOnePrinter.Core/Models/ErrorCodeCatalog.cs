@@ -249,7 +249,7 @@ namespace NKOnePrinter.Core.Models
                     HexCode = "0x00000533",
                     Name = "ERROR_ACCOUNT_DISABLED",
                     SummaryVi = "Tài khoản trên Host đang bị vô hiệu hóa",
-                    RootCauseVi = "Hãy bật lại tài khoản trên Host, hoặc dùng tài khoản khác.",
+                    RootCauseVi = "Hãy bật lại tài khoản trên Host, hoặc dùng tài khoản khác. Nếu đang dùng guest: trên Host, mở \"Máy này share máy in\", tab \"Tài khoản share\" và bấm \"Tắt\" ở mục \"Hỏi mật khẩu khi vào share\".",
                     RecommendedPreset = FixPresetId.None
                 }
             },
@@ -260,7 +260,7 @@ namespace NKOnePrinter.Core.Models
                     HexCode = "0x00000569",
                     Name = "ERROR_LOGON_TYPE_NOT_GRANTED",
                     SummaryVi = "Tài khoản không được phép đăng nhập qua mạng",
-                    RootCauseVi = "Chính sách trên Host chặn tài khoản này vào từ mạng. Trên Host, mở \"Máy này share máy in\", tab \"Tài khoản share\" và tạo một tài khoản để dùng.",
+                    RootCauseVi = "Chính sách trên Host chặn tài khoản này vào từ mạng. Trên Host, mở \"Máy này share máy in\", tab \"Tài khoản share\" và tạo một tài khoản để dùng. Nếu đang dùng guest thì bấm \"Tắt\" ở mục \"Hỏi mật khẩu khi vào share\" trong tab đó.",
                     RecommendedPreset = FixPresetId.None
                 }
             },

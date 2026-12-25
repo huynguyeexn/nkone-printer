@@ -46,6 +46,7 @@ Menu có 6 mục, xếp theo việc cần làm:
 - **Mạng LAN & tài khoản share**:
   - Cảnh báo **trùng Machine SID** (ghost Windows không Sysprep) khi đối chiếu P2P.
   - Tạo **tài khoản share** chỉ dùng qua mạng, không có quyền quản trị và không đăng nhập được tại máy. Mật khẩu là tuỳ chọn; tài khoản không mật khẩu cần bật mục cho phép vào qua mạng (`LimitBlankPasswordUse = 0`), app hỏi trước khi bật và chặn lại được.
+  - Tài khoản in mặc định là **guest**, không mật khẩu. Máy Host phải tắt mục hỏi mật khẩu khi vào share; app nói rõ rủi ro và hỏi trước khi tắt.
   - Đổi mật khẩu, tạm khóa, mở lại hoặc xóa các tài khoản do app tạo. App không đụng tới tài khoản khác.
   - **Tắt khóa tài khoản khi nhập sai mật khẩu** (Account Lockout Policy) có hoàn tác, và mở khóa tài khoản đang bị khóa.
   - Sửa lỗi không thấy máy trong WORKGROUP, bật/hoàn tác NetBIOS over TCP/IP, bật/tắt Password Protected Sharing.

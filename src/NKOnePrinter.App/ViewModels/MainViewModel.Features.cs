@@ -72,7 +72,7 @@ namespace NKOnePrinter.App.ViewModels
             RefreshWatchText();
 
             RefreshSharedPrintersCommand = new RelayCommand(RefreshSharedPrinters);
-            ExportConnectionFileCommand = new RelayCommand(ExportConnectionFile);
+            ExportConnectionFileCommand = new RelayCommand(async () => await ExportConnectionFileAsync());
             ExportConnectionFolderCommand = new RelayCommand(async () => await ExportConnectionFolderAsync());
             BrowseConnectionFileCommand = new RelayCommand(BrowseConnectionFile);
             ConnectFromFileCommand = new RelayCommand(async () => await ConnectFromFileAsync());
@@ -194,9 +194,18 @@ namespace NKOnePrinter.App.ViewModels
             return false;
         }
 
-        private void ExportConnectionFile()
+        /// <summary>A file that names Guest is useless while this PC keeps Guest out, so offers to let Guest in first.</summary>
+        private async Task OfferGuestOnThisPcAsync()
+        {
+            if (!CredentialService.IsGuest(ExportShareUser) || _lanSharingService.IsPasswordRequired() != true) return;
+            await DisablePasswordSharingAsync("File này cho máy khác vào bằng tài khoản guest không mật khẩu, nhưng máy này đang chặn guest nên máy khác sẽ không in được."
+                + "\n\nBấm Yes để cho guest vào. Bấm No thì app vẫn xuất file.\n\n");
+        }
+
+        private async Task ExportConnectionFileAsync()
         {
             if (!HasPrintersToExport()) return;
+            await OfferGuestOnThisPcAsync();
             var dlg = new SaveFileDialog
             {
                 Title = "Lưu file kết nối máy in",
@@ -210,6 +219,7 @@ namespace NKOnePrinter.App.ViewModels
         private async Task ExportConnectionFolderAsync()
         {
             if (!HasPrintersToExport()) return;
+            await OfferGuestOnThisPcAsync();
             using (var dlg = new Forms.FolderBrowserDialog { Description = "Chọn nơi lưu thư mục kết nối, ví dụ USB" })
             {
                 if (dlg.ShowDialog() != Forms.DialogResult.OK) return;
@@ -252,7 +262,9 @@ namespace NKOnePrinter.App.ViewModels
                 p.IsSelected = true;
                 PrintersToConnect.Add(p);
             }
-            ConnectUser = file.ShareUser;
+            // Without a name in the file, an account already saved for this host stays in use.
+            ConnectUser = !string.IsNullOrEmpty(file.ShareUser) ? file.ShareUser
+                : _credentialService.ListCredentials(file.HostName).Count > 0 ? string.Empty : CredentialService.Guest;
             string other = _desktopUser.OtherUserName;
             ConnectionFileText = "Host " + file.HostName + " (" + string.Join(", ", file.IpAddresses) + "), xuất lúc " + file.CreatedAt + "."
                 + (other == null ? string.Empty : " Máy in sẽ được thêm cho người dùng " + other + ".");

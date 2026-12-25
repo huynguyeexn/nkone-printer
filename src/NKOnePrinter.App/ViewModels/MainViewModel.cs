@@ -91,6 +91,8 @@ namespace NKOnePrinter.App.ViewModels
             MachineIdentityText = Environment.MachineName + " — SID: " + (MachineSidService.GetMachineSid() ?? "(không đọc được)");
 
             TargetUncPath = string.Empty;
+            CredUser = CredentialService.Guest;
+            ExportShareUser = CredentialService.Guest;
             TcpPortNumber = 9100;
             P2PPort = 19100;
             HostPinDisplay = "(chưa bật)";
@@ -580,7 +582,6 @@ namespace NKOnePrinter.App.ViewModels
             P2PTargetHost = host;
             SmbPathPicker.Text = TargetUncPath;
             LocalPortPathPicker.Text = TargetUncPath;
-            LocalPortPrinterName = string.IsNullOrEmpty(share) ? "Canon LBP2900 (Local Port)" : share + " (Local Port)";
         }
 
         private void RefreshAvailablePrinterPaths()
@@ -1004,11 +1005,11 @@ namespace NKOnePrinter.App.ViewModels
             await RunExclusiveAsync("Đang bật NetBIOS over TCP/IP...", _lanSharingService.EnableNetbios);
         }
 
-        private async Task DisablePasswordSharingAsync()
+        private async Task DisablePasswordSharingAsync(string reason = null)
         {
-            var confirm = MessageBox.Show(
+            var confirm = MessageBox.Show(reason +
                 "CẢNH BÁO: sau khi tắt, bất kỳ ai cùng mạng đều vào được các thư mục và máy in share cho Everyone trên máy này mà không cần mật khẩu.\n\n" +
-                "Cách an toàn hơn là tạo tài khoản share riêng ở ngay phía trên.\n\nBạn vẫn muốn tắt yêu cầu mật khẩu?",
+                "Cách an toàn hơn là tạo tài khoản share riêng ở tab \"Tài khoản share\".\n\nBạn vẫn muốn tắt yêu cầu mật khẩu?",
                 "Tắt Password Protected Sharing", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
             if (confirm != MessageBoxResult.Yes) return;
             await RunExclusiveAsync("Đang tắt yêu cầu mật khẩu...", () => _lanSharingService.SetPasswordRequired(false));

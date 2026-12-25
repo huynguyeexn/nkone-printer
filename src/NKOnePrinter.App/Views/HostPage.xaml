@@ -114,7 +114,7 @@
                                         <StackPanel>
                                             <StackPanel Orientation="Horizontal" Visibility="{Binding IsShared, Converter={StaticResource BoolToVisibilityConverter}, ConverterParameter=Invert}">
                                                 <TextBox Text="{Binding ShareName, UpdateSourceTrigger=PropertyChanged}" Width="190" Margin="0,0,8,0"
-                                                         ToolTip="Tên mà máy khác sẽ thấy. App gợi ý sẵn từ tên máy in, sửa lại được." />
+                                                         ToolTip="Nhập tên mà máy khác sẽ thấy, ví dụ LBP2900." />
                                                 <Button Content="Share" Style="{StaticResource SecondaryButton}" Command="{Binding DataContext.SharePrinterCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"
                                                         ToolTip="Cho máy khác thấy và in qua máy in này, với tên ở ô bên trái." />
                                             </StackPanel>
@@ -266,7 +266,7 @@
                             <StackPanel Grid.Column="0" Margin="0,0,10,0">
                                 <TextBlock Text="Tài khoản share máy khác sẽ dùng" Style="{StaticResource FieldLabel}" />
                                 <TextBox Text="{Binding ExportShareUser, UpdateSourceTrigger=PropertyChanged}"
-                                         ToolTip="Tên tài khoản máy khác dùng để vào máy này, app điền sẵn khi mở file. Mật khẩu không được ghi vào file." />
+                                         ToolTip="Tên tài khoản máy khác dùng để vào máy này. Mặc định là guest, không cần mật khẩu. Đổi thành tài khoản share nếu đã tạo. Mật khẩu không được ghi vào file." />
                             </StackPanel>
                             <CheckBox Grid.Column="1" Content="Kèm driver" IsChecked="{Binding ExportDrivers}" VerticalAlignment="Bottom" Margin="0,0,0,8"
                                       ToolTip="Chép driver của các máy in đã tick vào thư mục, để máy khác không cần tải driver. Chỉ có tác dụng với nút Xuất kèm app." />

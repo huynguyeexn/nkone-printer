@@ -1,9 +1,7 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 using System.Security.Principal;
-using System.Text;
 using NKOnePrinter.Core.Models;
 using NKOnePrinter.Core.Native;
 
@@ -14,7 +12,7 @@ namespace NKOnePrinter.Core.Services
     {
         public string PrinterName { get; set; }
         public bool IsShared { get; set; }
-        /// <summary>The name in use, or a suggestion for a printer that is not shared. The person may change it.</summary>
+        /// <summary>The name in use, or what the person types for a printer that is not shared.</summary>
         public string ShareName { get; set; }
         /// <summary>Null when the permissions could not be read.</summary>
         public bool? EveryoneCanPrint { get; set; }
@@ -43,7 +41,6 @@ namespace NKOnePrinter.Core.Services
     public class PrinterSharingService
     {
         private const int MaxShareName = 80;
-        private const int MaxSuggestedName = 31;
         private const string InvalidShareChars = "\\/:*?\"<>|,=+[];";
         private static readonly string[] ReservedNames = { "print$", "ipc$", "admin$", "con", "prn", "nul", "aux" };
         // Printers that only make a file or a fax have nothing to share.
@@ -63,18 +60,15 @@ namespace NKOnePrinter.Core.Services
             int error;
             var printers = WinSpoolNative.EnumeratePrinters(WinSpoolNative.PRINTER_ENUM_LOCAL, null, out error)
                 .Where(p => p.IsShared || !IsVirtual(p.PortName, p.DriverName)).OrderByDescending(p => p.IsShared).ThenBy(p => p.Name).ToList();
-            var taken = printers.Where(p => p.IsShared).Select(p => p.ShareName).ToList();
             var result = new List<LocalPrinterShare>();
             foreach (var p in printers)
             {
                 bool? everyone = p.IsShared ? PrinterPermissionService.EveryoneCanPrint(p.Name) : null;
-                string name = p.IsShared ? p.ShareName : SuggestShareName(p.Name, taken);
-                if (!p.IsShared) taken.Add(name);
                 result.Add(new LocalPrinterShare
                 {
                     PrinterName = p.Name,
                     IsShared = p.IsShared,
-                    ShareName = name,
+                    ShareName = p.IsShared ? p.ShareName : string.Empty,
                     EveryoneCanPrint = everyone,
                     AllowedAccounts = everyone == false ? AllowedAccounts(p.Name) : new List<string>()
                 });
@@ -93,27 +87,6 @@ namespace NKOnePrinter.Core.Services
             return VirtualPorts.Any(v => v.Equals(port, StringComparison.OrdinalIgnoreCase))
                 || (driver ?? string.Empty).IndexOf("OneNote", StringComparison.OrdinalIgnoreCase) >= 0
                 || (driver ?? string.Empty).IndexOf("Print To PDF", StringComparison.OrdinalIgnoreCase) >= 0;
-        }
-
-        /// <summary>A short name without accents or spaces, which every version of Windows can connect to.</summary>
-        public static string SuggestShareName(string printerName, IEnumerable<string> taken)
-        {
-            var name = new StringBuilder();
-            foreach (char c in printerName.Replace('đ', 'd').Replace('Đ', 'D').Normalize(NormalizationForm.FormD))
-            {
-                if (CharUnicodeInfo.GetUnicodeCategory(c) == UnicodeCategory.NonSpacingMark) continue;
-                bool keep = c < 128 && (char.IsLetterOrDigit(c) || c == '-' || c == '_');
-                if (keep) name.Append(c);
-                else if (name.Length > 0 && name[name.Length - 1] != '-') name.Append('-');
-            }
-            string clean = name.ToString().Trim('-');
-            if (clean.Length > MaxSuggestedName) clean = clean.Substring(0, MaxSuggestedName).Trim('-');
-            if (clean.Length == 0) clean = "MayIn";
-
-            var used = new HashSet<string>(taken, StringComparer.OrdinalIgnoreCase);
-            string unique = clean;
-            for (int n = 2; used.Contains(unique); n++) unique = clean + "-" + n;
-            return unique;
         }
 
         /// <summary>Returns the first problem, or null when the name can be used.</summary>

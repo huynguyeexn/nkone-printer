@@ -157,7 +157,7 @@ namespace NKOnePrinter.Core.Services
             if (required == null) return Situational(title, "Không đọc được cấu hình yêu cầu mật khẩu.", "Xem Password protected sharing trong Advanced sharing settings.", ShareFix.OpenHostPage);
             if (required == true)
                 return Met(title, "Phải có tài khoản (nên giữ như vậy).",
-                    "Tạo một tài khoản share ở tab \"Tài khoản share\", rồi nhập tài khoản đó trên máy trạm. Tài khoản không mật khẩu chỉ vào được khi bật mục cho phép ở tab đó.", ShareFix.OpenHostPage);
+                    "Tạo một tài khoản share ở tab \"Tài khoản share\", rồi nhập tài khoản đó trên máy trạm. Tài khoản không mật khẩu chỉ vào được khi bật mục cho phép ở tab đó. Muốn máy khác vào bằng guest thì tắt mục hỏi mật khẩu ở tab đó.", ShareFix.OpenHostPage);
             return SigningRequired(KeyLanmanServer, inbound: true)
                 ? Missing(title, "Đã tắt yêu cầu mật khẩu, nhưng Windows bắt buộc SMB Signing nên Guest vẫn không vào được.",
                     "Bật lại yêu cầu mật khẩu ở tab \"Tài khoản share\" và dùng tài khoản share.", ShareFix.OpenHostPage)

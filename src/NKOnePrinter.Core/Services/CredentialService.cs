@@ -8,6 +8,14 @@ namespace NKOnePrinter.Core.Services
 {
     public class CredentialService
     {
+        /// <summary>The account the app fills in for printing, used without a password.</summary>
+        public const string Guest = "guest";
+
+        public static bool IsGuest(string userName)
+        {
+            return Guest.Equals((userName ?? string.Empty).Trim(), StringComparison.OrdinalIgnoreCase);
+        }
+
         public List<CredentialInfo> ListCredentials(string hostFilter = null)
         {
             int err;
