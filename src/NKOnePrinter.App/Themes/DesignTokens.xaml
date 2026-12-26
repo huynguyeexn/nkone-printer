@@ -40,6 +40,8 @@
     <SolidColorBrush x:Key="TextMutedBrush" Color="#5F7368" />
     <SolidColorBrush x:Key="TextOnDarkBrush" Color="#FFFFFF" />
     <SolidColorBrush x:Key="TextOnDarkMutedBrush" Color="#D8F3DC" />
+    <SolidColorBrush x:Key="SuccessOnDarkBrush" Color="#86EFAC" />
+    <SolidColorBrush x:Key="WarningOnDarkBrush" Color="#FCD34D" />
 
     <SolidColorBrush x:Key="BorderLightBrush" Color="#DCE6E0" />
     <SolidColorBrush x:Key="BorderDefaultBrush" Color="#C3D4CA" />

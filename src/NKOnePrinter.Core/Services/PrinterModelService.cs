@@ -64,6 +64,7 @@ namespace NKOnePrinter.Core.Services
                 {
                     udp.Connect(IPAddress.Parse(ip), _snmpPort);
                     var receive = udp.ReceiveAsync();
+                    receive.IgnoreError();
                     for (int attempt = 0; attempt < SnmpAttempts && answers.Count < oids.Length; attempt++)
                     {
                         for (int id = 0; id < oids.Length; id++)
@@ -80,6 +81,7 @@ namespace NKOnePrinter.Core.Services
                             string value;
                             if (SnmpMessage.TryReadResponse((await receive.ConfigureAwait(false)).Buffer, out id, out value)) answers[id] = value;
                             receive = udp.ReceiveAsync();
+                            receive.IgnoreError();
                         }
                     }
                 }

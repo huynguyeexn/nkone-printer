@@ -24,7 +24,7 @@ namespace NKOnePrinter.App.ViewModels
             ShareAccounts = new ObservableCollection<ShareAccountInfo>();
             PrintAudience = new ObservableCollection<string>();
 
-            RefreshPrinterSharesCommand = new RelayCommand(RefreshPrinterShares);
+            RefreshPrinterSharesCommand = new RelayCommand(async () => await RefreshPrinterSharesAsync());
             SharePrinterCommand = new RelayCommand(async printer =>
             {
                 var p = (LocalPrinterShare)printer;
@@ -60,19 +60,29 @@ namespace NKOnePrinter.App.ViewModels
         public ICommand AllowPrintingCommand { get; private set; }
         public ICommand OpenWindowsPrintersCommand { get; private set; }
 
-        private void RefreshPrinterShares()
+        private bool _areSharesRead;
+        public string NoPrinterSharesText
         {
-            PrinterShares.Clear();
-            foreach (var p in _printerSharing.List()) PrinterShares.Add(p);
-            OnPropertyChanged("HasRestrictedPrinter");
+            get { return _areSharesRead ? "Máy này chưa có máy in nào share được. Cài máy in trước, rồi bấm \"Đọc lại\"." : "Đang đọc danh sách máy in..."; }
+        }
+
+        private Task RefreshPrinterSharesAsync()
+        {
+            return ReadAsync(_printerSharing.List, printers =>
+            {
+                _areSharesRead = true;
+                OnPropertyChanged("NoPrinterSharesText");
+                Replace(PrinterShares, printers);
+                OnPropertyChanged("HasRestrictedPrinter");
+            });
         }
 
         private async Task ChangePrinterShareAsync(string busyText, Func<OperationResult> change)
         {
             var res = await RunExclusiveAsync(busyText, change);
             if (res == null) return;
-            RefreshPrinterShares();
-            RefreshSharedPrinters();
+            await RefreshPrinterSharesAsync();
+            await RefreshSharedPrintersAsync();
             if (HostRole.IsChecked) await CheckShareAsync(HostRole);
         }
 
@@ -111,10 +121,14 @@ namespace NKOnePrinter.App.ViewModels
         public ICommand ToggleShareAccountCommand { get; private set; }
         public ICommand DeleteShareAccountCommand { get; private set; }
 
-        private void RefreshShareAccounts()
+        private Task RefreshShareAccountsAsync()
         {
-            ShareAccounts.Clear();
-            foreach (var a in _shareAccountService.ListAccounts()) ShareAccounts.Add(a);
+            return ReadAsync(() => _shareAccountService.ListAccounts(), ShowShareAccounts);
+        }
+
+        private void ShowShareAccounts(IEnumerable<ShareAccountInfo> accounts)
+        {
+            Replace(ShareAccounts, accounts);
 
             string chosen = SelectedAudience;
             PrintAudience.Clear();
@@ -143,8 +157,8 @@ namespace NKOnePrinter.App.ViewModels
             var res = await RunExclusiveAsync("Đang đổi mật khẩu...", () => _shareAccountService.ChangePassword(name, password));
             if (res == null || !res.Success) return;
             EndPasswordChange();
-            RefreshShareAccounts();
-            RefreshBlankPasswordState();
+            await RefreshShareAccountsAsync();
+            await RefreshBlankPasswordStateAsync();
         }
 
         private async Task ToggleShareAccountAsync(ShareAccountInfo account)
@@ -164,8 +178,8 @@ namespace NKOnePrinter.App.ViewModels
         private async Task ChangeShareAccountAsync(string busyText, Func<OperationResult> change)
         {
             if (await RunExclusiveAsync(busyText, change) == null) return;
-            RefreshShareAccounts();
-            RefreshPrinterShares(); // Which accounts may print is shown there.
+            await RefreshShareAccountsAsync();
+            await RefreshPrinterSharesAsync(); // Which accounts may print is shown there.
         }
         #endregion
     }

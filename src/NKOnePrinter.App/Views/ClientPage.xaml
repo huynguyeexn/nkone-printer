@@ -115,6 +115,9 @@
                                          ToolTip="Ba số đầu của dải mạng cần quét, ví dụ 192.168.1. Bấm mũi tên để chọn mạng máy này đang nối." />
                                 <Button Content="Quét mạng" Style="{StaticResource PrimaryButton}" Command="{Binding ScanLanCommand}" Margin="0,0,12,0"
                                         ToolTip="Quét 254 địa chỉ để tìm máy đang share (cổng 445) và máy in mạng (cổng 9100)." />
+                                <Button Content="Dừng quét" Style="{StaticResource SecondaryButton}" Command="{Binding StopLanScanCommand}" Margin="0,0,12,0"
+                                        Visibility="{Binding IsScanningLan, Converter={StaticResource BoolToVisibilityConverter}}"
+                                        ToolTip="Dừng quét và giữ lại các máy đã tìm thấy." />
                                 <TextBlock Text="{Binding LanScanProgressText}" VerticalAlignment="Center" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" />
                             </DockPanel>
                             <ItemsControl ItemsSource="{Binding DiscoveredDevices}" Focusable="False">

@@ -37,8 +37,9 @@ namespace NKOnePrinter.App.ViewModels
                 _selectedPage = value;
                 OnPropertyChanged();
                 // A printer can have been shared on another page since the list was read.
-                if (value == (int)AppPage.Fix) { var ignored = RefreshPrinterPlaceAsync(); }
+                if (value == (int)AppPage.Fix) { var ignored = LoadInTurnAsync(RefreshInstalledPrintersAsync); }
                 // This check only reads settings of this PC, so the page can open with its answer.
+                ReadHealthIfShown();
                 if (value == (int)AppPage.Host && !HostRole.IsChecked && !IsBusy) HostRole.CheckCommand.Execute(null);
             }
         }
@@ -52,7 +53,12 @@ namespace NKOnePrinter.App.ViewModels
         private int _queueTab;
         public int SelectedQueueTab { get { return _queueTab; } set { _queueTab = value; OnPropertyChanged(); } }
         private int _advancedTab;
-        public int SelectedAdvancedTab { get { return _advancedTab; } set { _advancedTab = value; OnPropertyChanged(); } }
+        public int SelectedAdvancedTab { get { return _advancedTab; } set { _advancedTab = value; OnPropertyChanged(); ReadHealthIfShown(); } }
+
+        private void ReadHealthIfShown()
+        {
+            if (SelectedPage == (int)AppPage.Advanced && SelectedAdvancedTab == (int)AdvancedTab.Windows) { var ignored = LoadInTurnAsync(RefreshSystemHealthAsync); }
+        }
 
         private int _addMode;
         public int SelectedAddMode { get { return _addMode; } set { _addMode = value; OnPropertyChanged(); } }

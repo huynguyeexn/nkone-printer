@@ -533,7 +533,9 @@ namespace NKOnePrinter.Core.Services
         {
             try
             {
-                return client.ConnectAsync(host, _port).Wait(ConnectMs) && client.Connected;
+                var connect = client.ConnectAsync(host, _port);
+                connect.IgnoreError();
+                return connect.Wait(ConnectMs) && client.Connected;
             }
             catch (AggregateException)
             {

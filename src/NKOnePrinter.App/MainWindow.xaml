@@ -21,12 +21,42 @@
                 <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center">
                     <Button Content="Tra mã lỗi" Style="{StaticResource HeaderButton}" Command="{Binding OpenErrorCodeCommand}" Margin="0,0,8,0"
                             ToolTip="Nhập mã lỗi Windows báo để xem nguyên nhân và cách sửa." />
-                    <Button Content="Cập nhật" Style="{StaticResource HeaderButton}" Command="{Binding CheckForUpdatesCommand}"
+                    <Button Content="{Binding UpdateButtonText}" Style="{StaticResource HeaderButton}" Command="{Binding CheckForUpdatesCommand}"
                             ToolTip="Kiểm tra bản mới trên GitHub. App hỏi trước khi tải và khởi động lại." />
                 </StackPanel>
                 <Image Source="Assets/app.ico" Width="24" Height="24" Margin="0,0,9,0" VerticalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality" />
-                <TextBlock Text="NKOne Printer Doctor" Foreground="{StaticResource TextOnDarkBrush}" FontSize="17" FontWeight="Bold" VerticalAlignment="Center" />
-                <TextBlock Text="{Binding SpoolerHeaderStatusText}" Foreground="{StaticResource TextOnDarkMutedBrush}" VerticalAlignment="Center" Margin="16,2,0,0" />
+                <TextBlock x:Name="AppNameText" Text="NKOne Printer Doctor" Foreground="{StaticResource TextOnDarkBrush}" FontSize="17" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,16,0" />
+                <TextBlock VerticalAlignment="Center" Margin="0,2,8,0" ToolTip="{Binding AddressTooltip}">
+                    <Run Text="{Binding ComputerName, Mode=OneWay}" Foreground="{StaticResource TextOnDarkBrush}" FontWeight="SemiBold" /><Run Text="{Binding AddressText, Mode=OneWay}" Foreground="{StaticResource TextOnDarkMutedBrush}" />
+                </TextBlock>
+                <Button Content="Sao chép" Style="{StaticResource HeaderButton}" Command="{Binding CopyAddressCommand}" Padding="8,2" MinHeight="24" VerticalAlignment="Center"
+                        ToolTip="Sao chép tên và địa chỉ của máy này để gửi cho máy cần kết nối tới." />
+                <TextBlock VerticalAlignment="Center" Margin="16,2,0,0" ToolTip="{Binding SpoolerHeaderTooltip}">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="Foreground" Value="{StaticResource TextOnDarkMutedBrush}" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding SpoolerHeaderHealth}" Value="Error">
+                                    <Setter Property="Foreground" Value="{StaticResource WarningOnDarkBrush}" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                    <Run Text="● ">
+                        <Run.Style>
+                            <Style TargetType="Run">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding SpoolerHeaderHealth}" Value="Ok">
+                                        <Setter Property="Foreground" Value="{StaticResource SuccessOnDarkBrush}" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Run.Style>
+                    </Run><Run Text="{Binding SpoolerHeaderStatusText, Mode=OneWay}" />
+                </TextBlock>
+                <TextBlock Text="▲ Mạng Public" Foreground="{StaticResource WarningOnDarkBrush}" VerticalAlignment="Center" Margin="16,2,0,0"
+                           ToolTip="{Binding PublicNetworkTooltip}"
+                           Visibility="{Binding IsNetworkPublic, Converter={StaticResource BoolToVisibilityConverter}}" />
                 <TextBlock Text="Đang xử lý..." Foreground="{StaticResource TextOnDarkBrush}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="16,2,0,0"
                            Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisibilityConverter}}" />
             </DockPanel>
@@ -115,13 +145,35 @@
         <Border Grid.Row="4" Background="{StaticResource FooterBgBrush}" Padding="14,6">
             <DockPanel>
                 <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="16,0,0,0">
+                    <TextBlock Text="{Binding DefaultPrinterText}" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" Margin="0,0,16,0"
+                               MaxWidth="190" TextTrimming="CharacterEllipsis" ToolTip="{Binding DefaultPrinterText}" />
+                    <TextBlock Text="{Binding WaitingJobsText}" VerticalAlignment="Center" ToolTip="Số lệnh in đang chờ ở các máy in gắn vào máy này.">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding HasWaitingJobs}" Value="True">
+                                        <Setter Property="Foreground" Value="{StaticResource WarningTextBrush}" />
+                                        <Setter Property="FontWeight" Value="SemiBold" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                    <Button Content="Xem" Style="{StaticResource SecondaryButton}" Command="{Binding ShowQueueCommand}" Padding="8,2" MinHeight="24" Margin="8,0,0,0" VerticalAlignment="Center"
+                            Visibility="{Binding HasWaitingJobs, Converter={StaticResource BoolToVisibilityConverter}}"
+                            ToolTip="Mở hàng đợi in để xem hoặc hủy lệnh đang chờ." />
+                    <TextBlock Text="{Binding AppVersionText}" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" Margin="16,0"
+                               ToolTip="Phiên bản app đang dùng." />
                     <CheckBox Content="Chạy nền khi bấm X" IsChecked="{Binding MinimizeToTrayOnClose}" VerticalAlignment="Center" Margin="0,0,14,0"
                               ToolTip="Khi bật, bấm X chỉ thu app xuống khay hệ thống. Bấm chuột phải vào biểu tượng ở khay để thoát hẳn." />
                     <Button Content="{Binding LogToggleButtonText}" Style="{StaticResource SecondaryButton}" Command="{Binding ToggleLogPanelCommand}"
                             ToolTip="Ẩn hoặc hiện các lệnh app đã chạy." />
                 </StackPanel>
-                <TextBlock Text="{Binding StatusBanner}" ToolTip="{Binding StatusBanner}" FontWeight="SemiBold" VerticalAlignment="Center"
-                           TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="54" />
+                <TextBlock ToolTip="{Binding StatusBanner}" FontWeight="SemiBold" VerticalAlignment="Center"
+                           TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="54">
+                    <Run Text="{Binding StatusBanner, Mode=OneWay}" /><Run Text="{Binding StatusTimeText, Mode=OneWay}" Foreground="{StaticResource TextSecondaryBrush}" />
+                </TextBlock>
             </DockPanel>
         </Border>
     </Grid>

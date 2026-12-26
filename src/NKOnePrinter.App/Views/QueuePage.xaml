@@ -12,12 +12,12 @@
                     <StackPanel Margin="0,14,10,10">
                         <DockPanel Margin="0,0,0,6">
                             <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="12,0,0,0">
-                                <Button Content="Làm mới" Style="{StaticResource SecondaryButton}" Command="{Binding RefreshSpoolerAndHealthCommand}"
+                                <Button Content="Làm mới" Style="{StaticResource SecondaryButton}" Command="{Binding RefreshPrintQueueCommand}"
                                         ToolTip="Đọc lại hàng đợi in và trạng thái dịch vụ in." />
                             </StackPanel>
                             <TextBlock Text="Lệnh in đang chờ" Style="{StaticResource SectionTitle}" />
                         </DockPanel>
-                        <TextBlock Text="Không có lệnh in nào đang chờ." Foreground="{StaticResource TextSecondaryBrush}" Visibility="{Binding PrintJobs.Count, Converter={StaticResource IntToVisibilityConverter}, ConverterParameter=0}" />
+                        <TextBlock Text="{Binding EmptyQueueText}" Foreground="{StaticResource TextSecondaryBrush}" Visibility="{Binding PrintJobs.Count, Converter={StaticResource IntToVisibilityConverter}, ConverterParameter=0}" />
                         <ItemsControl ItemsSource="{Binding PrintJobs}" Focusable="False">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>

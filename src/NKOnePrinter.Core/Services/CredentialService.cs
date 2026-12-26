@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using NKOnePrinter.Core.Models;
 using NKOnePrinter.Core.Native;
 
@@ -13,6 +14,10 @@ namespace NKOnePrinter.Core.Services
 
         /// <summary>How Windows Credentials for other computers are labelled in the list.</summary>
         public const string DomainType = "Domain/SMB";
+
+        private const int NetworkPathNotFound = 53;
+        /// <summary>Long enough for Windows to look up a computer name without a DNS server.</summary>
+        private const int ReachMs = 5000;
 
         public static bool IsGuest(string userName)
         {
@@ -84,6 +89,28 @@ namespace NKOnePrinter.Core.Services
             }
             NetUseNative.DisconnectSmb(prefix + "IPC$", true);
             return OperationResult.Ok("Đã ngắt các phiên đăng nhập cũ tới " + host + ".");
+        }
+
+        /// <summary>
+        /// Tests a login after asking whether the host answers at all, because Windows takes a long time to give up on a host that is off.
+        /// Do not call it on the UI thread.
+        /// </summary>
+        public OperationResult TestReachableSmbLogin(string host, string userName, string password)
+        {
+            string cleanHost = (host ?? string.Empty).Trim().TrimStart('\\');
+            if (cleanHost.Length > 0 && !AnswersOnSmb(cleanHost))
+            {
+                return OperationResult.Fail("Không vào được máy " + cleanHost + " qua mạng. Kiểm tra máy đó đã bật, cùng mạng, đúng tên và đã mở firewall cổng 445.",
+                    NetworkPathNotFound);
+            }
+            return TestSmbLogin(host, userName, password);
+        }
+
+        private static bool AnswersOnSmb(string host)
+        {
+            // Port 139 is what very old Windows versions use for the same thing.
+            var probes = new[] { 445, 139 }.Select(port => LanDiscoveryService.ProbeTcpAsync(host, port, ReachMs)).ToArray();
+            return Task.WhenAll(probes).GetAwaiter().GetResult().Any(open => open);
         }
 
         public OperationResult TestSmbLogin(string host, string userName = null, string password = null)

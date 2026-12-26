@@ -105,7 +105,7 @@
                             <ComboBox ItemsSource="{Binding PrintAudience}" SelectedItem="{Binding SelectedAudience}" Width="280" HorizontalAlignment="Left"
                                       ToolTip="Chọn mọi tài khoản, hoặc một tài khoản share do app tạo để giữ giới hạn người in." />
                         </StackPanel>
-                        <TextBlock Text="Máy này chưa có máy in nào share được. Cài máy in trước, rồi bấm &quot;Đọc lại&quot;." Foreground="{StaticResource TextSecondaryBrush}" Visibility="{Binding PrinterShares.Count, Converter={StaticResource IntToVisibilityConverter}, ConverterParameter=0}" />
+                        <TextBlock Text="{Binding NoPrinterSharesText}" Foreground="{StaticResource TextSecondaryBrush}" Visibility="{Binding PrinterShares.Count, Converter={StaticResource IntToVisibilityConverter}, ConverterParameter=0}" />
                         <ItemsControl ItemsSource="{Binding PrinterShares}" Focusable="False">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>

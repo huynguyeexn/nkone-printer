@@ -23,12 +23,21 @@ namespace NKOnePrinter.App
             DataContext = _viewModel;
             InitializeSystemTray();
 
+            IsVisibleChanged += (s, e) => TellWhetherShown();
+            StateChanged += (s, e) => TellWhetherShown();
+            // In a narrow window the state of this PC needs the room, and the title bar still names the app.
+            SizeChanged += (s, e) => AppNameText.Visibility = ActualWidth < 1100 ? Visibility.Collapsed : Visibility.Visible;
             Loaded += async (s, e) => await _viewModel.CheckForUpdatesAsync(isManual: false);
 
             if (Application.Current != null)
             {
                 Application.Current.SessionEnding += (s, e) => ForceExitApplication();
             }
+        }
+
+        private void TellWhetherShown()
+        {
+            _viewModel.IsWindowShown = IsVisible && WindowState != WindowState.Minimized;
         }
 
         private void InitializeSystemTray()

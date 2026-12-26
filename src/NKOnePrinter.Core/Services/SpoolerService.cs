@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
@@ -37,8 +36,12 @@ namespace NKOnePrinter.Core.Services
 
         public List<PrintJobInfoModel> ListAllPrintJobs()
         {
+            return ListPrintJobs(ListLocalAndConnectedPrinters());
+        }
+
+        public List<PrintJobInfoModel> ListPrintJobs(IEnumerable<PrinterInfoModel> printers)
+        {
             var allJobs = new List<PrintJobInfoModel>();
-            var printers = ListLocalAndConnectedPrinters();
             foreach (var p in printers)
             {
                 int err;
@@ -325,12 +328,8 @@ namespace NKOnePrinter.Core.Services
                     model.Health = sc.Status == ServiceControllerStatus.Running ? CheckStatus.Ok : CheckStatus.Error;
                 }
 
-                var proc = Process.GetProcessesByName("spoolsv").FirstOrDefault();
-                if (proc != null)
-                {
-                    model.ProcessId = proc.Id;
-                    model.WorkingSetMb = Math.Round(proc.WorkingSet64 / (1024.0 * 1024.0), 1);
-                }
+                model.ProcessId = ServiceProcessNative.GetProcessId("Spooler");
+                if (model.ProcessId != 0) model.WorkingSetMb = Math.Round(ServiceProcessNative.GetWorkingSet(model.ProcessId) / (1024.0 * 1024.0), 1);
             }
             catch (Exception ex)
             {

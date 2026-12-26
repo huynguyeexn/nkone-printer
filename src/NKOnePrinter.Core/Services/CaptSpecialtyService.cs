@@ -1,8 +1,8 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using NKOnePrinter.Core.Models;
-using NKOnePrinter.Core.Native;
 
 namespace NKOnePrinter.Core.Services
 {
@@ -18,14 +18,10 @@ namespace NKOnePrinter.Core.Services
             "RPCSS"
         };
 
-        public CaptDiagnosticResult InspectCaptEnvironment()
+        /// <param name="printers">The printers of this PC. Listing them can take a minute, so the caller passes the list it already has.</param>
+        public CaptDiagnosticResult InspectCaptEnvironment(IEnumerable<PrinterInfoModel> printers)
         {
             var res = new CaptDiagnosticResult();
-
-            int err;
-            var printers = WinSpoolNative.EnumeratePrinters(
-                WinSpoolNative.PRINTER_ENUM_LOCAL | WinSpoolNative.PRINTER_ENUM_CONNECTIONS,
-                null, out err);
 
             foreach (var p in printers)
             {

@@ -66,7 +66,7 @@ namespace NKOnePrinter.App.ViewModels
                 case ShareFix.None:
                     return false;
                 case ShareFix.OpenPrinterShares:
-                    RefreshPrinterShares();
+                    await RefreshPrinterSharesAsync();
                     Open(HostTab.Printers);
                     return false;
                 case ShareFix.OpenPrinterSettings:
@@ -88,13 +88,13 @@ namespace NKOnePrinter.App.ViewModels
                 case ShareFix.ApplyPreset:
                     if (!ConfirmPreset(condition.Preset)) return false;
                     res = await RunExclusiveAsync("Đang sửa: " + condition.Title + "...", () => _shareFixes.Apply(new[] { condition }));
-                    RefreshRegistry();
-                    RefreshBackups();
+                    await RefreshRegistryAsync();
+                    await RefreshBackupsAsync();
                     break;
                 default:
                     if (!Confirm(condition.Title + "\n\n" + condition.Finding + "\n" + condition.Advice + "\n\n\"" + condition.FixText + "\" ngay bây giờ?")) return false;
                     res = await RunExclusiveAsync("Đang sửa: " + condition.Title + "...", () => _shareFixes.Apply(new[] { condition }));
-                    if (condition.Fix == ShareFix.RemoveBidiFiles) RefreshBackups();
+                    if (condition.Fix == ShareFix.RemoveBidiFiles) await RefreshBackupsAsync();
                     break;
             }
             return res != null && res.Success;
@@ -121,7 +121,7 @@ namespace NKOnePrinter.App.ViewModels
         /// <summary>
         /// When this PC refused to enter a host as Guest, asks to lift what blocks it. Returns true when the login is worth another try.
         /// </summary>
-        private bool OfferGuestAccess(OperationResult login)
+        private async Task<bool> OfferGuestAccessAsync(OperationResult login)
         {
             if (login.Success || login.Win32ErrorCode != ShareConditionService.GuestBlocked) return false;
             var presets = _shareConditions.MissingGuestPresets();
@@ -132,12 +132,12 @@ namespace NKOnePrinter.App.ViewModels
 
             foreach (var preset in presets)
             {
-                var res = _registryAudit.ApplyPreset(preset);
+                var res = await Task.Run(() => _registryAudit.ApplyPreset(preset));
                 NotifyResult(res);
                 if (!res.Success) return false;
             }
-            RefreshRegistry();
-            RefreshBackups();
+            await RefreshRegistryAsync();
+            await RefreshBackupsAsync();
             return true;
         }
 
