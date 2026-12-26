@@ -100,7 +100,7 @@ namespace NKOnePrinter.App.ViewModels
             ProfileFilePath = PrinterProfileService.DefaultProfilePath;
             ActiveCommandText = "Không có lệnh nào đang chạy";
             MinimizeToTrayOnClose = true;
-            StatusBanner = "Sẵn sàng — NKOne Printer Doctor " + UpdateService.DisplayVersion;
+            StatusBanner = StatusBarText.Ready;
 
             AppLogBus.LogEmitted += OnBusLogEmitted;
             AppLogBus.ActiveCommandChanged += OnActiveCommandChanged;
@@ -108,6 +108,7 @@ namespace NKOnePrinter.App.ViewModels
             InitCommands();
             InitSharePathPickers();
             InitNavigation();
+            InitStatusBar();
             InitFeatures();
             StartSpoolerMonitorTimer();
             LoadInitialData();
@@ -140,10 +141,10 @@ namespace NKOnePrinter.App.ViewModels
 
         #region Bound Properties
         private bool _isBusy;
-        public bool IsBusy { get { return _isBusy; } set { _isBusy = value; OnPropertyChanged(); } }
+        public bool IsBusy { get { return _isBusy; } set { _isBusy = value; OnPropertyChanged(); if (!value) RefreshAfterWork(); } }
 
         private string _statusBanner;
-        public string StatusBanner { get { return _statusBanner; } set { _statusBanner = value; OnPropertyChanged(); } }
+        public string StatusBanner { get { return _statusBanner; } set { _statusBanner = value; StatusTimeText = StatusBarText.TimeOf(value, DateTime.Now); OnPropertyChanged(); } }
 
         private string _activeCommandText;
         public string ActiveCommandText { get { return _activeCommandText; } set { _activeCommandText = value; OnPropertyChanged(); } }
@@ -925,7 +926,11 @@ namespace NKOnePrinter.App.ViewModels
             {
                 Interval = TimeSpan.FromSeconds(5)
             };
-            _spoolerPollTimer.Tick += async (s, e) => await UpdateSpoolerHeaderMetricsAsync();
+            _spoolerPollTimer.Tick += async (s, e) =>
+            {
+                RefreshStatusBar(false);
+                await UpdateSpoolerHeaderMetricsAsync();
+            };
         }
 
         private bool _isWindowShown;
@@ -938,7 +943,11 @@ namespace NKOnePrinter.App.ViewModels
                 if (_isWindowShown == value) return;
                 _isWindowShown = value;
                 _spoolerPollTimer.IsEnabled = value;
-                if (value) { var ignored = UpdateSpoolerHeaderMetricsAsync(); }
+                if (value)
+                {
+                    RefreshStatusBar(true);
+                    var ignored = UpdateSpoolerHeaderMetricsAsync();
+                }
             }
         }
 
@@ -956,11 +965,8 @@ namespace NKOnePrinter.App.ViewModels
         private void ApplySpoolerMetricsToHeader(ServiceStatusModel metrics)
         {
             if (metrics == null) return;
-            bool running = metrics.Health == CheckStatus.Ok;
             SpoolerHeaderHealth = metrics.Health;
-            SpoolerHeaderStatusText = running
-                ? "Dịch vụ in: đang chạy"
-                : "Dịch vụ in: " + metrics.Status;
+            SpoolerHeaderStatusText = StatusBarText.Service(metrics);
             SpoolerHeaderTooltip = string.Format(
                 "Print Spooler: {0} ({1}) | PID: {2} | RAM: {3} MB",
                 metrics.Status, metrics.StartType, metrics.ProcessId, metrics.WorkingSetMb);
@@ -1292,6 +1298,7 @@ namespace NKOnePrinter.App.ViewModels
                 return;
             }
 
+            UpdateButtonText = "Có bản " + check.LatestVersion;
             string prompt = string.Format(
                 "Đã có phiên bản mới NKOne Printer Doctor v{0} (hiện tại: v{1}).\n\n" +
                 "Bạn có muốn tự động tải về, ghi đè file .exe hiện tại và mở lại ứng dụng ngay không?",

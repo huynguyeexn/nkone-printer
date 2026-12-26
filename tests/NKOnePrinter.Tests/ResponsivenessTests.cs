@@ -146,7 +146,7 @@ namespace NKOnePrinter.Tests
             while (!File.Exists(Path.Combine(dir.FullName, "NKOnePrinter.sln"))) dir = dir.Parent;
 
             // These wait for the print service or another PC. They belong inside "() => ..." of RunExclusiveAsync, ReadAsync or Task.Run.
-            var slow = new Regex(@"_(spoolerService|printerProvision|wsdService|p2pHost)\.(Restart|Reset|Cancel|List|Add|Migrate|Detect|Start|Get)\w*\("
+            var slow = new Regex(@"_(spoolerService|printerProvision|wsdService|p2pHost|machineStatus)\.(Restart|Reset|Cancel|List|Add|Migrate|Detect|Start|Get|Read|Count)\w*\("
                 + @"|_backupService\.(Create|Restore)\w*\(|_registryAudit\.\w+\(|_healthService\.(?!\w*Async)\w+\(|\.Test\w*SmbLogin\(|(?<!OperationResult )AddSharedPrinter\(");
             foreach (string file in Directory.GetFiles(Path.Combine(dir.FullName, "src", "NKOnePrinter.App", "ViewModels"), "*.cs"))
             {
